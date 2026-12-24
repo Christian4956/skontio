@@ -1,13 +1,19 @@
-import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=34';
+import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=36';
 import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js';
 import {
   CATEGORIES,
   CUSTOM_CATEGORY_COLORS,
   addCustomCategory,
+  addCustomSubcategory,
   deleteCustomCategory,
+  deleteCustomSubcategory,
   detectCategory,
   getCategory,
-  getCustomCategories
+  getCustomCategories,
+  getCustomSubcategories,
+  resolveCategoryHierarchy,
+  restoreCustomCategory,
+  restoreCustomSubcategory
 } from './categories.js';
 import {
   calcFromFinalPrice,
@@ -16,7 +22,8 @@ import {
   formatInputMoney,
   formatPercent,
   parseDecimal,
-  roundMoney
+  roundMoney,
+  roundPercent
 } from './calculator.js';
 import {
   addCustomStore,
@@ -36,7 +43,9 @@ import {
   getStoreById,
   importBackupJSON,
   importStorePackJSON,
+  learnReceiptAlias,
   loadDemoData,
+  restoreEntry,
   restoreProduct,
   saveEntry,
   saveSettings,
@@ -51,6 +60,7 @@ import {
   burstRing,
   closeModalToOrigin,
   directionalSlide,
+  enableSheetSwipeDismiss,
   openModalWithOrigin,
   pulsePop,
   resolveMotionLevel,
@@ -58,17 +68,23 @@ import {
   swapDateLabel
 } from './motion.js';
 import { DEMO_BARCODE_LIST, lookupBarcode } from './openfoodfacts.js';
+import { parseGermanReceiptText, scanReceiptImage } from './receipt.js';
 import { scanBarcodeFromFile, startScanner, stopScanner, toggleTorch } from './scanner.js';
 import {
+  computeReceiptReviewSummary,
   computeSummary,
   escapeHtml,
   filterEntriesByPeriod,
   formatPeriodLabel,
   formatShortEntryDate,
   isSamePeriod,
+  parseISODate,
   populateCategorySelect,
+  populateStoreSelect,
+  populateSubcategorySelect,
   renderBreakdown,
   renderProductsList,
+  renderReceiptReviewList,
   renderStorePickerList,
   toISODate
 } from './ui.js';
@@ -77,6 +93,7 @@ import {
 const state = {
   tab: 'dashboard',
   period: 'month',
+  breakdownMode: 'category',
   anchorDate: new Date(),
   openCategories: new Set(),
   productSearch: '',
@@ -94,7 +111,20 @@ const state = {
   userPickedCategory: false,
   currentCalc: null,
   currentFavoriteStoreId: '',
-  setStoreAsFavorite: false
+  setStoreAsFavorite: false,
+  barcodeLookupToken: 0,
+
+  // Receipt Scanner Sheet State
+  receipt: {
+    scanning: false,
+    scanToken: 0,
+    detectedStoreName: '',
+    items: [],
+    receiptTotal: null,
+    basketDiscounts: [],
+    confidence: null,
+    isDemo: false
+  }
 };
 
 const MOTION_DESCRIPTIONS = {
@@ -166,6 +196,8 @@ const els = {
   budgetPercent: document.getElementById('budget-percent'),
   btnEditBudget: document.getElementById('btn-edit-budget'),
 
+  breakdownViewSegmented: document.getElementById('breakdown-view-segmented'),
+  breakdownModeTabs: document.querySelectorAll('.breakdown-mode-tab'),
   breakdownContainer: document.getElementById('breakdown-container'),
 
   // Products
@@ -199,6 +231,10 @@ const els = {
   panelCategories: document.getElementById('panel-categories'),
   settingsCustomCatCount: document.getElementById('settings-custom-cat-count'),
   settingsCustomCats: document.getElementById('settings-custom-cats'),
+  settingsCustomSubcats: document.getElementById('settings-custom-subcats'),
+  formAddCustomSubcat: document.getElementById('form-add-custom-subcat'),
+  selectSubcatParent: document.getElementById('select-subcat-parent'),
+  inputCustomSubcatName: document.getElementById('input-custom-subcat-name'),
   settingsAutoCats: document.getElementById('settings-auto-cats'),
   formAddCustomCat: document.getElementById('form-add-custom-cat'),
   inputCustomCatName: document.getElementById('input-custom-cat-name'),
@@ -237,6 +273,7 @@ const els = {
   scannerStatus: document.getElementById('scanner-status'),
   btnScannerTorch: document.getElementById('btn-scanner-torch'),
   scannerFileInput: document.getElementById('scanner-file-input'),
+  btnScannerOpenReceipt: document.getElementById('btn-scanner-open-receipt'),
   btnSwitchToManual: document.getElementById('btn-switch-to-manual'),
   formManualBarcode: document.getElementById('form-manual-barcode'),
   inputManualBarcode: document.getElementById('input-manual-barcode'),
@@ -274,6 +311,12 @@ const els = {
   moreSummaryText: document.getElementById('more-summary-text'),
   entryMoreOptions: document.getElementById('entry-more-options'),
   entryCategory: document.getElementById('entry-category'),
+  entrySubcategoryGroup: document.getElementById('entry-subcategory-group'),
+  entrySubcategory: document.getElementById('entry-subcategory'),
+  btnToggleInlineSubcat: document.getElementById('btn-toggle-inline-subcat'),
+  inlineSubcatCreator: document.getElementById('inline-subcat-creator'),
+  inputInlineSubcatName: document.getElementById('input-inline-subcat-name'),
+  btnCreateInlineSubcat: document.getElementById('btn-create-inline-subcat'),
   autoCatBadge: document.getElementById('auto-cat-badge'),
   btnToggleInlineCat: document.getElementById('btn-toggle-inline-cat'),
   inlineCatCreator: document.getElementById('inline-cat-creator'),
@@ -319,7 +362,35 @@ const els = {
   formBudget: document.getElementById('form-budget'),
   inputBudgetAmount: document.getElementById('input-budget-amount'),
 
+  // Receipt Scanner Modal
+  modalReceipt: document.getElementById('modal-receipt'),
+  receiptStepUpload: document.getElementById('receipt-step-upload'),
+  receiptFileInput: document.getElementById('receipt-file-input'),
+  btnReceiptDemo: document.getElementById('btn-receipt-demo'),
+  receiptPasteDetails: document.getElementById('receipt-paste-details'),
+  receiptRawText: document.getElementById('receipt-raw-text'),
+  btnReceiptParseText: document.getElementById('btn-receipt-parse-text'),
+  receiptProgress: document.getElementById('receipt-progress'),
+  receiptProgressText: document.getElementById('receipt-progress-text'),
+  receiptProgressPct: document.getElementById('receipt-progress-pct'),
+  receiptProgressBar: document.getElementById('receipt-progress-bar'),
+  receiptProgressFill: document.getElementById('receipt-progress-fill'),
+  receiptReview: document.getElementById('receipt-review'),
+  receiptDetectedHint: document.getElementById('receipt-detected-hint'),
+  btnReceiptRescan: document.getElementById('btn-receipt-rescan'),
+  receiptStore: document.getElementById('receipt-store'),
+  receiptDate: document.getElementById('receipt-date'),
+  receiptTotalNotice: document.getElementById('receipt-total-notice'),
+  receiptItemsCount: document.getElementById('receipt-items-count'),
+  btnReceiptToggleAll: document.getElementById('btn-receipt-toggle-all'),
+  btnReceiptAddItem: document.getElementById('btn-receipt-add-item'),
+  receiptItemsList: document.getElementById('receipt-items-list'),
+  receiptReviewSummary: document.getElementById('receipt-review-summary'),
+  receiptReviewSavings: document.getElementById('receipt-review-savings'),
+  btnReceiptSaveAll: document.getElementById('btn-receipt-save-all'),
+
   // Top / Global Actions
+  btnOpenReceipt: document.getElementById('btn-open-receipt'),
   btnQuickManual: document.getElementById('btn-quick-manual'),
   btnHeaderScan: document.getElementById('btn-header-scan'),
   btnOpenScanner: document.getElementById('btn-open-scanner'),
@@ -484,6 +555,13 @@ async function closeModal(modalEl) {
   if (modalEl === els.modalScanner) {
     await stopScanner();
   }
+  if (modalEl === els.modalReceipt) {
+    state.receipt.scanToken += 1;
+    state.receipt.scanning = false;
+  }
+  if (modalEl === els.modalEntry) {
+    state.barcodeLookupToken += 1;
+  }
   await closeModalToOrigin(modalEl, getMotionSetting());
 }
 
@@ -570,7 +648,8 @@ function renderDashboard({ animate = false, labelTransition = null } = {}) {
     container: els.breakdownContainer,
     entries: filtered,
     openCategories: state.openCategories,
-    totalSpent: summary.spent
+    totalSpent: summary.spent,
+    groupBy: state.breakdownMode
   });
 
   if (animate) {
@@ -605,12 +684,22 @@ function renderColorPickerDots(container, selectedColor) {
   `).join('');
 }
 
+function syncEntrySubcategorySelect(parentCategoryId, selectedSubId = '') {
+  if (!els.entrySubcategory) return [];
+  return populateSubcategorySelect(els.entrySubcategory, parentCategoryId, {
+    includeNone: true,
+    selectedId: selectedSubId
+  });
+}
+
 function refreshCategoryControls() {
   const prevEntryCat = els.entryCategory?.value || 'sonstiges';
+  const prevEntrySub = els.entrySubcategory?.value || '';
   if (els.entryCategory) {
     populateCategorySelect(els.entryCategory);
     const hasPrev = Array.from(els.entryCategory.options).some((o) => o.value === prevEntryCat);
     els.entryCategory.value = hasPrev ? prevEntryCat : 'sonstiges';
+    syncEntrySubcategorySelect(els.entryCategory.value, prevEntrySub);
     updateCategoryOriginBadge(els.entryCategory.value);
   }
 
@@ -621,23 +710,48 @@ function refreshCategoryControls() {
     state.productCategoryFilter = els.productsFilterCategory.value;
   }
 
+  if (els.selectSubcatParent) {
+    const prevParent = els.selectSubcatParent.value || 'lebensmittel';
+    populateCategorySelect(els.selectSubcatParent, { selectedId: prevParent });
+  }
+
+  const customCats = getCustomCategories();
+  const customSubs = getCustomSubcategories();
+
   if (els.settingsCustomCats) {
-    const custom = getCustomCategories();
+    const totalCustom = customCats.length + customSubs.length;
     if (els.settingsCustomCatCount) {
-      els.settingsCustomCatCount.textContent = custom.length === 1
-        ? '1 eigene · 10 automatisch'
-        : `${custom.length} eigene · 10 automatisch`;
+      els.settingsCustomCatCount.textContent = totalCustom === 1
+        ? `1 eigene · ${CATEGORIES.length} automatisch`
+        : `${totalCustom} eigene · ${CATEGORIES.length} automatisch`;
     }
-    if (!custom.length) {
-      els.settingsCustomCats.innerHTML = '<span class="settings-desc-note">Noch keine eigenen Kategorien angelegt.</span>';
+    if (!customCats.length) {
+      els.settingsCustomCats.innerHTML = '<span class="settings-desc-note">Noch keine eigenen Hauptkategorien angelegt.</span>';
     } else {
-      els.settingsCustomCats.innerHTML = custom.map((c) => `
+      els.settingsCustomCats.innerHTML = customCats.map((c) => `
         <span class="cat-chip">
           <span class="cat-chip-dot" style="background:${c.color}"></span>
           <span>${escapeHtml(c.label)}</span>
           <button type="button" class="cat-chip-del" data-del-custom-cat="${escapeHtml(c.id)}" aria-label="${escapeHtml(c.label)} löschen">×</button>
         </span>
       `).join('');
+    }
+  }
+
+  if (els.settingsCustomSubcats) {
+    if (!customSubs.length) {
+      els.settingsCustomSubcats.innerHTML = '<span class="settings-desc-note">Noch keine eigenen Unterkategorien angelegt.</span>';
+    } else {
+      els.settingsCustomSubcats.innerHTML = customSubs.map((s) => {
+        const parent = getCategory(s.parentId);
+        return `
+          <span class="cat-chip">
+            <span class="cat-chip-dot" style="background:${s.color}"></span>
+            <span>${escapeHtml(parent.label)} › ${escapeHtml(s.label)}</span>
+            <button type="button" class="cat-chip-del" data-del-custom-subcat="${escapeHtml(s.id)}" aria-label="${escapeHtml(s.label)} löschen">×</button>
+          </span>
+        `;
+      }).join('');
     }
   }
 
@@ -781,26 +895,28 @@ function selectStoreInSheet(storeId) {
 }
 
 // --- Two-Way Discount Calculator ---
-function setThumb(imageUrl, categoryId) {
+function setThumb(imageUrl, categoryId, subcategoryId = '') {
   if (imageUrl) {
     els.entryThumb.innerHTML = `<img src="${escapeHtml(imageUrl)}" alt="" />`;
     els.entryThumb.style.background = '';
     els.entryThumb.style.color = '';
     els.btnRemovePhoto.classList.remove('hidden');
   } else {
-    const cat = getCategory(categoryId);
-    els.entryThumb.innerHTML = renderIcon(cat.icon, { size: 22 });
-    els.entryThumb.style.background = `color-mix(in srgb, ${cat.color} 15%, transparent)`;
-    els.entryThumb.style.color = cat.color;
+    const { main, sub } = resolveCategoryHierarchy(categoryId, subcategoryId);
+    const visual = sub || main;
+    els.entryThumb.innerHTML = renderIcon(visual.icon, { size: 22 });
+    els.entryThumb.style.background = `color-mix(in srgb, ${visual.color} 15%, transparent)`;
+    els.entryThumb.style.color = visual.color;
     els.btnRemovePhoto.classList.add('hidden');
   }
 }
 
 function updateMoreSummaryPill() {
-  const cat = getCategory(els.entryCategory.value);
-  const iconHtml = renderIcon(cat.icon, { size: 15 });
+  const { main, sub } = resolveCategoryHierarchy(els.entryCategory.value, els.entrySubcategory?.value || '');
+  const visual = sub || main;
+  const iconHtml = renderIcon(visual.icon, { size: 15 });
   if (els.entryMode.value === 'product') {
-    const shortCat = cat.label.split(',')[0].split('&')[0].trim();
+    const shortCat = visual.label.split(',')[0].split('&')[0].trim();
     els.moreSummaryText.innerHTML = `${iconHtml}<span>${escapeHtml(shortCat)}</span>`;
   } else {
     const dateLabel = formatShortEntryDate(els.entryDate.value || toISODate(new Date()));
@@ -876,6 +992,7 @@ function openEntryForm({
   barcode = '',
   name = '',
   categoryId = 'sonstiges',
+  subcategoryId = '',
   storeId = '',
   favoriteStoreId = '',
   imageUrl = '',
@@ -891,7 +1008,13 @@ function openEntryForm({
   triggerEl = null,
   alreadyOpen = false
 } = {}) {
+  if (!loading && !alreadyOpen) {
+    state.barcodeLookupToken += 1;
+  }
+
   const isProductMode = mode === 'product';
+  const resolvedCat = resolveCategoryHierarchy(categoryId, subcategoryId);
+
   els.entryMode.value = mode;
   els.entryModalTitle.textContent = isProductMode
     ? 'Produkt bearbeiten'
@@ -910,14 +1033,19 @@ function openEntryForm({
   els.entryStoreId.value = storeId || '';
   els.entryImageUrl.value = imageUrl;
   els.entryName.value = name;
-  populateCategorySelect(els.entryCategory);
-  els.entryCategory.value = categoryId || 'sonstiges';
+  populateCategorySelect(els.entryCategory, { selectedId: resolvedCat.main.id });
+  els.entryCategory.value = resolvedCat.main.id || 'sonstiges';
   if (!els.entryCategory.value) els.entryCategory.value = 'sonstiges';
+  syncEntrySubcategorySelect(els.entryCategory.value, resolvedCat.sub ? resolvedCat.sub.id : '');
+
   state.userPickedCategory = Boolean(id || isProductMode);
   updateCategoryOriginBadge(els.entryCategory.value);
   els.inlineCatCreator?.classList.add('hidden');
   els.btnToggleInlineCat?.setAttribute('aria-expanded', 'false');
-  setThumb(imageUrl, els.entryCategory.value);
+  els.inlineSubcatCreator?.classList.add('hidden');
+  els.btnToggleInlineSubcat?.setAttribute('aria-expanded', 'false');
+  if (els.inputInlineSubcatName) els.inputInlineSubcatName.value = '';
+  setThumb(imageUrl, els.entryCategory.value, els.entrySubcategory?.value || '');
 
   state.currentFavoriteStoreId = favoriteStoreId || '';
   state.setStoreAsFavorite = Boolean(
@@ -978,6 +1106,7 @@ function openEntryForm({
 
   if (!loading) {
     setTimeout(() => {
+      if (els.modalEntry.classList.contains('hidden') || els.modalEntry.dataset.closing === 'true') return;
       if (!name) els.entryName.focus();
       else if (unitNormalPrice === null || unitNormalPrice === undefined) els.entryNormalPrice.focus();
       else if (!isProductMode) els.entryDiscountPct.focus();
@@ -987,6 +1116,7 @@ function openEntryForm({
 
 async function handleBarcodeFound(barcode, triggerEl = null) {
   await closeModal(els.modalScanner);
+  const lookupToken = ++state.barcodeLookupToken;
 
   openEntryForm({
     barcode,
@@ -996,6 +1126,14 @@ async function handleBarcodeFound(barcode, triggerEl = null) {
   });
 
   const result = await lookupBarcode(barcode, getProductByBarcode);
+
+  if (
+    lookupToken !== state.barcodeLookupToken ||
+    els.modalEntry.classList.contains('hidden') ||
+    els.modalEntry.dataset.closing === 'true'
+  ) {
+    return;
+  }
 
   let hint = `Barcode ${barcode}`;
   if (result.source === 'local') hint = `Gespeichertes Produkt, ${barcode}`;
@@ -1012,6 +1150,7 @@ async function handleBarcodeFound(barcode, triggerEl = null) {
     barcode,
     name: result.name,
     categoryId: result.categoryId,
+    subcategoryId: result.subcategoryId || '',
     storeId: result.storeId || '',
     favoriteStoreId: result.favoriteStoreId || '',
     imageUrl: result.imageUrl,
@@ -1035,6 +1174,7 @@ function openProductEditForm(barcode, triggerEl = null) {
     barcode: product.barcode,
     name: product.name,
     categoryId: product.categoryId,
+    subcategoryId: product.subcategoryId || '',
     storeId: preferred.storeId,
     favoriteStoreId: product.favoriteStoreId || '',
     imageUrl: product.imageUrl || '',
@@ -1072,6 +1212,372 @@ async function openScannerModal(triggerEl = null) {
       }
     }
   });
+}
+
+// --- 100 % Local Receipt Scanner Modal ---
+function buildDemoReceiptText() {
+  const now = new Date();
+  const dd = String(now.getDate()).padStart(2, '0');
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const yyyy = now.getFullYear();
+  return [
+    'REWE Markt GmbH',
+    'Hauptstraße 42 · 67360 Lingenfeld',
+    `Datum: ${dd}.${mm}.${yyyy} 14:28  Bon-Nr: 4821`,
+    '--------------------------------',
+    'G&G H-MLC 1,5%              1,09 B',
+    'AKTIONSRABATT              -0,20',
+    'KERRYGOLD BUTTER 250G       3,49 B',
+    'REWE BONUS                 -1,10',
+    '2x BARILLA SPAGHETTI 500G   3,98 B',
+    'SONDERPREIS                -0,80',
+    'BIO BANANEN                 2,19 B',
+    'MEDIAMARKT USB-C KABEL 2M  12,99 A',
+    'COUPON                     -3,00',
+    '--------------------------------',
+    'SUMME EUR                  18,64',
+    'EC-KARTE                   18,64'
+  ].join('\n');
+}
+
+function resetReceiptUploadStep() {
+  state.receipt.scanToken += 1;
+  state.receipt.scanning = false;
+  state.receipt.items = [];
+  state.receipt.detectedStoreName = '';
+  state.receipt.receiptTotal = null;
+  state.receipt.basketDiscounts = [];
+  state.receipt.confidence = null;
+  state.receipt.isDemo = false;
+
+  els.receiptStepUpload?.classList.remove('hidden');
+  els.receiptProgress?.classList.add('hidden');
+  els.receiptReview?.classList.add('hidden');
+  els.receiptTotalNotice?.classList.add('hidden');
+  if (els.receiptFileInput) els.receiptFileInput.value = '';
+  if (els.receiptRawText) els.receiptRawText.value = '';
+  if (els.receiptPasteDetails) els.receiptPasteDetails.open = false;
+}
+
+function setReceiptProgress(info = {}) {
+  const pct = Math.round(Math.max(0, Math.min(1, Number(info.progress) || 0)) * 100);
+  els.receiptStepUpload?.classList.add('hidden');
+  els.receiptReview?.classList.add('hidden');
+  els.receiptProgress?.classList.remove('hidden');
+
+  if (els.receiptProgressText) {
+    els.receiptProgressText.textContent = info.label || 'Kassenbon wird gelesen…';
+  }
+  if (els.receiptProgressPct) {
+    els.receiptProgressPct.textContent = `${pct} %`;
+  }
+  if (els.receiptProgressBar) {
+    els.receiptProgressBar.setAttribute('aria-valuenow', String(pct));
+  }
+  if (els.receiptProgressFill) {
+    els.receiptProgressFill.style.width = `${pct}%`;
+  }
+}
+
+function updateReceiptReviewSummary() {
+  const items = state.receipt.items || [];
+  const summary = computeReceiptReviewSummary(items);
+
+  if (els.receiptItemsCount) {
+    els.receiptItemsCount.textContent = items.length === 1
+      ? '1 Position'
+      : `${items.length} Positionen`;
+  }
+
+  if (els.receiptReviewSummary) {
+    const label = summary.totalPieces === 1 ? '1 Artikel gewählt' : `${summary.totalPieces} Artikel gewählt`;
+    els.receiptReviewSummary.textContent = `${label} · ${formatEuro(summary.totalSpent)}`;
+  }
+
+  if (els.receiptReviewSavings) {
+    if (summary.totalSaved > 0.004) {
+      els.receiptReviewSavings.textContent = `${formatEuro(summary.totalSaved)} gespart`;
+      els.receiptReviewSavings.classList.remove('hidden');
+    } else {
+      els.receiptReviewSavings.textContent = '';
+      els.receiptReviewSavings.classList.add('hidden');
+    }
+  }
+
+  if (els.btnReceiptSaveAll) {
+    els.btnReceiptSaveAll.disabled = summary.selectedCount === 0;
+  }
+
+  if (els.receiptTotalNotice) {
+    const notices = [];
+    if (state.receipt.receiptTotal != null && summary.selectedCount > 0) {
+      const diff = Math.abs(roundMoney(summary.totalSpent - state.receipt.receiptTotal));
+      if (diff > 0.05) {
+        notices.push(`Bon-Summe (${formatEuro(state.receipt.receiptTotal)}) weicht von gewählten Positionen (${formatEuro(summary.totalSpent)}) ab – kurz prüfen.`);
+      }
+    }
+    if (state.receipt.basketDiscounts?.length) {
+      const basketSum = roundMoney(state.receipt.basketDiscounts.reduce((acc, d) => acc + (d.amount || 0), 0));
+      if (basketSum > 0) {
+        notices.push(`Zusätzlicher Warenkorb-Rabatt erkannt (${formatEuro(basketSum)}).`);
+      }
+    }
+    if (notices.length) {
+      els.receiptTotalNotice.textContent = notices.join(' ');
+      els.receiptTotalNotice.classList.remove('hidden');
+    } else {
+      els.receiptTotalNotice.textContent = '';
+      els.receiptTotalNotice.classList.add('hidden');
+    }
+  }
+}
+
+function updateReceiptItemCardDiscountUI(card, item) {
+  if (!card || !item) return;
+  const savings = Math.max(0, roundMoney((item.totalNormalPrice || 0) - (item.totalFinalPrice || 0)));
+  const existingRow = card.querySelector('.receipt-item-discount-row');
+
+  if (savings > 0.004) {
+    const pct = item.totalNormalPrice > 0
+      ? Math.min(100, Math.max(0, roundPercent((savings / item.totalNormalPrice) * 100)))
+      : 0;
+    const html = `
+      <span class="receipt-discount-badge">−${formatPercent(pct)} % · ${formatEuro(savings)} gespart</span>
+      ${item.discountNote ? `<span class="receipt-discount-note">${escapeHtml(item.discountNote)}</span>` : ''}
+    `;
+    if (existingRow) {
+      existingRow.innerHTML = html;
+    } else {
+      const row = document.createElement('div');
+      row.className = 'receipt-item-discount-row';
+      row.innerHTML = html;
+      const catsEl = card.querySelector('.receipt-item-cats');
+      if (catsEl) card.insertBefore(row, catsEl);
+      else card.appendChild(row);
+    }
+  } else if (existingRow) {
+    existingRow.remove();
+  }
+}
+
+function showReceiptReview(parsed, { isDemo = false } = {}) {
+  const items = Array.isArray(parsed?.items) ? parsed.items.map((it) => ({ ...it })) : [];
+  state.receipt.items = items;
+  state.receipt.detectedStoreName = parsed?.storeName || '';
+  state.receipt.receiptTotal = parsed?.receiptTotal ?? null;
+  state.receipt.basketDiscounts = Array.isArray(parsed?.basketDiscounts) ? parsed.basketDiscounts : [];
+  state.receipt.confidence = parsed?.confidence ?? null;
+  state.receipt.isDemo = isDemo;
+
+  els.receiptStepUpload?.classList.add('hidden');
+  els.receiptProgress?.classList.add('hidden');
+  els.receiptReview?.classList.remove('hidden');
+
+  // Geschäft-Dropdown befüllen (inkl. neu erkanntem Geschäft als Vorschlag)
+  const stores = getAllStores();
+  populateStoreSelect(els.receiptStore, stores, {
+    selectedId: parsed?.storeId || '',
+    includeEmpty: true,
+    emptyLabel: 'Kein Geschäft'
+  });
+  if (els.receiptStore && !parsed?.storeId && parsed?.storeName) {
+    const opt = document.createElement('option');
+    opt.value = '__detected__';
+    opt.textContent = `${parsed.storeName} (neu anlegen)`;
+    els.receiptStore.insertBefore(opt, els.receiptStore.options[1] || null);
+    els.receiptStore.value = '__detected__';
+  }
+
+  if (els.receiptDate) {
+    els.receiptDate.value = parsed?.date || toISODate(new Date());
+  }
+
+  if (els.receiptDetectedHint) {
+    if (isDemo) {
+      els.receiptDetectedHint.textContent = 'Demo-Bon geladen – prüfe, benenne Kürzel um & speichere';
+    } else if (items.length > 0) {
+      const countTxt = items.length === 1 ? '1 Position' : `${items.length} Positionen`;
+      const storeTxt = parsed?.storeName ? ` · ${parsed.storeName}` : '';
+      els.receiptDetectedHint.textContent = `${countTxt} lokal erkannt${storeTxt}`;
+    } else {
+      els.receiptDetectedHint.textContent = 'Keine Positionen erkannt – manuell ergänzen';
+    }
+  }
+
+  renderReceiptReviewList({
+    container: els.receiptItemsList,
+    items: state.receipt.items
+  });
+  updateReceiptReviewSummary();
+}
+
+async function openReceiptModal(triggerEl = null) {
+  if (els.modalScanner && !els.modalScanner.classList.contains('hidden')) {
+    await closeModal(els.modalScanner);
+  }
+  resetReceiptUploadStep();
+  openModal(els.modalReceipt, triggerEl);
+}
+
+async function handleReceiptFileSelected(file) {
+  if (!file) return;
+  const token = ++state.receipt.scanToken;
+  state.receipt.scanning = true;
+  setReceiptProgress({ label: 'Kassenbon wird vorbereitet…', progress: 0.04 });
+
+  try {
+    const parsed = await scanReceiptImage(file, {
+      stores: getAllStores(),
+      onProgress: (info) => {
+        if (state.receipt.scanToken !== token) return;
+        setReceiptProgress(info);
+      }
+    });
+
+    if (
+      state.receipt.scanToken !== token ||
+      els.modalReceipt?.classList.contains('hidden') ||
+      els.modalReceipt?.dataset.closing === 'true'
+    ) {
+      return;
+    }
+
+    showReceiptReview(parsed, { isDemo: false });
+    if (!parsed.items.length) {
+      showToast('Kein klarer Artikel erkannt – prüfe das Foto oder füge Positionen manuell hinzu.');
+    }
+  } catch (err) {
+    if (state.receipt.scanToken !== token) return;
+    resetReceiptUploadStep();
+    showToast(err?.message || 'Kassenbon konnte nicht ausgewertet werden.');
+  } finally {
+    if (state.receipt.scanToken === token) {
+      state.receipt.scanning = false;
+    }
+  }
+}
+
+async function saveCheckedReceiptItems() {
+  const checked = (state.receipt.items || [])
+    .map((item, idx) => ({ item, idx }))
+    .filter(({ item }) => item && item.included !== false);
+
+  if (!checked.length) {
+    showToast('Bitte markiere mindestens eine Position zum Speichern.');
+    return;
+  }
+
+  // Prüfen, ob alle markierten Positionen Name und gültigen Preis haben
+  for (const { item, idx } of checked) {
+    const cleanName = String(item.name || '').trim();
+    const totalFinal = roundMoney(Number(item.totalFinalPrice ?? item.finalPrice) || 0);
+    const totalNormal = roundMoney(Number(item.totalNormalPrice ?? item.normalPrice) || 0);
+    if (!cleanName) {
+      const input = els.receiptItemsList?.querySelector(`[data-receipt-idx="${idx}"] [data-receipt-field="name"]`);
+      input?.focus();
+      showToast(`Bitte gib für Position ${idx + 1} einen Namen ein.`);
+      return;
+    }
+    if (totalFinal <= 0 && totalNormal <= 0) {
+      const input = els.receiptItemsList?.querySelector(`[data-receipt-idx="${idx}"] [data-receipt-field="finalPrice"]`);
+      input?.focus();
+      showToast(`Bitte gib für „${cleanName}“ einen Preis ein.`);
+      return;
+    }
+  }
+
+  // Geschäft auflösen (ggf. neu erkanntes Geschäft jetzt anlegen)
+  let storeId = els.receiptStore?.value || '';
+  if (storeId === '__detected__') {
+    const createdStore = addCustomStore(state.receipt.detectedStoreName);
+    storeId = createdStore ? createdStore.id : '';
+  }
+
+  const date = els.receiptDate?.value || toISODate(new Date());
+  const savedEntries = [];
+  let learnedAliases = 0;
+
+  for (const { item } of checked) {
+    const cleanName = String(item.name || '').trim();
+    const qty = Math.max(1, Math.min(99, Math.floor(Number(item.quantity) || 1)));
+    const rawFinal = roundMoney(Math.max(0, Number(item.totalFinalPrice ?? item.finalPrice) || 0));
+    const rawNormal = roundMoney(Math.max(0, Number(item.totalNormalPrice ?? item.normalPrice) || 0));
+
+    const totalFinalPrice = rawFinal > 0 ? rawFinal : rawNormal;
+    const totalNormalPrice = rawNormal > 0 ? rawNormal : totalFinalPrice;
+    const totalSavings = totalNormalPrice > totalFinalPrice
+      ? roundMoney(totalNormalPrice - totalFinalPrice)
+      : 0;
+    const unitNormalPrice = roundMoney(totalNormalPrice / qty);
+    const unitFinalPrice = roundMoney(totalFinalPrice / qty);
+    const discountPercent = totalNormalPrice > 0 && totalSavings > 0
+      ? Math.min(100, Math.max(0, roundPercent((totalSavings / totalNormalPrice) * 100)))
+      : 0;
+
+    const { main, sub } = resolveCategoryHierarchy(item.categoryId, item.subcategoryId);
+
+    const saved = saveEntry({
+      barcode: item.barcode || '',
+      name: cleanName,
+      categoryId: main.id,
+      subcategoryId: sub ? sub.id : '',
+      storeId,
+      imageUrl: item.imageUrl || '',
+      quantity: qty,
+      unitNormalPrice,
+      unitFinalPrice,
+      discountPercent,
+      totalNormalPrice,
+      totalFinalPrice,
+      totalSavings,
+      date
+    });
+
+    savedEntries.push(saved);
+    state.openCategories.add(saved.categoryId);
+    state.openCategories.add(saved.storeId ? `store:${saved.storeId}` : 'store:__none__');
+
+    // Abkürzungsgedächtnis lokal trainieren (für jede bestätigte oder umbenannte Bon-Zeile)
+    if (item.rawName && String(item.rawName).trim().length >= 2) {
+      const learned = learnReceiptAlias(item.rawName, {
+        name: cleanName,
+        categoryId: saved.categoryId,
+        subcategoryId: saved.subcategoryId,
+        barcode: item.barcode || ''
+      });
+      if (learned) learnedAliases += 1;
+    }
+  }
+
+  // Zeitraum auf das Bon-Datum setzen, falls außerhalb des aktuellen Zeitraums
+  const receiptDateObj = parseISODate(date);
+  if (!isSamePeriod(receiptDateObj, state.anchorDate, state.period)) {
+    state.anchorDate = receiptDateObj;
+  }
+
+  await closeModal(els.modalReceipt);
+
+  if (state.tab !== 'dashboard') {
+    setActiveTab('dashboard');
+  } else {
+    renderAll({ animate: true });
+  }
+
+  const totalSaved = roundMoney(savedEntries.reduce((acc, e) => acc + (e.totalSavings || 0), 0));
+  const countLabel = savedEntries.length === 1 ? '1 Position' : `${savedEntries.length} Positionen`;
+  const savingsSuffix = totalSaved > 0.004 ? ` – ${formatEuro(totalSaved)} gespart` : '';
+  const aliasSuffix = learnedAliases > 0 ? ' · Kürzel gemerkt' : '';
+
+  showToast(`${countLabel} gespeichert${savingsSuffix}${aliasSuffix}`, {
+    actionLabel: 'Rückgängig',
+    onAction: () => {
+      savedEntries.forEach((e) => deleteEntry(e.id));
+      renderAll({ animate: false });
+      showToast('Bon-Einträge rückgängig gemacht');
+    }
+  });
+
+  maybeTriggerPeriodicSupportPopup({ reason: 'save' });
 }
 
 // --- Getrennte Kaffee- (1x/Woche) & Feedback-Popups (nie gemeinsam!) ---
@@ -1182,6 +1688,7 @@ function openBudgetModal(triggerEl = null) {
   els.inputBudgetAmount.value = formatInputMoney(settings.monthlyBudget);
   openModal(els.modalBudget, triggerEl);
   setTimeout(() => {
+    if (els.modalBudget.classList.contains('hidden') || els.modalBudget.dataset.closing === 'true') return;
     els.inputBudgetAmount.focus();
     els.inputBudgetAmount.select();
   }, 180);
@@ -1217,7 +1724,7 @@ function downloadFile(content, filename, mime) {
 }
 
 function syncSegmentedIndicators() {
-  [els.periodSegmented, els.appearanceSegmented, els.motionSegmented].forEach((seg) => {
+  [els.periodSegmented, els.breakdownViewSegmented, els.appearanceSegmented, els.motionSegmented].forEach((seg) => {
     if (!seg) return;
     const ind = seg.querySelector('.segmented-indicator');
     const active = seg.querySelector('button[aria-pressed="true"]');
@@ -1334,6 +1841,36 @@ function setActivePeriod(period) {
   });
 }
 
+function setBreakdownMode(mode) {
+  const next = mode === 'store' ? 'store' : 'category';
+  if (state.breakdownMode === next) return;
+  const prev = state.breakdownMode;
+  const idxMap = { category: 0, store: 1 };
+  const dir = idxMap[next] >= idxMap[prev] ? 1 : -1;
+  const motion = getMotionSetting();
+
+  const prevBtn = els.breakdownViewSegmented?.querySelector(`[data-breakdown-mode="${prev}"]`);
+  const nextBtn = els.breakdownViewSegmented?.querySelector(`[data-breakdown-mode="${next}"]`);
+  const ind = els.breakdownViewSegmented?.querySelector('.segmented-indicator');
+
+  state.breakdownMode = next;
+  if (els.breakdownViewSegmented) {
+    els.breakdownViewSegmented.dataset.activeIndex = String(idxMap[next]);
+  }
+  if (ind && nextBtn) {
+    animateStretchBubble(ind, prevBtn, nextBtn, motion, { axis: 'x' });
+  }
+  els.breakdownModeTabs.forEach((btn) => {
+    const active = btn.dataset.breakdownMode === next;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', String(active));
+    btn.setAttribute('aria-pressed', String(active));
+  });
+
+  renderDashboard({ animate: true });
+  directionalSlide(els.breakdownContainer, dir, motion);
+}
+
 // --- Event Wiring ---
 function initEvents() {
   els.navItems.forEach((btn) => {
@@ -1342,6 +1879,10 @@ function initEvents() {
 
   els.periodTabs.forEach((tab) => {
     tab.addEventListener('click', () => setActivePeriod(tab.dataset.period));
+  });
+
+  els.breakdownModeTabs.forEach((tab) => {
+    tab.addEventListener('click', () => setBreakdownMode(tab.dataset.breakdownMode));
   });
 
   els.datePrev.addEventListener('click', () => shiftAnchorDate(-1));
@@ -1387,6 +1928,7 @@ function initEvents() {
           barcode: entry.barcode,
           name: entry.name,
           categoryId: entry.categoryId,
+          subcategoryId: entry.subcategoryId || '',
           storeId: entry.storeId || '',
           favoriteStoreId: prod?.favoriteStoreId || '',
           imageUrl: entry.imageUrl || prod?.imageUrl || '',
@@ -1405,11 +1947,14 @@ function initEvents() {
     const emptyAction = e.target.closest('[data-empty-action]');
     if (emptyAction) {
       if (emptyAction.dataset.emptyAction === 'scan') openScannerModal(emptyAction);
+      else if (emptyAction.dataset.emptyAction === 'receipt') openReceiptModal(emptyAction);
       else openEntryForm({ triggerEl: emptyAction });
     }
   });
 
   // Top & Floating Actions -> EVERY trigger morphs its window cleanly out of itself!
+  els.btnOpenReceipt?.addEventListener('click', (e) => openReceiptModal(e.currentTarget));
+  els.btnScannerOpenReceipt?.addEventListener('click', (e) => openReceiptModal(e.currentTarget));
   els.btnQuickManual.addEventListener('click', (e) => openEntryForm({ triggerEl: e.currentTarget }));
   els.btnHeaderScan?.addEventListener('click', (e) => openScannerModal(e.currentTarget));
   els.btnOpenScanner.addEventListener('click', (e) => openScannerModal(e.currentTarget));
@@ -1524,7 +2069,47 @@ function initEvents() {
     showToast(`Kategorie „${removed.label}“ entfernt`, {
       actionLabel: 'Rückgängig',
       onAction: () => {
-        addCustomCategory(removed.label, removed.color);
+        restoreCustomCategory(removed);
+        refreshCategoryControls();
+        renderAll();
+        showToast(`„${removed.label}“ wiederhergestellt`);
+      }
+    });
+  });
+
+  // Eigene Unterkategorien in Einstellungen anlegen & löschen
+  els.formAddCustomSubcat?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const parentId = els.selectSubcatParent?.value || 'lebensmittel';
+    const raw = els.inputCustomSubcatName?.value.trim();
+    if (!raw) {
+      els.inputCustomSubcatName?.focus();
+      return;
+    }
+    const created = addCustomSubcategory(parentId, raw);
+    if (created) {
+      els.inputCustomSubcatName.value = '';
+      refreshCategoryControls();
+      renderAll();
+      showToast(created.custom
+        ? `Unterkategorie „${created.label}“ angelegt`
+        : `„${created.label}“ gibt es schon als automatische Unterkategorie`);
+    }
+  });
+
+  els.settingsCustomSubcats?.addEventListener('click', (e) => {
+    const delBtn = e.target.closest('[data-del-custom-subcat]');
+    if (!delBtn) return;
+    const id = delBtn.dataset.delCustomSubcat;
+    const removed = getCustomSubcategories().find((s) => s.id === id);
+    if (!removed) return;
+    deleteCustomSubcategory(id);
+    refreshCategoryControls();
+    renderAll();
+    showToast(`Unterkategorie „${removed.label}“ entfernt`, {
+      actionLabel: 'Rückgängig',
+      onAction: () => {
+        restoreCustomSubcategory(removed);
         refreshCategoryControls();
         renderAll();
         showToast(`„${removed.label}“ wiederhergestellt`);
@@ -1550,7 +2135,7 @@ function initEvents() {
     renderColorPickerDots(els.inlineCatColors, state.selectedInlineCatColor);
   });
 
-  els.btnCreateInlineCat?.addEventListener('click', () => {
+  function createInlineCategory() {
     const raw = els.inputInlineCatName?.value.trim();
     if (!raw) {
       els.inputInlineCatName?.focus();
@@ -1563,11 +2148,58 @@ function initEvents() {
     els.btnToggleInlineCat.setAttribute('aria-expanded', 'false');
     refreshCategoryControls();
     els.entryCategory.value = created.id;
+    syncEntrySubcategorySelect(created.id, '');
     state.userPickedCategory = true;
     updateCategoryOriginBadge(created.id);
-    if (!els.entryImageUrl.value) setThumb('', created.id);
+    if (!els.entryImageUrl.value) setThumb('', created.id, '');
     updateMoreSummaryPill();
     showToast(`Eigene Kategorie „${created.label}“ gewählt`);
+  }
+
+  els.btnCreateInlineCat?.addEventListener('click', createInlineCategory);
+  els.inputInlineCatName?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      createInlineCategory();
+    }
+  });
+
+  // Inline eigene Unterkategorie direkt im Scannen-/Erfassen-Fenster anlegen
+  els.btnToggleInlineSubcat?.addEventListener('click', () => {
+    const willOpen = els.inlineSubcatCreator.classList.contains('hidden');
+    els.inlineSubcatCreator.classList.toggle('hidden', !willOpen);
+    els.btnToggleInlineSubcat.setAttribute('aria-expanded', String(willOpen));
+    if (willOpen) {
+      setTimeout(() => els.inputInlineSubcatName?.focus(), 40);
+    }
+  });
+
+  function createInlineSubcategory() {
+    const raw = els.inputInlineSubcatName?.value.trim();
+    if (!raw) {
+      els.inputInlineSubcatName?.focus();
+      return;
+    }
+    const parentId = els.entryCategory?.value || 'sonstiges';
+    const created = addCustomSubcategory(parentId, raw);
+    if (!created) return;
+    els.inputInlineSubcatName.value = '';
+    els.inlineSubcatCreator.classList.add('hidden');
+    els.btnToggleInlineSubcat.setAttribute('aria-expanded', 'false');
+    refreshCategoryControls();
+    syncEntrySubcategorySelect(parentId, created.id);
+    state.userPickedCategory = true;
+    if (!els.entryImageUrl.value) setThumb('', parentId, created.id);
+    updateMoreSummaryPill();
+    showToast(`Unterkategorie „${created.label}“ gewählt`);
+  }
+
+  els.btnCreateInlineSubcat?.addEventListener('click', createInlineSubcategory);
+  els.inputInlineSubcatName?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      createInlineSubcategory();
+    }
   });
 
   // Produkte-Tab: Zugeklappter Filter
@@ -1643,6 +2275,24 @@ function initEvents() {
   els.btnOpenImpressum?.addEventListener('click', (e) => openModal(els.modalImpressum, e.currentTarget));
   els.btnOpenPrivacy?.addEventListener('click', (e) => openModal(els.modalPrivacy, e.currentTarget));
 
+  // Swipe-Down-to-Dismiss auf ALLEN Bottom-Sheet-Modals aktivieren
+  [
+    els.modalScanner,
+    els.modalEntry,
+    els.modalBudget,
+    els.modalPackBuilder,
+    els.modalReceipt,
+    els.modalImpressum,
+    els.modalPrivacy
+  ].forEach((modalEl) => {
+    if (modalEl) {
+      enableSheetSwipeDismiss(modalEl, {
+        onClose: (el) => closeModal(el),
+        getMotionSetting
+      });
+    }
+  });
+
   // Close Modals (morphs back into trigger!)
   document.querySelectorAll('[data-close-modal]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1651,20 +2301,246 @@ function initEvents() {
     });
   });
 
+  // Backdrop click schließt nur, wenn sowohl pointerdown ALS AUCH click direkt auf dem Overlay liegen
   document.querySelectorAll('.modal-overlay').forEach((overlay) => {
+    let pointerStartedOnBackdrop = false;
+    overlay.addEventListener('pointerdown', (e) => {
+      pointerStartedOnBackdrop = e.target === overlay;
+    });
     overlay.addEventListener('click', (e) => {
-      if (e.target === overlay && overlay.dataset.closeOnlyX !== 'true') {
+      const startedOnBackdrop = pointerStartedOnBackdrop;
+      pointerStartedOnBackdrop = false;
+      if (startedOnBackdrop && e.target === overlay && overlay.dataset.closeOnlyX !== 'true') {
         closeModal(overlay);
       }
     });
   });
 
+  // Tastatur-Escape: schließt erst innere Drawer in #modal-entry, sonst nur das oberste sichtbare Modal (inkl. Kaffee/Feedback)
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      document.querySelectorAll('.modal-overlay:not(.hidden)').forEach((m) => {
-        if (m.dataset.closeOnlyX !== 'true') closeModal(m);
-      });
+    if (e.key !== 'Escape') return;
+    const openModals = Array.from(document.querySelectorAll('.modal-overlay:not(.hidden)'))
+      .filter((m) => m.dataset.closing !== 'true');
+    if (!openModals.length) return;
+    const topModal = openModals[openModals.length - 1];
+
+    if (topModal === els.modalEntry) {
+      if (els.storePickerDrawer && !els.storePickerDrawer.classList.contains('hidden')) {
+        els.storePickerDrawer.classList.add('hidden');
+        els.btnPickStore?.setAttribute('aria-expanded', 'false');
+        els.btnPickStore?.focus({ preventScroll: true });
+        e.preventDefault();
+        return;
+      }
+      if (els.inlineCatCreator && !els.inlineCatCreator.classList.contains('hidden')) {
+        els.inlineCatCreator.classList.add('hidden');
+        els.btnToggleInlineCat?.setAttribute('aria-expanded', 'false');
+        els.btnToggleInlineCat?.focus({ preventScroll: true });
+        e.preventDefault();
+        return;
+      }
+      if (els.inlineSubcatCreator && !els.inlineSubcatCreator.classList.contains('hidden')) {
+        els.inlineSubcatCreator.classList.add('hidden');
+        els.btnToggleInlineSubcat?.setAttribute('aria-expanded', 'false');
+        els.btnToggleInlineSubcat?.focus({ preventScroll: true });
+        e.preventDefault();
+        return;
+      }
+      if (els.entryMoreOptions && !els.entryMoreOptions.classList.contains('hidden')) {
+        els.entryMoreOptions.classList.add('hidden');
+        els.btnToggleMore?.setAttribute('aria-expanded', 'false');
+        els.btnToggleMore?.focus({ preventScroll: true });
+        e.preventDefault();
+        return;
+      }
     }
+
+    e.preventDefault();
+    closeModal(topModal);
+  });
+
+  // 100 % Local Receipt Scanner Events
+  els.receiptFileInput?.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (file) handleReceiptFileSelected(file);
+  });
+
+  els.btnReceiptDemo?.addEventListener('click', () => {
+    const parsed = parseGermanReceiptText(buildDemoReceiptText(), { stores: getAllStores() });
+    showReceiptReview(parsed, { isDemo: true });
+  });
+
+  els.btnReceiptParseText?.addEventListener('click', () => {
+    const raw = els.receiptRawText?.value.trim() || '';
+    if (!raw) {
+      showToast('Bitte füge zuerst Bon-Text ein.');
+      els.receiptRawText?.focus();
+      return;
+    }
+    const parsed = parseGermanReceiptText(raw, { stores: getAllStores() });
+    showReceiptReview(parsed, { isDemo: false });
+  });
+
+  els.btnReceiptRescan?.addEventListener('click', () => {
+    resetReceiptUploadStep();
+  });
+
+  els.btnReceiptToggleAll?.addEventListener('click', () => {
+    const items = state.receipt.items || [];
+    if (!items.length) return;
+    const allIncluded = items.every((it) => it.included !== false);
+    items.forEach((it) => { it.included = !allIncluded; });
+    renderReceiptReviewList({ container: els.receiptItemsList, items });
+    updateReceiptReviewSummary();
+  });
+
+  els.btnReceiptAddItem?.addEventListener('click', () => {
+    state.receipt.items.push({
+      rawName: '',
+      name: '',
+      quantity: 1,
+      unitNormalPrice: 0,
+      unitFinalPrice: 0,
+      normalPrice: 0,
+      finalPrice: 0,
+      totalNormalPrice: 0,
+      totalFinalPrice: 0,
+      discountPercent: 0,
+      savings: 0,
+      totalSavings: 0,
+      discountNote: '',
+      categoryId: 'lebensmittel',
+      subcategoryId: '',
+      barcode: '',
+      imageUrl: '',
+      fromAlias: false,
+      included: true,
+      _isManualNew: true
+    });
+    renderReceiptReviewList({ container: els.receiptItemsList, items: state.receipt.items });
+    updateReceiptReviewSummary();
+    const lastIdx = state.receipt.items.length - 1;
+    const newInput = els.receiptItemsList?.querySelector(`[data-receipt-idx="${lastIdx}"] [data-receipt-field="name"]`);
+    newInput?.focus();
+  });
+
+  els.receiptItemsList?.addEventListener('input', (e) => {
+    const fieldEl = e.target.closest('[data-receipt-field]');
+    if (!fieldEl) return;
+    const card = fieldEl.closest('[data-receipt-idx]');
+    if (!card) return;
+    const idx = Number(card.dataset.receiptIdx);
+    const item = state.receipt.items[idx];
+    if (!item) return;
+
+    const field = fieldEl.dataset.receiptField;
+    if (field === 'name') {
+      item.name = fieldEl.value;
+      const hintEl = card.querySelector(`[data-receipt-alias-hint="${idx}"]`);
+      if (hintEl && item.rawName) {
+        const renamed = item.name.trim().toLowerCase() !== item.rawName.trim().toLowerCase();
+        if (renamed) {
+          hintEl.textContent = `Kürzel „${item.rawName}“ wird beim Speichern gemerkt`;
+          hintEl.className = 'receipt-alias-hint receipt-alias-hint--learn';
+        } else if (item.fromAlias) {
+          hintEl.textContent = `Kürzel erkannt: „${item.rawName}“`;
+          hintEl.className = 'receipt-alias-hint receipt-alias-hint--matched';
+        } else {
+          hintEl.textContent = `Bon-Kürzel: „${item.rawName}“ · Umbenennen merkt es lokal`;
+          hintEl.className = 'receipt-alias-hint';
+        }
+      }
+      if (!item._userPickedCat && item.name.trim().length >= 3) {
+        const detected = detectCategory({ name: item.name });
+        if (detected.matched) {
+          item.categoryId = detected.categoryId;
+          item.subcategoryId = detected.subcategoryId || '';
+          const catSelect = card.querySelector('[data-receipt-field="categoryId"]');
+          const subSelect = card.querySelector('[data-receipt-field="subcategoryId"]');
+          if (catSelect) catSelect.value = item.categoryId;
+          if (subSelect) populateSubcategorySelect(subSelect, item.categoryId, { includeNone: true, selectedId: item.subcategoryId });
+        }
+      }
+      return;
+    }
+
+    if (field === 'quantity') {
+      const qty = Math.max(1, Math.min(99, parseInt(fieldEl.value, 10) || 1));
+      item.quantity = qty;
+      item.unitNormalPrice = roundMoney((item.totalNormalPrice || 0) / qty);
+      item.unitFinalPrice = roundMoney((item.totalFinalPrice || 0) / qty);
+      updateReceiptReviewSummary();
+      return;
+    }
+
+    if (field === 'normalPrice' || field === 'finalPrice') {
+      const val = parseDecimal(fieldEl.value);
+      if (val === null) return;
+      const cleanVal = roundMoney(val);
+      if (field === 'normalPrice') {
+        item.totalNormalPrice = cleanVal;
+        item.normalPrice = cleanVal;
+        item.unitNormalPrice = roundMoney(cleanVal / Math.max(1, item.quantity || 1));
+        if (item._isManualNew && !item._finalEdited) {
+          item.totalFinalPrice = cleanVal;
+          item.finalPrice = cleanVal;
+          item.unitFinalPrice = item.unitNormalPrice;
+          const finalInput = card.querySelector('[data-receipt-field="finalPrice"]');
+          if (finalInput) finalInput.value = formatInputMoney(cleanVal);
+        }
+      } else {
+        item._finalEdited = true;
+        item.totalFinalPrice = cleanVal;
+        item.finalPrice = cleanVal;
+        item.unitFinalPrice = roundMoney(cleanVal / Math.max(1, item.quantity || 1));
+      }
+      item.totalSavings = Math.max(0, roundMoney((item.totalNormalPrice || 0) - (item.totalFinalPrice || 0)));
+      item.savings = item.totalSavings;
+      item.discountPercent = item.totalNormalPrice > 0 && item.totalSavings > 0
+        ? Math.min(100, Math.max(0, roundPercent((item.totalSavings / item.totalNormalPrice) * 100)))
+        : 0;
+      updateReceiptItemCardDiscountUI(card, item);
+      updateReceiptReviewSummary();
+    }
+  });
+
+  els.receiptItemsList?.addEventListener('change', (e) => {
+    const fieldEl = e.target.closest('[data-receipt-field]');
+    if (!fieldEl) return;
+    const card = fieldEl.closest('[data-receipt-idx]');
+    if (!card) return;
+    const idx = Number(card.dataset.receiptIdx);
+    const item = state.receipt.items[idx];
+    if (!item) return;
+
+    const field = fieldEl.dataset.receiptField;
+    if (field === 'included') {
+      item.included = Boolean(fieldEl.checked);
+      card.classList.toggle('is-excluded', !item.included);
+      updateReceiptReviewSummary();
+      return;
+    }
+
+    if (field === 'categoryId') {
+      item._userPickedCat = true;
+      item.categoryId = fieldEl.value;
+      item.subcategoryId = '';
+      const subSelect = card.querySelector('[data-receipt-field="subcategoryId"]');
+      if (subSelect) {
+        populateSubcategorySelect(subSelect, item.categoryId, { includeNone: true, selectedId: '' });
+      }
+      return;
+    }
+
+    if (field === 'subcategoryId') {
+      item._userPickedCat = true;
+      item.subcategoryId = fieldEl.value;
+    }
+  });
+
+  els.btnReceiptSaveAll?.addEventListener('click', () => {
+    saveCheckedReceiptItems();
   });
 
   // Scanner Controls
@@ -1728,7 +2604,7 @@ function initEvents() {
 
   els.btnRemovePhoto.addEventListener('click', () => {
     els.entryImageUrl.value = '';
-    setThumb('', els.entryCategory.value);
+    setThumb('', els.entryCategory.value, els.entrySubcategory?.value || '');
   });
 
   // Searchable Store Picker + Custom Store + Favorite
@@ -1807,16 +2683,24 @@ function initEvents() {
     const detected = detectCategory({ name: els.entryName.value });
     if (detected.matched) {
       els.entryCategory.value = detected.categoryId;
+      syncEntrySubcategorySelect(detected.categoryId, detected.subcategoryId || '');
       updateCategoryOriginBadge(detected.categoryId);
-      if (!els.entryImageUrl.value) setThumb('', detected.categoryId);
+      if (!els.entryImageUrl.value) setThumb('', detected.categoryId, detected.subcategoryId || '');
       updateMoreSummaryPill();
     }
   });
 
   els.entryCategory.addEventListener('change', () => {
     state.userPickedCategory = true;
+    syncEntrySubcategorySelect(els.entryCategory.value, '');
     updateCategoryOriginBadge(els.entryCategory.value);
-    if (!els.entryImageUrl.value) setThumb('', els.entryCategory.value);
+    if (!els.entryImageUrl.value) setThumb('', els.entryCategory.value, '');
+    updateMoreSummaryPill();
+  });
+
+  els.entrySubcategory?.addEventListener('change', () => {
+    state.userPickedCategory = true;
+    if (!els.entryImageUrl.value) setThumb('', els.entryCategory.value, els.entrySubcategory.value);
     updateMoreSummaryPill();
   });
 
@@ -1880,6 +2764,7 @@ function initEvents() {
         barcode,
         name,
         categoryId: els.entryCategory.value,
+        subcategoryId: els.entrySubcategory?.value || '',
         normalPrice: normalVal,
         storeId,
         setAsFavorite: state.setStoreAsFavorite || !storeId,
@@ -1909,6 +2794,7 @@ function initEvents() {
       barcode,
       name,
       categoryId: els.entryCategory.value,
+      subcategoryId: els.entrySubcategory?.value || '',
       storeId,
       imageUrl: els.entryImageUrl.value,
       quantity: calc.quantity,
@@ -1922,6 +2808,7 @@ function initEvents() {
     }, { setAsFavorite: state.setStoreAsFavorite });
 
     state.openCategories.add(saved.categoryId);
+    state.openCategories.add(saved.storeId ? `store:${saved.storeId}` : 'store:__none__');
     await closeModal(els.modalEntry);
     renderAll({ animate: true });
 
@@ -1970,7 +2857,7 @@ function initEvents() {
     showToast('Eintrag gelöscht', removedEntry ? {
       actionLabel: 'Rückgängig',
       onAction: () => {
-        saveEntry(removedEntry);
+        restoreEntry(removedEntry);
         renderAll({ animate: false });
         showToast('Eintrag wiederhergestellt');
       }
@@ -2221,6 +3108,7 @@ function initEvents() {
       barcode: product.barcode,
       name: product.name,
       categoryId: product.categoryId || 'sonstiges',
+      subcategoryId: product.subcategoryId || '',
       storeId: preferred.storeId || '',
       date: toISODate(new Date()),
       quantity: qty,
@@ -2248,6 +3136,7 @@ function initEvents() {
     }
 
     state.openCategories.add(saved.categoryId);
+    state.openCategories.add(saved.storeId ? `store:${saved.storeId}` : 'store:__none__');
     renderDashboard();
 
     showToast(`+${qty}× ${product.name} (${formatEuro(totalPrice)})`, {
@@ -2293,10 +3182,12 @@ function initEvents() {
       }
       if (!q) return true;
       const favStore = p.favoriteStoreId ? getStoreById(p.favoriteStoreId) : null;
+      const { main, sub } = resolveCategoryHierarchy(p.categoryId, p.subcategoryId);
       return (
         (p.name || '').toLowerCase().includes(q) ||
         (p.barcode || '').toLowerCase().includes(q) ||
-        getCategory(p.categoryId).label.toLowerCase().includes(q) ||
+        main.label.toLowerCase().includes(q) ||
+        (sub && sub.label.toLowerCase().includes(q)) ||
         (favStore && favStore.name.toLowerCase().includes(q))
       );
     });
@@ -2311,13 +3202,14 @@ function initEvents() {
     } else {
       els.packBuilderList.innerHTML = filtered.map((p) => {
         const selected = packSelection.has(p.barcode);
-        const cat = getCategory(p.categoryId);
+        const { main, sub } = resolveCategoryHierarchy(p.categoryId, p.subcategoryId);
         const pref = getProductPreferredDefaults(p);
         const st = pref.storeId ? getStoreById(pref.storeId) : null;
         const thumb = p.imageUrl
           ? `<div class="pack-pick-thumb"><img src="${escapeHtml(p.imageUrl)}" alt="" /></div>`
-          : `<div class="pack-pick-thumb" style="background: color-mix(in srgb, ${cat.color} 15%, transparent); color: ${cat.color};">${renderIcon(cat.icon, { size: 18 })}</div>`;
-        const metaParts = [st ? st.name : cat.label];
+          : `<div class="pack-pick-thumb" style="background: color-mix(in srgb, ${main.color} 15%, transparent); color: ${main.color};">${renderIcon(main.icon, { size: 18 })}</div>`;
+        const catMeta = sub ? `${main.label} · ${sub.label}` : main.label;
+        const metaParts = [st ? st.name : catMeta];
         if (pref.normalPrice != null) metaParts.push(formatEuro(pref.normalPrice));
 
         return `
@@ -2455,7 +3347,7 @@ function initEvents() {
   els.btnLoadDemo.addEventListener('click', () => {
     loadDemoData();
     state.anchorDate = new Date();
-    state.openCategories.add('milch-kaese');
+    state.openCategories.add('lebensmittel');
     renderAll({ animate: true });
     showToast('Beispieldaten geladen');
   });

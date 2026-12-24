@@ -1,4 +1,4 @@
-const CACHE_NAME = 'skontio-v35';
+const CACHE_NAME = 'skontio-v36';
 const ASSETS = [
   './',
   './index.html',
@@ -17,6 +17,7 @@ const ASSETS = [
   './js/categories.js',
   './js/calculator.js',
   './js/openfoodfacts.js',
+  './js/receipt.js',
   './js/scanner.js',
   './js/ui.js'
 ];
@@ -40,15 +41,25 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
 
+  let url;
+  try {
+    url = new URL(request.url);
+  } catch {
+    return;
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+
   event.respondWith(
     fetch(request, { cache: 'no-cache' })
       .then((res) => {
-        if (res && res.status === 200 && new URL(request.url).origin === self.location.origin) {
+        if (res && res.status === 200 && url.origin === self.location.origin) {
           const copy = res.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
         }
         return res;
       })
-      .catch(() => caches.match(request))
+      .catch(() =>
+        caches.match(request).then((hit) => hit || caches.match(request, { ignoreSearch: true }))
+      )
   );
 });

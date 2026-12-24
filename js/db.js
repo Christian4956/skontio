@@ -1,7 +1,7 @@
 /**
  * Lokale Datenhaltung (100 % offline & kostenlos – kein Server nötig).
- * Speichert Ausgaben, Produkt-Datenbank (inkl. eigenem Foto & ★ Favoriten-Geschäft),
- * eigene Geschäfte und Monatsbudget.
+ * Speichert Ausgaben, Produkt-Datenbank (inkl. eigenem Foto, Unterkategorie & ★ Favoriten-Geschäft),
+ * eigene Geschäfte, Kassenbon-Abkürzungsgedächtnis und Monatsbudget.
  *
  * Für späteren Play Store / App Store (Capacitor):
  * Alle Daten liegen gekapselt in diesem Modul und lassen sich beim Wechsel
@@ -9,14 +9,28 @@
  * dieser einen Stelle anbinden.
  */
 
-import { getCategory, getCustomCategories, mergeCustomCategories } from './categories.js';
+import {
+  getCategory,
+  getCustomCategories,
+  getCustomSubcategories,
+  mergeCustomCategories,
+  mergeCustomSubcategories,
+  resolveCategoryHierarchy
+} from './categories.js';
 
 const KEYS = {
   ENTRIES: 'sparscan_entries_v1',
   PRODUCTS: 'sparscan_products_v1',
   SETTINGS: 'sparscan_settings_v1',
-  CUSTOM_STORES: 'sparscan_custom_stores_v1'
+  CUSTOM_STORES: 'sparscan_custom_stores_v1',
+  RECEIPT_ALIASES: 'skontio_receipt_aliases_v1'
 };
+
+const MAX_RECEIPT_ALIASES = 500;
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const VALID_APPEARANCES = new Set(['system', 'light', 'dark']);
+const VALID_ACCENTS = new Set(['midnight', 'slate', 'plum', 'terracotta', 'fjord']);
+const VALID_MOTIONS = new Set(['off', 'normal']);
 
 export const DEFAULT_STORES = [
   { id: 'rewe', name: 'REWE', custom: false },
@@ -46,17 +60,34 @@ const DEFAULT_SETTINGS = {
   savesSinceFeedbackPrompt: 0
 };
 
+function isPlainObject(val) {
+  return Boolean(val) && typeof val === 'object' && !Array.isArray(val);
+}
+
 function readJSON(key, fallback) {
   try {
+    if (typeof localStorage === 'undefined') return fallback;
     const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(fallback) && !Array.isArray(parsed)) return fallback;
+    if (isPlainObject(fallback) && !isPlainObject(parsed)) return fallback;
+    return parsed ?? fallback;
   } catch {
     return fallback;
   }
 }
 
 function writeJSON(key, value) {
+  if (typeof localStorage === 'undefined') return;
   localStorage.setItem(key, JSON.stringify(value));
+}
+
+function createUniqueSuffix() {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+    return crypto.randomUUID().slice(0, 8);
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
 export function generateId() {
@@ -66,14 +97,37 @@ export function generateId() {
   return `id_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
 }
 
+function isSafePackImageUrl(url) {
+  if (!url || typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (/^data:image\/(jpeg|jpg|png|webp);base64,[a-z0-9+/=\s]+$/i.test(trimmed)) return true;
+  if (/^https:\/\/[^\s]+$/i.test(trimmed)) return true;
+  return false;
+}
+
+function toFiniteNonNeg(value, fallback = 0) {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0
+    ? Math.round(value * 100) / 100
+    : fallback;
+}
+
+function resolveCatPair(categoryId, subcategoryId) {
+  const { main, sub } = resolveCategoryHierarchy(categoryId, subcategoryId);
+  return {
+    categoryId: main.id,
+    subcategoryId: sub ? sub.id : ''
+  };
+}
+
 // --- Settings ---
 
 export function getSettings() {
-  return { ...DEFAULT_SETTINGS, ...readJSON(KEYS.SETTINGS, {}) };
+  const stored = readJSON(KEYS.SETTINGS, {});
+  return { ...DEFAULT_SETTINGS, ...(isPlainObject(stored) ? stored : {}) };
 }
 
 export function saveSettings(partial) {
-  const updated = { ...getSettings(), ...partial };
+  const updated = { ...getSettings(), ...(isPlainObject(partial) ? partial : {}) };
   writeJSON(KEYS.SETTINGS, updated);
   return updated;
 }
@@ -82,7 +136,7 @@ export function saveSettings(partial) {
 
 export function getFavoriteStoreIds() {
   const raw = getSettings().favoriteStoreIds;
-  return Array.isArray(raw) ? raw : [];
+  return Array.isArray(raw) ? raw.filter((id) => typeof id === 'string' && id.trim()) : [];
 }
 
 export function isFavoriteStore(storeId) {
@@ -102,7 +156,9 @@ export function toggleFavoriteStore(storeId) {
 }
 
 export function getCustomStores() {
-  return readJSON(KEYS.CUSTOM_STORES, []);
+  const list = readJSON(KEYS.CUSTOM_STORES, []);
+  if (!Array.isArray(list)) return [];
+  return list.filter((s) => s && typeof s.id === 'string' && s.id.trim() && typeof s.name === 'string' && s.name.trim());
 }
 
 export function getAllStores() {
@@ -127,7 +183,7 @@ export function getStoreById(id) {
 }
 
 export function addCustomStore(rawName) {
-  const name = String(rawName || '').trim();
+  const name = String(rawName || '').trim().slice(0, 80);
   if (!name) return null;
 
   // Prüfen, ob das Geschäft schon existiert (case-insensitive)
@@ -140,7 +196,7 @@ export function addCustomStore(rawName) {
     .replace(/^-+|-+$/g, '')
     .slice(0, 28);
   const store = {
-    id: `custom-${slug || 'shop'}-${Date.now().toString(36)}`,
+    id: `custom-${slug || 'shop'}-${createUniqueSuffix()}`,
     name,
     custom: true
   };
@@ -156,14 +212,17 @@ export function deleteCustomStore(id) {
   writeJSON(KEYS.CUSTOM_STORES, list);
 }
 
-// --- Saved Product Catalog (Barcode -> Foto, Kategorie, ★ Favorit-Geschäft & Preise pro Geschäft) ---
+// --- Saved Product Catalog (Barcode -> Foto, Kategorie, Unterkategorie, ★ Favorit-Geschäft & Preise pro Geschäft) ---
 
 export function getProductsMap() {
-  return readJSON(KEYS.PRODUCTS, {});
+  const map = readJSON(KEYS.PRODUCTS, {});
+  return isPlainObject(map) ? map : {};
 }
 
 export function getProductsList() {
-  return Object.values(getProductsMap()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  return Object.values(getProductsMap())
+    .filter((p) => p && typeof p.barcode === 'string' && p.barcode.trim())
+    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
 }
 
 export function getProductByBarcode(barcode) {
@@ -188,19 +247,23 @@ export function upsertProduct({
   barcode,
   name,
   categoryId,
+  subcategoryId,
   normalPrice,
   storeId = '',
   setAsFavorite = false,
+  allowClearPrice = false,
   imageUrl
 }) {
   if (!barcode) return null;
   const map = getProductsMap();
   const existing = map[barcode] || null;
   const pricesByStore = { ...(existing?.pricesByStore || {}) };
-  const validPrice = typeof normalPrice === 'number' && !Number.isNaN(normalPrice);
+  const validPrice = typeof normalPrice === 'number' && Number.isFinite(normalPrice) && normalPrice >= 0;
 
   if (validPrice && storeId) {
-    pricesByStore[storeId] = normalPrice;
+    pricesByStore[storeId] = Math.round(normalPrice * 100) / 100;
+  } else if (allowClearPrice && normalPrice === null && storeId) {
+    delete pricesByStore[storeId];
   }
 
   // Favoriten-Regel:
@@ -217,8 +280,33 @@ export function upsertProduct({
   // Allgemeiner Normalpreis spiegelt bevorzugt den Preis des Favoriten-Geschäfts wider
   let resolvedNormalPrice = existing?.normalPrice ?? null;
   if (validPrice) {
+    const cleanPrice = Math.round(normalPrice * 100) / 100;
     if (!favoriteStoreId || storeId === favoriteStoreId || setAsFavorite || resolvedNormalPrice === null) {
-      resolvedNormalPrice = normalPrice;
+      resolvedNormalPrice = cleanPrice;
+    }
+  } else if (allowClearPrice && normalPrice === null) {
+    if (!favoriteStoreId || !storeId || storeId === favoriteStoreId || setAsFavorite) {
+      resolvedNormalPrice = null;
+    }
+  }
+
+  // Kategorie + optionale Unterkategorie abwärtskompatibel auflösen
+  const existingCat = resolveCatPair(existing?.categoryId || 'sonstiges', existing?.subcategoryId || '');
+  let resolvedCatId = existingCat.categoryId;
+  let resolvedSubId = existingCat.subcategoryId;
+
+  if (categoryId !== undefined || subcategoryId !== undefined) {
+    const incomingCat = categoryId !== undefined ? categoryId : existingCat.categoryId;
+    if (subcategoryId !== undefined) {
+      const next = resolveCatPair(incomingCat, subcategoryId);
+      resolvedCatId = next.categoryId;
+      resolvedSubId = next.subcategoryId;
+    } else {
+      const next = resolveCatPair(incomingCat, '');
+      resolvedCatId = next.categoryId;
+      // Wenn alte Sub-ID als categoryId kam, übernehmen; sonst bei gleicher Hauptkategorie bisherige behalten
+      resolvedSubId = next.subcategoryId
+        || (next.categoryId === existingCat.categoryId ? existingCat.subcategoryId : '');
     }
   }
 
@@ -227,7 +315,8 @@ export function upsertProduct({
   map[barcode] = {
     barcode,
     name: name || existing?.name || barcode,
-    categoryId: categoryId || existing?.categoryId || 'sonstiges',
+    categoryId: resolvedCatId,
+    subcategoryId: resolvedSubId,
     normalPrice: resolvedNormalPrice,
     favoriteStoreId,
     pricesByStore,
@@ -258,10 +347,16 @@ export function restoreProduct(product) {
 // --- Purchase Entries ---
 
 export function getEntries() {
-  return readJSON(KEYS.ENTRIES, []).sort((a, b) => {
-    if (b.date !== a.date) return b.date.localeCompare(a.date);
-    return (b.createdAt || 0) - (a.createdAt || 0);
-  });
+  const raw = readJSON(KEYS.ENTRIES, []);
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((e) => e && typeof e === 'object' && typeof e.id === 'string' && typeof e.date === 'string')
+    .sort((a, b) => {
+      const dateA = String(a.date || '');
+      const dateB = String(b.date || '');
+      if (dateB !== dateA) return dateB.localeCompare(dateA);
+      return (b.createdAt || 0) - (a.createdAt || 0);
+    });
 }
 
 export function getEntryById(id) {
@@ -271,9 +366,13 @@ export function getEntryById(id) {
 export function saveEntry(entry, { setAsFavorite = false } = {}) {
   const entries = getEntries();
   const idx = entries.findIndex((e) => e.id === entry.id);
+  const { categoryId, subcategoryId } = resolveCatPair(entry.categoryId, entry.subcategoryId);
+
   const record = {
     ...entry,
     id: entry.id || generateId(),
+    categoryId,
+    subcategoryId,
     createdAt: entry.createdAt || Date.now(),
     updatedAt: Date.now()
   };
@@ -285,12 +384,13 @@ export function saveEntry(entry, { setAsFavorite = false } = {}) {
   }
   writeJSON(KEYS.ENTRIES, entries);
 
-  // Bei vorhandenem Barcode Produkt lokal speichern (inkl. Foto, Preis pro Geschäft & ★ Favorit)
+  // Bei vorhandenem Barcode Produkt lokal speichern (inkl. Foto, Unterkategorie, Preis pro Geschäft & ★ Favorit)
   if (record.barcode) {
     upsertProduct({
       barcode: record.barcode,
       name: record.name,
       categoryId: record.categoryId,
+      subcategoryId: record.subcategoryId,
       normalPrice: record.unitNormalPrice,
       storeId: record.storeId || '',
       setAsFavorite,
@@ -301,6 +401,19 @@ export function saveEntry(entry, { setAsFavorite = false } = {}) {
   return record;
 }
 
+/**
+ * Stellt einen gelöschten Eintrag unverändert wieder her (ohne Produkt-Nebeneffekte oder Zeitstempel-Änderung).
+ */
+export function restoreEntry(entry) {
+  if (!entry || typeof entry.id !== 'string' || typeof entry.date !== 'string') return null;
+  const entries = getEntries();
+  if (!entries.some((e) => e.id === entry.id)) {
+    entries.unshift(entry);
+    writeJSON(KEYS.ENTRIES, entries);
+  }
+  return entry;
+}
+
 export function deleteEntry(id) {
   const entries = getEntries().filter((e) => e.id !== id);
   writeJSON(KEYS.ENTRIES, entries);
@@ -308,6 +421,301 @@ export function deleteEntry(id) {
 
 export function clearAllEntries() {
   writeJSON(KEYS.ENTRIES, []);
+}
+
+// --- Kassenbon-Abkürzungsgedächtnis (100 % lokal: z. B. "G&G H-MLC 1,5%" -> "Gut & Günstig H-Milch 1,5%") ---
+
+function normalizeReceiptKey(rawLine) {
+  return String(rawLine || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ß/gi, 'ss')
+    .toLowerCase()
+    .replace(/(\d),(\d)/g, '$1.$2')
+    .replace(/[^a-z0-9.]+/g, ' ')
+    .replace(/(^|\s)\.+|\.+(\s|$)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractNumericTokens(normKey) {
+  const matches = normKey.match(/\d+(?:\.\d+)?/g);
+  return matches ? matches : [];
+}
+
+function levenshteinDistance(a, b) {
+  if (a === b) return 0;
+  const m = a.length;
+  const n = b.length;
+  if (!m) return n;
+  if (!n) return m;
+
+  const row = new Uint16Array(n + 1);
+  for (let j = 0; j <= n; j += 1) row[j] = j;
+
+  for (let i = 1; i <= m; i += 1) {
+    let prev = i;
+    const ca = a.charCodeAt(i - 1);
+    for (let j = 1; j <= n; j += 1) {
+      const cost = ca === b.charCodeAt(j - 1) ? 0 : 1;
+      const cur = Math.min(
+        row[j] + 1,
+        prev + 1,
+        row[j - 1] + cost
+      );
+      row[j - 1] = prev;
+      prev = cur;
+    }
+    row[n] = prev;
+  }
+  return row[n];
+}
+
+function stringSimilarity(a, b) {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  const maxLen = Math.max(a.length, b.length);
+  return Math.max(0, 1 - levenshteinDistance(a, b) / maxLen);
+}
+
+function isOrderedAbbrev(shortTok, longTok) {
+  if (shortTok.length < 2 || shortTok.length >= longTok.length) return false;
+  let si = 0;
+  for (let li = 0; li < longTok.length && si < shortTok.length; li += 1) {
+    if (shortTok[si] === longTok[li]) si += 1;
+  }
+  return si === shortTok.length;
+}
+
+function tokenPairSimilarity(a, b) {
+  if (a === b) return 1;
+  let sim = stringSimilarity(a, b);
+  const [shorter, longer] = a.length <= b.length ? [a, b] : [b, a];
+  if (shorter.length >= 2 && longer.startsWith(shorter)) {
+    sim = Math.max(sim, 0.8 + 0.2 * (shorter.length / longer.length));
+  } else if (shorter.length >= 3 && isOrderedAbbrev(shorter, longer)) {
+    sim = Math.max(sim, 0.72 + 0.2 * (shorter.length / longer.length));
+  }
+  return sim;
+}
+
+function computeTokenSimilarity(tokensA, tokensB) {
+  if (!tokensA.length || !tokensB.length) return 0;
+  let sumA = 0;
+  for (const ta of tokensA) {
+    let best = 0;
+    for (const tb of tokensB) {
+      const s = tokenPairSimilarity(ta, tb);
+      if (s > best) best = s;
+    }
+    sumA += best;
+  }
+  let sumB = 0;
+  for (const tb of tokensB) {
+    let best = 0;
+    for (const ta of tokensA) {
+      const s = tokenPairSimilarity(tb, ta);
+      if (s > best) best = s;
+    }
+    sumB += best;
+  }
+  return (sumA / tokensA.length + sumB / tokensB.length) / 2;
+}
+
+function pruneReceiptAliases(map) {
+  const keys = Object.keys(map);
+  if (keys.length <= MAX_RECEIPT_ALIASES) return map;
+  const ranked = keys
+    .map((k) => ({ key: k, hits: map[k]?.hits || 1, updatedAt: map[k]?.updatedAt || 0 }))
+    .sort((a, b) => b.hits - a.hits || b.updatedAt - a.updatedAt);
+  const keep = {};
+  for (let i = 0; i < MAX_RECEIPT_ALIASES; i += 1) {
+    const k = ranked[i].key;
+    keep[k] = map[k];
+  }
+  return keep;
+}
+
+export function getReceiptAliases() {
+  const raw = readJSON(KEYS.RECEIPT_ALIASES, {});
+  if (!isPlainObject(raw)) return {};
+  const clean = {};
+  for (const [key, item] of Object.entries(raw)) {
+    const normKey = normalizeReceiptKey(item?.normKey || key);
+    const name = typeof item?.name === 'string' ? item.name.trim() : '';
+    if (!normKey || !name) continue;
+    clean[normKey] = {
+      normKey,
+      rawSample: typeof item.rawSample === 'string' ? item.rawSample.trim() : normKey,
+      name,
+      categoryId: typeof item.categoryId === 'string' ? item.categoryId : '',
+      subcategoryId: typeof item.subcategoryId === 'string' ? item.subcategoryId : '',
+      barcode: typeof item.barcode === 'string' ? item.barcode.trim() : '',
+      hits: Number.isFinite(item.hits) && item.hits > 0 ? Math.floor(item.hits) : 1,
+      updatedAt: Number.isFinite(item.updatedAt) ? item.updatedAt : Date.now()
+    };
+  }
+  return clean;
+}
+
+export function learnReceiptAlias(rawLine, { name, categoryId = '', subcategoryId = '', barcode = '' } = {}) {
+  const normKey = normalizeReceiptKey(rawLine);
+  const cleanName = String(name || '').trim().slice(0, 100);
+  if (!normKey || normKey.length < 2 || !cleanName) return null;
+
+  const aliases = getReceiptAliases();
+  const existing = aliases[normKey] || null;
+
+  let resolvedCatId = existing?.categoryId || '';
+  let resolvedSubId = existing?.subcategoryId || '';
+  if (categoryId || subcategoryId) {
+    const resolved = resolveCatPair(categoryId || existing?.categoryId || 'sonstiges', subcategoryId || '');
+    resolvedCatId = resolved.categoryId;
+    resolvedSubId = resolved.subcategoryId;
+  }
+
+  const record = {
+    normKey,
+    rawSample: String(rawLine || '').trim().slice(0, 120) || normKey,
+    name: cleanName,
+    categoryId: resolvedCatId,
+    subcategoryId: resolvedSubId,
+    barcode: String(barcode || existing?.barcode || '').trim(),
+    hits: (existing?.hits || 0) + 1,
+    updatedAt: Date.now()
+  };
+
+  aliases[normKey] = record;
+  writeJSON(KEYS.RECEIPT_ALIASES, pruneReceiptAliases(aliases));
+  return record;
+}
+
+export function findReceiptAlias(rawLine, { minScore = 0.72 } = {}) {
+  const normKey = normalizeReceiptKey(rawLine);
+  if (!normKey || normKey.length < 2) return null;
+
+  const aliases = getReceiptAliases();
+
+  // Tier 1: O(1) exakter Treffer auf normalisiertem Schlüssel
+  if (aliases[normKey]) {
+    return { ...aliases[normKey], matchType: 'exact', score: 1 };
+  }
+
+  // Tier 2: Fuzzy Token-Ähnlichkeit + Levenshtein
+  const queryTokens = normKey.split(' ').filter(Boolean);
+  if (!queryTokens.length) return null;
+  const queryNums = extractNumericTokens(normKey);
+  const queryPrefixes = new Set(queryTokens.map((t) => t.slice(0, 2)).filter((p) => p.length === 2));
+
+  let bestMatch = null;
+  let bestScore = 0;
+
+  for (const alias of Object.values(aliases)) {
+    const candKey = alias.normKey;
+    if (!candKey) continue;
+
+    const lenDelta = Math.abs(candKey.length - normKey.length);
+    const candTokens = candKey.split(' ').filter(Boolean);
+    const hasSharedPrefix = candTokens.some((t) => t.length >= 2 && queryPrefixes.has(t.slice(0, 2)));
+    if (lenDelta > Math.max(8, Math.floor(normKey.length * 0.6)) && !hasSharedPrefix) {
+      continue;
+    }
+
+    const tokenSim = computeTokenSimilarity(queryTokens, candTokens);
+    const fullSim = stringSimilarity(normKey, candKey);
+    let score = 0.65 * tokenSim + 0.35 * fullSim;
+
+    // Schutz vor Verwechslungen bei Zahlenwerten (z. B. 1,5% vs. 3,5% oder 250g vs. 500g)
+    const candNums = extractNumericTokens(candKey);
+    if (queryNums.length && candNums.length) {
+      const sameNums = queryNums.every((n) => candNums.includes(n)) && candNums.every((n) => queryNums.includes(n));
+      if (!sameNums) {
+        score -= 0.22;
+      }
+    }
+
+    if (score >= minScore && score > bestScore) {
+      bestScore = score;
+      bestMatch = alias;
+    }
+  }
+
+  if (!bestMatch) return null;
+  return {
+    ...bestMatch,
+    matchType: 'fuzzy',
+    score: Math.round(bestScore * 1000) / 1000
+  };
+}
+
+export function deleteReceiptAlias(rawOrKey) {
+  const normKey = normalizeReceiptKey(rawOrKey);
+  if (!normKey) return;
+  const aliases = getReceiptAliases();
+  if (aliases[normKey]) {
+    delete aliases[normKey];
+    writeJSON(KEYS.RECEIPT_ALIASES, aliases);
+  }
+}
+
+export function mergeReceiptAliases(incoming, { categoryIdMap, subcategoryIdMap } = {}) {
+  const items = Array.isArray(incoming)
+    ? incoming
+    : (isPlainObject(incoming) ? Object.values(incoming) : []);
+  if (!items.length) return 0;
+
+  const aliases = getReceiptAliases();
+  let addedOrUpdated = 0;
+
+  for (const item of items) {
+    if (!item || typeof item !== 'object') continue;
+    const normKey = normalizeReceiptKey(item.normKey || item.rawSample);
+    const name = typeof item.name === 'string' ? item.name.trim().slice(0, 100) : '';
+    if (!normKey || normKey.length < 2 || !name) continue;
+
+    const rawCat = typeof item.categoryId === 'string' ? item.categoryId.trim() : '';
+    const rawSub = typeof item.subcategoryId === 'string' ? item.subcategoryId.trim() : '';
+    const mappedCat = (categoryIdMap instanceof Map && categoryIdMap.get(rawCat)) || rawCat;
+    const mappedSub = (subcategoryIdMap instanceof Map && subcategoryIdMap.get(rawSub)) || rawSub;
+    const catPair = (mappedCat || mappedSub) ? resolveCatPair(mappedCat || 'sonstiges', mappedSub) : { categoryId: '', subcategoryId: '' };
+
+    const existing = aliases[normKey];
+    const incomingUpdated = Number.isFinite(item.updatedAt) ? item.updatedAt : 0;
+    const incomingHits = Number.isFinite(item.hits) && item.hits > 0 ? Math.floor(item.hits) : 1;
+
+    if (!existing) {
+      aliases[normKey] = {
+        normKey,
+        rawSample: typeof item.rawSample === 'string' ? item.rawSample.trim().slice(0, 120) : normKey,
+        name,
+        categoryId: catPair.categoryId,
+        subcategoryId: catPair.subcategoryId,
+        barcode: typeof item.barcode === 'string' ? item.barcode.trim() : '',
+        hits: incomingHits,
+        updatedAt: incomingUpdated || Date.now()
+      };
+      addedOrUpdated += 1;
+    } else if (incomingUpdated > (existing.updatedAt || 0)) {
+      aliases[normKey] = {
+        ...existing,
+        name,
+        rawSample: typeof item.rawSample === 'string' && item.rawSample.trim()
+          ? item.rawSample.trim().slice(0, 120)
+          : existing.rawSample,
+        categoryId: catPair.categoryId || existing.categoryId,
+        subcategoryId: catPair.subcategoryId || existing.subcategoryId,
+        barcode: (typeof item.barcode === 'string' && item.barcode.trim()) || existing.barcode,
+        hits: Math.max(existing.hits || 1, incomingHits),
+        updatedAt: incomingUpdated
+      };
+      addedOrUpdated += 1;
+    }
+  }
+
+  if (addedOrUpdated > 0) {
+    writeJSON(KEYS.RECEIPT_ALIASES, pruneReceiptAliases(aliases));
+  }
+  return addedOrUpdated;
 }
 
 // --- Komprimierung eigener Produktfotos (bleibt winzig für localStorage & Backup) ---
@@ -335,19 +743,22 @@ export async function compressProductPhoto(file, maxSize = 240, quality = 0.78) 
 export function exportBackupJSON() {
   return JSON.stringify({
     app: 'Skontio',
-    version: 3,
+    version: 4,
     exportedAt: new Date().toISOString(),
     settings: getSettings(),
     customStores: getCustomStores(),
     customCategories: getCustomCategories(),
+    customSubcategories: getCustomSubcategories(),
+    receiptAliases: getReceiptAliases(),
     products: getProductsMap(),
     entries: getEntries()
   }, null, 2);
 }
 
 /**
- * Importiert eine Skontio-Backup-Datei und ordnet alles automatisch zu
- * (Geschäfte, Produkte inkl. Fotos & Favoriten, Budget, Ausgaben – ohne Duplikate).
+ * Importiert eine Skontio-Backup-Datei (v1–v4) und ordnet alles automatisch zu
+ * (Geschäfte, Kategorien, Unterkategorien, Kassenbon-Abkürzungen, Produkte inkl. Fotos & Favoriten,
+ * Budget, Ausgaben – validiert & ohne Duplikate oder verwaiste IDs).
  */
 export function importBackupJSON(rawText) {
   let data;
@@ -357,52 +768,175 @@ export function importBackupJSON(rawText) {
     throw new Error('Die Datei ist kein gültiges Skontio-Backup.');
   }
 
-  if (!data || typeof data !== 'object' || (!data.entries && !data.products)) {
+  if (!isPlainObject(data) || (!data.entries && !data.products)) {
     throw new Error('Unbekanntes Backup-Format.');
   }
 
-  // 1. Einstellungen & eigene Kategorien übernehmen
-  if (data.settings && typeof data.settings === 'object') {
-    saveSettings(data.settings);
-  }
+  // 1. Eigene Kategorien & Unterkategorien zusammenführen (inkl. ID-Remapping bei Namensgleichheit)
+  const categoryIdMap = new Map();
+  const subcategoryIdMap = new Map();
   if (Array.isArray(data.customCategories)) {
-    mergeCustomCategories(data.customCategories);
+    mergeCustomCategories(data.customCategories, { idMap: categoryIdMap });
+  }
+  if (Array.isArray(data.customSubcategories)) {
+    mergeCustomSubcategories(data.customSubcategories, {
+      idMap: subcategoryIdMap,
+      parentIdMap: categoryIdMap
+    });
   }
 
-  // 2. Eigene Geschäfte zusammenführen (nach ID oder Name dedupliziert)
+  // 2. Eigene Geschäfte zusammenführen (nach ID oder Name dedupliziert + ID-Remapping!)
+  const storeIdMap = new Map();
   let importedStores = 0;
   if (Array.isArray(data.customStores)) {
     const current = getCustomStores();
-    const byId = new Set(current.map((s) => s.id));
-    const byName = new Set(getAllStores().map((s) => s.name.toLowerCase()));
+    const allStores = getAllStores();
+    const byId = new Map(allStores.map((s) => [s.id, s]));
+    const byName = new Map(allStores.map((s) => [s.name.toLowerCase(), s]));
+
     for (const s of data.customStores) {
-      if (!s?.id || !s?.name) continue;
-      if (!byId.has(s.id) && !byName.has(s.name.toLowerCase())) {
-        current.push({ id: s.id, name: s.name, custom: true });
-        byId.add(s.id);
-        byName.add(s.name.toLowerCase());
-        importedStores += 1;
+      const id = typeof s?.id === 'string' ? s.id.trim() : '';
+      const name = typeof s?.name === 'string' ? s.name.trim().slice(0, 80) : '';
+      if (!id || !name) continue;
+
+      if (byId.has(id)) {
+        storeIdMap.set(id, id);
+        continue;
       }
+
+      const nameMatch = byName.get(name.toLowerCase());
+      if (nameMatch) {
+        storeIdMap.set(id, nameMatch.id);
+        continue;
+      }
+
+      const created = { id, name, custom: true };
+      current.push(created);
+      byId.set(id, created);
+      byName.set(name.toLowerCase(), created);
+      storeIdMap.set(id, id);
+      importedStores += 1;
     }
     writeJSON(KEYS.CUSTOM_STORES, current);
   }
 
-  // 3. Produkte zusammenführen (neuere Version gewinnt, Preise pro Geschäft werden gemergt)
+  const remapStoreId = (sid) => {
+    if (typeof sid !== 'string' || !sid.trim()) return '';
+    const trimmed = sid.trim();
+    return storeIdMap.get(trimmed) || trimmed;
+  };
+
+  const remapCatFields = (rawCatId, rawSubId) => {
+    const c = typeof rawCatId === 'string' ? rawCatId.trim() : '';
+    const s = typeof rawSubId === 'string' ? rawSubId.trim() : '';
+    const mappedCat = categoryIdMap.get(c) || c;
+    const mappedSub = subcategoryIdMap.get(s) || s;
+    return resolveCatPair(mappedCat || 'sonstiges', mappedSub);
+  };
+
+  // 3. Einstellungen sicher & validiert übernehmen (ohne lokale Popup-Zeitstempel zu überschreiben)
+  if (isPlainObject(data.settings)) {
+    const currentSettings = getSettings();
+    const incoming = data.settings;
+    const safePatch = {};
+
+    if (typeof incoming.monthlyBudget === 'number' && Number.isFinite(incoming.monthlyBudget) && incoming.monthlyBudget > 0) {
+      safePatch.monthlyBudget = Math.round(incoming.monthlyBudget * 100) / 100;
+    }
+    if (VALID_APPEARANCES.has(incoming.appearance)) {
+      safePatch.appearance = incoming.appearance;
+    }
+    if (VALID_ACCENTS.has(incoming.accent)) {
+      safePatch.accent = incoming.accent;
+    }
+    if (VALID_MOTIONS.has(incoming.motion)) {
+      safePatch.motion = incoming.motion;
+    }
+    if (typeof incoming.showLaunchScreen === 'boolean') {
+      safePatch.showLaunchScreen = incoming.showLaunchScreen;
+    }
+    if (Array.isArray(incoming.favoriteStoreIds)) {
+      const mergedFavs = Array.from(new Set([
+        ...getFavoriteStoreIds(),
+        ...incoming.favoriteStoreIds
+          .filter((id) => typeof id === 'string' && id.trim())
+          .map((id) => remapStoreId(id))
+      ]));
+      safePatch.favoriteStoreIds = mergedFavs;
+    }
+    // Lokale Popup-Zeitstempel nie zurückdrehen
+    if (Number.isFinite(incoming.lastCoffeePromptAt)) {
+      safePatch.lastCoffeePromptAt = Math.max(currentSettings.lastCoffeePromptAt || 0, incoming.lastCoffeePromptAt);
+    }
+    if (Number.isFinite(incoming.lastFeedbackPromptAt)) {
+      safePatch.lastFeedbackPromptAt = Math.max(currentSettings.lastFeedbackPromptAt || 0, incoming.lastFeedbackPromptAt);
+    }
+
+    if (Object.keys(safePatch).length) {
+      saveSettings(safePatch);
+    }
+  }
+
+  // 4. Kassenbon-Abkürzungsgedächtnis zusammenführen
+  let importedAliases = 0;
+  if (data.receiptAliases) {
+    importedAliases = mergeReceiptAliases(data.receiptAliases, { categoryIdMap, subcategoryIdMap });
+  }
+
+  // 5. Produkte zusammenführen (validiert, neuere Version gewinnt, Preise pro Geschäft korrekt nach Alter gemergt)
   let importedProducts = 0;
-  if (data.products && typeof data.products === 'object') {
+  if (isPlainObject(data.products)) {
     const map = getProductsMap();
-    for (const [code, incoming] of Object.entries(data.products)) {
-      if (!code || !incoming) continue;
+    for (const [rawCode, incoming] of Object.entries(data.products)) {
+      const code = String(rawCode || '').trim();
+      if (!code || !isPlainObject(incoming)) continue;
+
+      const name = typeof incoming.name === 'string' && incoming.name.trim()
+        ? incoming.name.trim().slice(0, 140)
+        : code;
+      const { categoryId, subcategoryId } = remapCatFields(incoming.categoryId, incoming.subcategoryId);
+      const normalPrice = typeof incoming.normalPrice === 'number' && Number.isFinite(incoming.normalPrice) && incoming.normalPrice >= 0
+        ? Math.round(incoming.normalPrice * 100) / 100
+        : null;
+      const favoriteStoreId = remapStoreId(incoming.favoriteStoreId);
+      const imageUrl = isSafePackImageUrl(incoming.imageUrl) ? incoming.imageUrl.trim() : '';
+      const updatedAt = Number.isFinite(incoming.updatedAt) ? incoming.updatedAt : Date.now();
+
+      const cleanPrices = {};
+      if (isPlainObject(incoming.pricesByStore)) {
+        for (const [sid, val] of Object.entries(incoming.pricesByStore)) {
+          if (typeof val === 'number' && Number.isFinite(val) && val >= 0) {
+            const mappedSid = remapStoreId(sid);
+            if (mappedSid) cleanPrices[mappedSid] = Math.round(val * 100) / 100;
+          }
+        }
+      }
+
+      const sanitizedIncoming = {
+        barcode: code,
+        name,
+        categoryId,
+        subcategoryId,
+        normalPrice,
+        favoriteStoreId,
+        pricesByStore: cleanPrices,
+        imageUrl,
+        updatedAt
+      };
+
       const existing = map[code];
       if (!existing) {
-        map[code] = incoming;
+        map[code] = sanitizedIncoming;
         importedProducts += 1;
       } else {
-        const mergedPrices = { ...(existing.pricesByStore || {}), ...(incoming.pricesByStore || {}) };
-        const incomingNewer = (incoming.updatedAt || 0) >= (existing.updatedAt || 0);
+        const incomingNewer = updatedAt >= (existing.updatedAt || 0);
+        const mergedPrices = incomingNewer
+          ? { ...(existing.pricesByStore || {}), ...cleanPrices }
+          : { ...cleanPrices, ...(existing.pricesByStore || {}) };
         map[code] = {
-          ...(incomingNewer ? existing : incoming),
-          ...(incomingNewer ? incoming : existing),
+          ...(incomingNewer ? existing : sanitizedIncoming),
+          ...(incomingNewer ? sanitizedIncoming : existing),
+          imageUrl: (incomingNewer ? (imageUrl || existing.imageUrl) : (existing.imageUrl || imageUrl)) || '',
           pricesByStore: mergedPrices
         };
       }
@@ -410,35 +944,66 @@ export function importBackupJSON(rawText) {
     writeJSON(KEYS.PRODUCTS, map);
   }
 
-  // 4. Ausgaben zusammenführen (nach ID dedupliziert)
+  // 6. Ausgaben validiert zusammenführen (nach ID dedupliziert, nur gültiges YYYY-MM-DD Datum)
   let importedEntries = 0;
   if (Array.isArray(data.entries)) {
     const currentEntries = getEntries();
     const seenIds = new Set(currentEntries.map((e) => e.id));
-    for (const entry of data.entries) {
-      if (!entry?.id || seenIds.has(entry.id)) continue;
-      currentEntries.push(entry);
-      seenIds.add(entry.id);
+    for (const rawEntry of data.entries) {
+      if (!isPlainObject(rawEntry)) continue;
+      const id = typeof rawEntry.id === 'string' ? rawEntry.id.trim() : '';
+      const date = typeof rawEntry.date === 'string' ? rawEntry.date.trim() : '';
+      if (!id || seenIds.has(id) || !ISO_DATE_RE.test(date)) continue;
+
+      const quantity = typeof rawEntry.quantity === 'number' && Number.isFinite(rawEntry.quantity) && rawEntry.quantity > 0
+        ? Math.min(999, Math.round(rawEntry.quantity * 1000) / 1000)
+        : 1;
+      const unitFinalPrice = toFiniteNonNeg(rawEntry.unitFinalPrice, 0);
+      const unitNormalPrice = toFiniteNonNeg(rawEntry.unitNormalPrice, unitFinalPrice);
+      const totalFinalPrice = toFiniteNonNeg(rawEntry.totalFinalPrice, Math.round(unitFinalPrice * quantity * 100) / 100);
+      const totalNormalPrice = toFiniteNonNeg(rawEntry.totalNormalPrice, Math.round(unitNormalPrice * quantity * 100) / 100);
+      const totalSavings = toFiniteNonNeg(rawEntry.totalSavings, Math.max(0, Math.round((totalNormalPrice - totalFinalPrice) * 100) / 100));
+      const discountPercent = typeof rawEntry.discountPercent === 'number' && Number.isFinite(rawEntry.discountPercent) && rawEntry.discountPercent >= 0
+        ? Math.min(100, Math.round(rawEntry.discountPercent * 10) / 10)
+        : 0;
+
+      const { categoryId, subcategoryId } = remapCatFields(rawEntry.categoryId, rawEntry.subcategoryId);
+
+      const cleanEntry = {
+        ...rawEntry,
+        id,
+        barcode: typeof rawEntry.barcode === 'string' ? rawEntry.barcode.trim() : '',
+        name: typeof rawEntry.name === 'string' && rawEntry.name.trim() ? rawEntry.name.trim().slice(0, 140) : 'Artikel',
+        categoryId,
+        subcategoryId,
+        storeId: remapStoreId(rawEntry.storeId),
+        imageUrl: isSafePackImageUrl(rawEntry.imageUrl) ? rawEntry.imageUrl.trim() : '',
+        quantity,
+        unitNormalPrice,
+        unitFinalPrice,
+        discountPercent,
+        totalNormalPrice,
+        totalFinalPrice,
+        totalSavings,
+        date,
+        createdAt: Number.isFinite(rawEntry.createdAt) ? rawEntry.createdAt : Date.now(),
+        updatedAt: Number.isFinite(rawEntry.updatedAt) ? rawEntry.updatedAt : Date.now()
+      };
+
+      currentEntries.push(cleanEntry);
+      seenIds.add(id);
       importedEntries += 1;
     }
     writeJSON(KEYS.ENTRIES, currentEntries);
   }
 
-  return { importedEntries, importedProducts, importedStores };
+  return { importedEntries, importedProducts, importedStores, importedAliases };
 }
 
-// --- Produktlisten teilen (.skontio-pack.json): frei benennbar, dedupliziert & inkl. Bilder ---
+// --- Produktlisten teilen (.skontio-pack.json): frei benennbar, dedupliziert & inkl. Bilder & Unterkategorien ---
 
 export const STORE_PACK_FORMAT = 'skontio-store-pack';
 export const STORE_PACK_SCHEMA_VERSION = 2;
-
-function isSafePackImageUrl(url) {
-  if (!url || typeof url !== 'string') return false;
-  const trimmed = url.trim();
-  if (/^data:image\/(jpeg|jpg|png|webp);base64,[a-z0-9+/=\s]+$/i.test(trimmed)) return true;
-  if (/^https:\/\/[^\s]+$/i.test(trimmed)) return true;
-  return false;
-}
 
 export function getStoresWithProductCounts() {
   const products = getProductsList();
@@ -449,7 +1014,7 @@ export function getStoresWithProductCounts() {
     if (!p?.barcode) continue;
     const storeIds = new Set();
     if (p.favoriteStoreId) storeIds.add(p.favoriteStoreId);
-    if (p.pricesByStore && typeof p.pricesByStore === 'object') {
+    if (isPlainObject(p.pricesByStore)) {
       Object.keys(p.pricesByStore).forEach((id) => {
         if (id && p.pricesByStore[id] != null) storeIds.add(id);
       });
@@ -474,7 +1039,7 @@ export function getStoresWithProductCounts() {
 
 /**
  * Erstellt eine frei benennbare Skontio-Produktliste (.skontio-pack.json)
- * mit ausgewählten Barcodes (keine Duplikate), Preisen, Geschäften & Bildern.
+ * mit ausgewählten Barcodes (keine Duplikate), Preisen, Geschäften, Unterkategorien & Bildern.
  */
 export function exportProductListJSON({ name = '', barcodes = [] } = {}) {
   const listName = String(name || '').trim() || 'Mein Produktpaket';
@@ -486,19 +1051,28 @@ export function exportProductListJSON({ name = '', barcodes = [] } = {}) {
   const map = getProductsMap();
   const referencedStores = new Map();
   const referencedCustomCats = new Map();
+  const referencedCustomSubs = new Map();
   const items = [];
 
   for (const code of uniqueCodes) {
     const p = map[code];
     if (!p) continue;
 
-    const catObj = getCategory(p.categoryId);
-    if (catObj?.custom) {
-      referencedCustomCats.set(catObj.id, { id: catObj.id, label: catObj.label, color: catObj.color });
+    const { main, sub } = resolveCategoryHierarchy(p.categoryId, p.subcategoryId);
+    if (main?.custom) {
+      referencedCustomCats.set(main.id, { id: main.id, label: main.label, color: main.color });
+    }
+    if (sub?.custom) {
+      referencedCustomSubs.set(sub.id, {
+        id: sub.id,
+        parentId: sub.parentId,
+        label: sub.label,
+        color: sub.color
+      });
     }
 
     const cleanPrices = {};
-    if (p.pricesByStore && typeof p.pricesByStore === 'object') {
+    if (isPlainObject(p.pricesByStore)) {
       for (const [sid, val] of Object.entries(p.pricesByStore)) {
         if (typeof val === 'number' && Number.isFinite(val) && val >= 0) {
           cleanPrices[sid] = Math.round(val * 100) / 100;
@@ -520,7 +1094,8 @@ export function exportProductListJSON({ name = '', barcodes = [] } = {}) {
     items.push({
       barcode: String(p.barcode).trim(),
       name: String(p.name || 'Produkt').trim(),
-      categoryId: String(p.categoryId || 'sonstiges'),
+      categoryId: main.id,
+      subcategoryId: sub ? sub.id : '',
       normalPrice,
       favoriteStoreId: p.favoriteStoreId || '',
       pricesByStore: cleanPrices,
@@ -540,6 +1115,7 @@ export function exportProductListJSON({ name = '', barcodes = [] } = {}) {
     createdAt: new Date().toISOString(),
     stores: Array.from(referencedStores.values()),
     customCategories: Array.from(referencedCustomCats.values()),
+    customSubcategories: Array.from(referencedCustomSubs.values()),
     items
   };
 
@@ -570,8 +1146,8 @@ export function exportStorePackJSON(storeId) {
 }
 
 /**
- * Importiert ausschließlich gültige Skontio-Produktlisten (.skontio-pack.json, v1 & v2),
- * legt fehlende Geschäfte an und übernimmt Barcodes (ohne Duplikate), Preise & Bilder.
+ * Importiert ausschließlich gültige Skontio-Produktlisten (.skontio-pack.json, v1–v3),
+ * legt fehlende Geschäfte/Kategorien/Unterkategorien an und übernimmt Barcodes (ohne Duplikate), Preise & Bilder.
  */
 export function importStorePackJSON(rawText) {
   let data;
@@ -582,10 +1158,9 @@ export function importStorePackJSON(rawText) {
   }
 
   if (
-    !data ||
-    typeof data !== 'object' ||
+    !isPlainObject(data) ||
     data.format !== STORE_PACK_FORMAT ||
-    (data.schemaVersion !== 1 && data.schemaVersion !== 2)
+    (data.schemaVersion !== 1 && data.schemaVersion !== 2 && data.schemaVersion !== 3)
   ) {
     throw new Error('Falsches Format. Es werden nur offizielle Skontio-Produktpakete akzeptiert.');
   }
@@ -594,7 +1169,7 @@ export function importStorePackJSON(rawText) {
     throw new Error('Das Produktpaket enthält keine Produkte.');
   }
 
-  // Geschäfte-Mapping aufbauen (v1 einzelnes store-Objekt oder v2 stores-Array)
+  // Geschäfte-Mapping aufbauen (v1 einzelnes store-Objekt oder v2/v3 stores-Array)
   const storeIdMap = new Map();
   const resolveOrCreateStore = (rawStore) => {
     const name = typeof rawStore?.name === 'string' ? rawStore.name.trim() : '';
@@ -617,8 +1192,17 @@ export function importStorePackJSON(rawText) {
   } else if (Array.isArray(data.stores)) {
     data.stores.forEach((s) => resolveOrCreateStore(s));
   }
+
+  const categoryIdMap = new Map();
+  const subcategoryIdMap = new Map();
   if (Array.isArray(data.customCategories)) {
-    mergeCustomCategories(data.customCategories);
+    mergeCustomCategories(data.customCategories, { idMap: categoryIdMap });
+  }
+  if (Array.isArray(data.customSubcategories)) {
+    mergeCustomSubcategories(data.customSubcategories, {
+      idMap: subcategoryIdMap,
+      parentIdMap: categoryIdMap
+    });
   }
 
   const map = getProductsMap();
@@ -634,9 +1218,14 @@ export function importStorePackJSON(rawText) {
     if (seenInFile.has(barcode)) continue;
     seenInFile.add(barcode);
 
-    const categoryId = typeof item.categoryId === 'string' && item.categoryId.trim()
+    const rawCat = typeof item.categoryId === 'string' && item.categoryId.trim()
       ? item.categoryId.trim()
       : 'sonstiges';
+    const rawSub = typeof item.subcategoryId === 'string' ? item.subcategoryId.trim() : '';
+    const mappedCat = categoryIdMap.get(rawCat) || rawCat;
+    const mappedSub = subcategoryIdMap.get(rawSub) || rawSub;
+    const { categoryId, subcategoryId } = resolveCatPair(mappedCat, mappedSub);
+
     const normalPrice =
       typeof item.normalPrice === 'number' && Number.isFinite(item.normalPrice) && item.normalPrice >= 0
         ? Math.round(item.normalPrice * 100) / 100
@@ -647,7 +1236,7 @@ export function importStorePackJSON(rawText) {
     const incomingPrices = {};
     if (v1Store && normalPrice != null) {
       incomingPrices[v1Store.id] = normalPrice;
-    } else if (item.pricesByStore && typeof item.pricesByStore === 'object') {
+    } else if (isPlainObject(item.pricesByStore)) {
       for (const [sid, val] of Object.entries(item.pricesByStore)) {
         if (typeof val === 'number' && Number.isFinite(val) && val >= 0) {
           const mappedId = storeIdMap.get(sid) || (getStoreById(sid) ? sid : '');
@@ -666,6 +1255,7 @@ export function importStorePackJSON(rawText) {
         barcode,
         name,
         categoryId,
+        subcategoryId,
         normalPrice,
         favoriteStoreId: incomingFav,
         pricesByStore: incomingPrices,
@@ -674,10 +1264,13 @@ export function importStorePackJSON(rawText) {
       };
       addedProducts += 1;
     } else {
+      const existingCat = resolveCatPair(existing.categoryId, existing.subcategoryId);
       map[barcode] = {
         ...existing,
         name: existing.name || name,
-        categoryId: existing.categoryId || categoryId,
+        categoryId: existingCat.categoryId || categoryId,
+        subcategoryId: existingCat.subcategoryId
+          || (existingCat.categoryId === categoryId ? subcategoryId : ''),
         imageUrl: existing.imageUrl || imageUrl,
         favoriteStoreId: existing.favoriteStoreId || incomingFav,
         normalPrice: existing.normalPrice ?? normalPrice,
@@ -714,12 +1307,13 @@ function formatOffsetDate(daysAgo) {
   return `${y}-${m}-${day}`;
 }
 
-export function loadDemoData() {
+export function loadDemoData({ replace = false } = {}) {
   const demoItems = [
     {
       barcode: '4008400404127',
       name: 'Kerrygold Irische Butter 250g',
-      categoryId: 'milch-kaese',
+      categoryId: 'lebensmittel',
+      subcategoryId: 'milch-kaese',
       storeId: 'rewe',
       quantity: 2,
       unitNormalPrice: 3.49,
@@ -729,7 +1323,8 @@ export function loadDemoData() {
     {
       barcode: '',
       name: 'Bio-Bananen (Bund)',
-      categoryId: 'obst-gemuese',
+      categoryId: 'lebensmittel',
+      subcategoryId: 'obst-gemuese',
       storeId: 'lidl',
       quantity: 1,
       unitNormalPrice: 2.19,
@@ -739,7 +1334,8 @@ export function loadDemoData() {
     {
       barcode: '5411188119098',
       name: 'Alpro Haferdrink Barista 1l',
-      categoryId: 'getraenke',
+      categoryId: 'lebensmittel',
+      subcategoryId: 'getraenke',
       storeId: 'dm',
       quantity: 3,
       unitNormalPrice: 2.49,
@@ -749,7 +1345,8 @@ export function loadDemoData() {
     {
       barcode: '8076800195057',
       name: 'Barilla Spaghetti n.5 500g',
-      categoryId: 'vorrat',
+      categoryId: 'lebensmittel',
+      subcategoryId: 'vorrat',
       storeId: 'edeka',
       quantity: 2,
       unitNormalPrice: 1.99,
@@ -759,7 +1356,8 @@ export function loadDemoData() {
     {
       barcode: '',
       name: 'Dinkel-Vollkornbrot',
-      categoryId: 'brot-backwaren',
+      categoryId: 'lebensmittel',
+      subcategoryId: 'brot-backwaren',
       storeId: 'edeka',
       quantity: 1,
       unitNormalPrice: 3.80,
@@ -769,7 +1367,8 @@ export function loadDemoData() {
     {
       barcode: '3017620422003',
       name: 'Nutella 450g',
-      categoryId: 'snacks',
+      categoryId: 'lebensmittel',
+      subcategoryId: 'snacks',
       storeId: 'kaufland',
       quantity: 1,
       unitNormalPrice: 3.79,
@@ -778,20 +1377,25 @@ export function loadDemoData() {
     }
   ];
 
-  const entries = demoItems.map((item) => {
+  const existingEntries = replace ? [] : getEntries();
+  const existingProducts = getProductsMap();
+
+  const createdEntries = demoItems.map((item) => {
     const totalNormal = Math.round(item.unitNormalPrice * item.quantity * 100) / 100;
     const totalFinal = Math.round(item.unitFinalPrice * item.quantity * 100) / 100;
     const totalSaved = Math.max(0, Math.round((totalNormal - totalFinal) * 100) / 100);
     const discountPercent = totalNormal > 0 ? Math.round((totalSaved / totalNormal) * 1000) / 10 : 0;
 
     if (item.barcode) {
+      const alreadyExists = Boolean(existingProducts[item.barcode]);
       upsertProduct({
         barcode: item.barcode,
         name: item.name,
         categoryId: item.categoryId,
+        subcategoryId: item.subcategoryId,
         normalPrice: item.unitNormalPrice,
         storeId: item.storeId,
-        setAsFavorite: true
+        setAsFavorite: !alreadyExists
       });
     }
 
@@ -800,6 +1404,7 @@ export function loadDemoData() {
       barcode: item.barcode,
       name: item.name,
       categoryId: item.categoryId,
+      subcategoryId: item.subcategoryId,
       storeId: item.storeId,
       imageUrl: '',
       quantity: item.quantity,
@@ -814,6 +1419,7 @@ export function loadDemoData() {
     };
   });
 
-  writeJSON(KEYS.ENTRIES, entries);
-  return entries;
+  const mergedEntries = [...createdEntries, ...existingEntries];
+  writeJSON(KEYS.ENTRIES, mergedEntries);
+  return createdEntries;
 }

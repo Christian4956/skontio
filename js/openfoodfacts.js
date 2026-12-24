@@ -1,4 +1,4 @@
-import { detectCategory } from './categories.js';
+import { detectCategory, resolveCategoryHierarchy } from './categories.js';
 import { getProductPreferredDefaults } from './db.js';
 
 /**
@@ -6,15 +6,21 @@ import { getProductPreferredDefaults } from './db.js';
  * Preise werden ausschließlich vom Nutzer lokal erfasst & gemerkt.
  */
 export const DEMO_BARCODE_LIST = [
-  { barcode: '4008400404127', name: 'Kerrygold Butter 250g', categoryId: 'milch-kaese' },
-  { barcode: '3017620422003', name: 'Nutella 450g', categoryId: 'snacks' },
-  { barcode: '8076800195057', name: 'Barilla Spaghetti 500g', categoryId: 'vorrat' },
-  { barcode: '5411188119098', name: 'Alpro Haferdrink 1l', categoryId: 'getraenke' },
-  { barcode: '5449000000996', name: 'Coca-Cola 0,33l', categoryId: 'getraenke' },
-  { barcode: '4000417025005', name: 'Ritter Sport Alpenmilch', categoryId: 'snacks' }
+  { barcode: '4008400404127', name: 'Kerrygold Butter 250g', categoryId: 'lebensmittel', subcategoryId: 'milch-kaese' },
+  { barcode: '3017620422003', name: 'Nutella 450g', categoryId: 'lebensmittel', subcategoryId: 'snacks' },
+  { barcode: '8076800195057', name: 'Barilla Spaghetti 500g', categoryId: 'lebensmittel', subcategoryId: 'vorrat' },
+  { barcode: '5411188119098', name: 'Alpro Haferdrink 1l', categoryId: 'lebensmittel', subcategoryId: 'getraenke' },
+  { barcode: '5449000000996', name: 'Coca-Cola 0,33l', categoryId: 'lebensmittel', subcategoryId: 'getraenke' },
+  { barcode: '4000417025005', name: 'Ritter Sport Alpenmilch', categoryId: 'lebensmittel', subcategoryId: 'snacks' }
 ];
 
 const DEMO_MAP = Object.fromEntries(DEMO_BARCODE_LIST.map((p) => [p.barcode, p]));
+
+function sanitizeRemoteImageUrl(url) {
+  if (typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  return /^https:\/\/[^\s]+$/i.test(trimmed) ? trimmed : '';
+}
 
 async function fetchJsonWithTimeout(url, timeoutMs = 4500) {
   const controller = new AbortController();
@@ -32,8 +38,8 @@ async function fetchJsonWithTimeout(url, timeoutMs = 4500) {
 
 /**
  * Sucht einen Barcode:
- * 1. Lokal in deiner Produktdatenbank (sofort inkl. Foto, ★ Favoriten-Geschäft & eigenem Preis)
- * 2. Bei neuem Barcode: Open Food Facts für Produktname, Produktbild & automatische Kategorie
+ * 1. Lokal in deiner Produktdatenbank (sofort inkl. Foto, ★ Favoriten-Geschäft, Unterkategorie & eigenem Preis)
+ * 2. Bei neuem Barcode: Open Food Facts für Produktname, Produktbild & automatische Haupt-/Unterkategorie
  */
 export async function lookupBarcode(rawBarcode, getLocalProduct) {
   const barcode = String(rawBarcode || '').replace(/\s+/g, '');
@@ -41,12 +47,14 @@ export async function lookupBarcode(rawBarcode, getLocalProduct) {
 
   if (local) {
     const preferred = getProductPreferredDefaults(local);
+    const { main, sub } = resolveCategoryHierarchy(local.categoryId, local.subcategoryId);
     return {
       found: true,
       source: 'local',
       barcode,
       name: local.name,
-      categoryId: local.categoryId,
+      categoryId: main.id,
+      subcategoryId: sub ? sub.id : '',
       storeId: preferred.storeId,
       favoriteStoreId: local.favoriteStoreId || '',
       normalPrice: preferred.normalPrice,
@@ -82,27 +90,34 @@ export async function lookupBarcode(rawBarcode, getLocalProduct) {
       categoriesText: p.categories || ''
     });
 
+    const fallbackCat = demo
+      ? resolveCategoryHierarchy(demo.categoryId, demo.subcategoryId)
+      : { main: { id: 'sonstiges' }, sub: null };
+
     return {
       found: true,
       source: 'openfoodfacts',
       barcode,
       name: fullName || `Produkt ${barcode}`,
-      categoryId: cat.matched ? cat.categoryId : (demo?.categoryId || 'sonstiges'),
+      categoryId: cat.matched ? cat.categoryId : fallbackCat.main.id,
+      subcategoryId: cat.matched ? (cat.subcategoryId || '') : (fallbackCat.sub ? fallbackCat.sub.id : ''),
       storeId: '',
       favoriteStoreId: '',
       normalPrice: null,
-      imageUrl: p.image_front_small_url || '',
+      imageUrl: sanitizeRemoteImageUrl(p.image_front_small_url),
       autoCategorized: cat.matched
     };
   }
 
   if (demo) {
+    const { main, sub } = resolveCategoryHierarchy(demo.categoryId, demo.subcategoryId);
     return {
       found: true,
       source: 'catalog',
       barcode,
       name: demo.name,
-      categoryId: demo.categoryId,
+      categoryId: main.id,
+      subcategoryId: sub ? sub.id : '',
       storeId: '',
       favoriteStoreId: '',
       normalPrice: null,
@@ -117,6 +132,7 @@ export async function lookupBarcode(rawBarcode, getLocalProduct) {
     barcode,
     name: '',
     categoryId: 'sonstiges',
+    subcategoryId: '',
     storeId: '',
     favoriteStoreId: '',
     normalPrice: null,

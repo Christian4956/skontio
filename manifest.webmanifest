@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Skontio – Lebensmittel & Rabatte",
+  "name": "Skontio – Einkäufe & Rabatte",
   "short_name": "Skontio",
-  "description": "Barcodes scannen, Rabatte berechnen und Ausgaben sowie Ersparnisse täglich, wöchentlich und monatlich im Blick behalten.",
+  "description": "Barcodes und Kassenbons scannen, Rabatte berechnen und alle Einkäufe sowie Ersparnisse täglich, wöchentlich und monatlich im Blick behalten.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

@@ -8,12 +8,12 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Skontio" />
-  <title>Skontio – Lebensmittel &amp; Rabatte</title>
+  <title>Skontio – Einkäufe &amp; Rabatte</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=35" />
+  <link rel="stylesheet" href="./styles.css?v=36" />
   <!-- Fallback-Bibliothek für ältere Browser ohne WASM/BarcodeDetector -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
 </head>
@@ -90,6 +90,19 @@
           </div>
 
           <div class="toolbar-actions">
+            <button type="button" id="btn-open-receipt" class="btn btn--tinted btn--toolbar" data-open-receipt="true" aria-label="Kassenbon scannen">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 7V5.5A1.5 1.5 0 0 1 5.5 4H7"/>
+                <path d="M17 4h1.5A1.5 1.5 0 0 1 20 5.5V7"/>
+                <path d="M20 17v1.5a1.5 1.5 0 0 1-1.5 1.5H17"/>
+                <path d="M7 20H5.5A1.5 1.5 0 0 1 4 18.5V17"/>
+                <path d="M8 7.5h8v9l-1.3-1-1.3 1-1.4-1-1.4 1-1.3-1-1.3 1v-9Z"/>
+                <path d="M10.2 10.5h3.6"/>
+                <path d="M10.2 13h2.4"/>
+              </svg>
+              <span>Bon scannen</span>
+            </button>
+
             <button type="button" id="btn-quick-manual" class="btn btn--tinted btn--toolbar" aria-label="Ohne Barcode erfassen">
               <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M12 5v14M5 12h14"/>
@@ -195,6 +208,11 @@
             <div class="dashboard-breakdown">
               <div class="section-header">
                 <h2 class="t-title-3 section-title">Wofür ausgegeben</h2>
+                <div id="breakdown-view-segmented" class="segmented segmented--two segmented--compact" data-active-index="0" role="tablist" aria-label="Ausgaben gruppieren">
+                  <span class="segmented-indicator" aria-hidden="true"></span>
+                  <button type="button" class="breakdown-mode-tab active" data-breakdown-mode="category" role="tab" aria-selected="true" aria-pressed="true" aria-label="Nach Kategorie gruppieren">Kategorien</button>
+                  <button type="button" class="breakdown-mode-tab" data-breakdown-mode="store" role="tab" aria-selected="false" aria-pressed="false" aria-label="Nach Geschäft gruppieren">Geschäfte</button>
+                </div>
               </div>
 
               <div id="breakdown-container" class="breakdown-list"></div>
@@ -368,12 +386,12 @@
 
                   <div class="settings-divider"></div>
 
-                  <!-- Aufklappbare Kategorien (Eigene vs. Automatisch) -->
+                  <!-- Aufklappbare Kategorien (Eigene vs. Automatisch, Haupt- & Unterkategorien) -->
                   <div class="settings-accordion">
                     <div class="settings-item-row">
                       <div class="settings-row-main">
                         <span class="settings-label">Kategorien</span>
-                        <span class="settings-sub" id="settings-custom-cat-count">0 eigene · 10 automatisch</span>
+                        <span class="settings-sub" id="settings-custom-cat-count">0 eigene · 8 automatisch</span>
                       </div>
                       <button type="button" id="btn-toggle-categories" class="settings-pill-btn settings-pill-btn--toggle" aria-expanded="false" aria-controls="panel-categories">
                         <span>Verwalten</span>
@@ -382,19 +400,40 @@
                     </div>
                     <div id="panel-categories" class="collapsible-panel" aria-hidden="true">
                       <div class="collapsible-inner settings-accordion-body">
-                        <span class="settings-sub-heading">Eigene Kategorien</span>
+                        <div class="settings-sub-heading-row">
+                          <span class="settings-sub-heading">Eigene Hauptkategorien</span>
+                          <span class="cat-origin-tag cat-origin-tag--custom">Eigene</span>
+                        </div>
                         <div id="settings-custom-cats" class="fav-stores-chips"></div>
                         <form id="form-add-custom-cat" class="custom-cat-form">
                           <div class="fav-store-add-row">
-                            <input type="text" id="input-custom-cat-name" placeholder="Neue Kategorie (z. B. Fitness, Baby)…" maxlength="40" autocomplete="off" />
+                            <input type="text" id="input-custom-cat-name" placeholder="Neue Hauptkategorie (z. B. Haustier, Sport)…" maxlength="40" autocomplete="off" />
                             <button type="submit" class="btn btn--prominent btn--compact">Anlegen</button>
                           </div>
                           <div id="settings-cat-colors" class="cat-color-row" role="group" aria-label="Farbe für neue Kategorie"></div>
                         </form>
 
+                        <div class="settings-subcat-block">
+                          <div class="settings-sub-heading-row">
+                            <span class="settings-sub-heading">Eigene Unterkategorien</span>
+                            <span class="cat-origin-tag cat-origin-tag--custom">Eigene</span>
+                          </div>
+                          <div id="settings-custom-subcats" class="fav-stores-chips"></div>
+                          <form id="form-add-custom-subcat" class="custom-subcat-form">
+                            <select id="select-subcat-parent" class="pack-store-select" aria-label="Hauptkategorie für neue Unterkategorie wählen"></select>
+                            <div class="fav-store-add-row">
+                              <input type="text" id="input-custom-subcat-name" placeholder="Neue Unterkategorie (z. B. Kaffee, Zubehör)…" maxlength="40" autocomplete="off" />
+                              <button type="submit" class="btn btn--prominent btn--compact">Anlegen</button>
+                            </div>
+                          </form>
+                        </div>
+
                         <details class="auto-cats-details">
                           <summary class="auto-cats-summary">
-                            <span>Automatische Kategorien (10)</span>
+                            <span class="auto-cats-summary-label">
+                              <span>Automatische Kategorien (8)</span>
+                              <span class="cat-origin-tag">Auto</span>
+                            </span>
                             <svg class="danger-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
                           </summary>
                           <div id="settings-auto-cats" class="fav-stores-chips auto-cats-chips"></div>
@@ -587,7 +626,7 @@
   <!-- MODAL 1: BARCODE SCANNER SHEET -->
   <div id="modal-scanner" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="scanner-title">
     <div class="sheet sheet-scanner">
-      <div class="sheet-grabber" aria-hidden="true"></div>
+      <button type="button" class="sheet-grabber" data-sheet-grabber aria-label="Fenster nach unten wischen zum Schließen"></button>
       <div class="sheet-nav">
         <button type="button" class="btn btn--plain btn--compact" data-close-modal="modal-scanner">Schließen</button>
         <h2 id="scanner-title" class="t-headline sheet-nav-title">Barcode scannen</h2>
@@ -616,12 +655,24 @@
         </div>
       </div>
 
-      <div class="scanner-tools">
+      <div class="scanner-tools scanner-tools--three">
         <label class="btn btn--tinted scanner-file-btn">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
           <span>Foto scannen</span>
           <input type="file" id="scanner-file-input" accept="image/*" hidden />
         </label>
+        <button type="button" id="btn-scanner-open-receipt" class="btn btn--tinted" data-open-receipt="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 7V5.5A1.5 1.5 0 0 1 5.5 4H7"/>
+            <path d="M17 4h1.5A1.5 1.5 0 0 1 20 5.5V7"/>
+            <path d="M20 17v1.5a1.5 1.5 0 0 1-1.5 1.5H17"/>
+            <path d="M7 20H5.5A1.5 1.5 0 0 1 4 18.5V17"/>
+            <path d="M8 7.5h8v9l-1.3-1-1.3 1-1.4-1-1.4 1-1.3-1-1.3 1v-9Z"/>
+            <path d="M10.2 10.5h3.6"/>
+            <path d="M10.2 13h2.4"/>
+          </svg>
+          <span>Bon scannen</span>
+        </button>
         <button type="button" id="btn-switch-to-manual" class="btn btn--tinted">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
           <span>Ohne Barcode</span>
@@ -642,11 +693,11 @@
   <!-- MODAL 2: PRODUKT- & RABATT-SHEET -->
   <div id="modal-entry" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="entry-modal-title">
     <div class="sheet sheet-entry">
-      <div class="sheet-grabber" aria-hidden="true"></div>
+      <button type="button" class="sheet-grabber" data-sheet-grabber aria-label="Fenster nach unten wischen zum Schließen"></button>
       <div class="sheet-nav">
         <button type="button" class="btn btn--plain btn--compact" data-close-modal="modal-entry">Abbrechen</button>
         <div class="sheet-nav-center">
-          <h2 id="entry-modal-title" class="t-headline sheet-nav-title">Lebensmittel</h2>
+          <h2 id="entry-modal-title" class="t-headline sheet-nav-title">Artikel</h2>
           <span id="entry-source-hint" class="sheet-subtitle hidden"></span>
         </div>
         <span class="sheet-nav-spacer" aria-hidden="true"></span>
@@ -679,7 +730,7 @@
             </label>
 
             <div class="product-identity-fields">
-              <input type="text" id="entry-name" class="field" aria-label="Produktname" placeholder="Produktname" required autocomplete="off" />
+              <input type="text" id="entry-name" class="field" aria-label="Produkt- oder Artikelname" placeholder="Produkt- oder Artikelname" required autocomplete="off" />
             </div>
           </div>
 
@@ -729,7 +780,7 @@
             <div id="store-picker-list" class="picker-list" role="listbox" aria-label="Geschäftsliste"></div>
           </div>
 
-          <!-- Progressive Disclosure: Category, Date & Remove Photo -->
+          <!-- Progressive Disclosure: Category, Subcategory, Date & Remove Photo -->
           <div id="entry-more-options" class="more-options-drawer hidden">
             <div class="more-options-grid">
               <div class="field-group">
@@ -738,7 +789,7 @@
                   <span id="auto-cat-badge" class="auto-badge">Auto</span>
                 </label>
                 <select id="entry-category" class="field field-select field-sm"></select>
-                <button type="button" id="btn-toggle-inline-cat" class="inline-cat-toggle" aria-expanded="false">+ Eigene Kategorie</button>
+                <button type="button" id="btn-toggle-inline-cat" class="inline-cat-toggle" aria-expanded="false" aria-controls="inline-cat-creator">+ Eigene Kategorie</button>
                 <div id="inline-cat-creator" class="inline-cat-creator hidden">
                   <div class="fav-store-add-row">
                     <input type="text" id="input-inline-cat-name" placeholder="Name der Kategorie…" maxlength="40" autocomplete="off" />
@@ -752,6 +803,22 @@
                 <input type="date" id="entry-date" class="field field-sm" />
               </div>
             </div>
+
+            <div id="entry-subcategory-group" class="field-group entry-subcat-field">
+              <label class="field-label" for="entry-subcategory">
+                <span>Unterkategorie</span>
+                <span class="field-optional-hint">Optional</span>
+              </label>
+              <select id="entry-subcategory" class="field field-select field-sm"></select>
+              <button type="button" id="btn-toggle-inline-subcat" class="inline-cat-toggle" aria-expanded="false" aria-controls="inline-subcat-creator">+ Unterkategorie</button>
+              <div id="inline-subcat-creator" class="inline-cat-creator hidden">
+                <div class="fav-store-add-row">
+                  <input type="text" id="input-inline-subcat-name" placeholder="Name der Unterkategorie…" maxlength="40" autocomplete="off" />
+                  <button type="button" id="btn-create-inline-subcat" class="btn btn--tinted btn--compact">Anlegen</button>
+                </div>
+              </div>
+            </div>
+
             <button type="button" id="btn-remove-photo" class="btn-remove-photo hidden">Produktfoto entfernen</button>
           </div>
         </div>
@@ -817,14 +884,14 @@
   <!-- MODAL 3: MONATSBUDGET SHEET -->
   <div id="modal-budget" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="budget-modal-title">
     <div class="sheet sheet-compact">
-      <div class="sheet-grabber" aria-hidden="true"></div>
+      <button type="button" class="sheet-grabber" data-sheet-grabber aria-label="Fenster nach unten wischen zum Schließen"></button>
       <div class="sheet-nav">
         <button type="button" class="btn btn--plain btn--compact" data-close-modal="modal-budget">Abbrechen</button>
         <h2 id="budget-modal-title" class="t-headline sheet-nav-title">Monatsbudget</h2>
         <span class="sheet-nav-spacer" aria-hidden="true"></span>
       </div>
       <form id="form-budget" class="budget-form">
-        <p class="sheet-desc">Lege dein monatliches Lebensmittel-Budget fest.</p>
+        <p class="sheet-desc">Lege dein monatliches Einkaufsbudget fest.</p>
         <div class="currency-input-wrap currency-input-lg">
           <input type="text" id="input-budget-amount" class="currency-input tabular" inputmode="decimal" placeholder="350,00" required />
           <span class="currency-unit">€</span>
@@ -918,7 +985,7 @@
   <!-- MODAL 6: FLEXIBLES PRODUKTPAKET ERSTELLEN (frei benennbar, Suche, Geschäftsfilter, ohne Duplikate) -->
   <div id="modal-pack-builder" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pack-builder-title">
     <div class="sheet sheet-pack-builder">
-      <div class="sheet-grabber" aria-hidden="true"></div>
+      <button type="button" class="sheet-grabber" data-sheet-grabber aria-label="Fenster nach unten wischen zum Schließen"></button>
       <div class="sheet-nav">
         <button type="button" class="btn btn--plain btn--compact" data-close-modal="modal-pack-builder">Abbrechen</button>
         <h2 id="pack-builder-title" class="sheet-nav-title">Neues Produktpaket</h2>
@@ -928,7 +995,7 @@
       <div class="pack-builder-body">
         <label class="field-group">
           <span class="field-label">Name des Produktpakets</span>
-          <input type="text" id="pack-builder-name" placeholder="z. B. Mein Wocheneinkauf oder Lidl Basics" maxlength="60" autocomplete="off" />
+          <input type="text" id="pack-builder-name" placeholder="z. B. Mein Einkauf, Drogerie oder Technik-Basics" maxlength="60" autocomplete="off" />
         </label>
 
         <div class="pack-builder-filters">
@@ -956,10 +1023,115 @@
     </div>
   </div>
 
-  <!-- MODAL 7: IMPRESSUM -->
+  <!-- MODAL 7: LOKALER KASSENBON-SCANNER (100 % OFFLINE & PRÜF-CHECKLISTE) -->
+  <div id="modal-receipt" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="receipt-modal-title">
+    <div class="sheet sheet-receipt">
+      <button type="button" class="sheet-grabber" data-sheet-grabber aria-label="Fenster nach unten wischen zum Schließen"></button>
+      <div class="sheet-nav">
+        <button type="button" class="btn btn--plain btn--compact" data-close-modal="modal-receipt">Schließen</button>
+        <div class="sheet-nav-center">
+          <h2 id="receipt-modal-title" class="t-headline sheet-nav-title">Kassenbon scannen</h2>
+          <span id="receipt-subtitle" class="sheet-subtitle">100 % lokal auf deinem Gerät</span>
+        </div>
+        <span class="sheet-nav-spacer" aria-hidden="true"></span>
+      </div>
+
+      <!-- Schritt 1: Foto aufnehmen / wählen oder Demo & Text einfügen -->
+      <div id="receipt-step-upload" class="receipt-step-upload">
+        <div class="receipt-hero-card">
+          <div class="receipt-hero-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 7V5.5A1.5 1.5 0 0 1 5.5 4H7"/>
+              <path d="M17 4h1.5A1.5 1.5 0 0 1 20 5.5V7"/>
+              <path d="M20 17v1.5a1.5 1.5 0 0 1-1.5 1.5H17"/>
+              <path d="M7 20H5.5A1.5 1.5 0 0 1 4 18.5V17"/>
+              <path d="M8 7.5h8v9l-1.3-1-1.3 1-1.4-1-1.4 1-1.3-1-1.3 1v-9Z"/>
+              <path d="M10.2 10.5h3.6"/>
+              <path d="M10.2 13h2.4"/>
+            </svg>
+          </div>
+          <p class="receipt-hero-copy">Fotografiere deinen Kassenbon oder wähle ein Bild aus. Positionen, Rabatte, Geschäft und Datum werden direkt auf deinem Gerät erkannt.</p>
+        </div>
+
+        <div class="receipt-upload-actions">
+          <label class="btn btn--prominent btn--block receipt-upload-btn" for="receipt-file-input">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+              <circle cx="12" cy="13" r="4"/>
+            </svg>
+            <span>Kassenbon fotografieren oder wählen</span>
+          </label>
+          <input type="file" id="receipt-file-input" accept="image/*" hidden />
+
+          <button type="button" id="btn-receipt-demo" class="btn btn--tinted btn--block">Demo-Kassenbon testen</button>
+        </div>
+
+        <details id="receipt-paste-details" class="receipt-paste-details">
+          <summary>Oder Bon-Text direkt einfügen</summary>
+          <div class="receipt-paste-body">
+            <textarea id="receipt-raw-text" class="field receipt-raw-textarea" rows="5" placeholder="z. B. REWE Markt&#10;G&amp;G H-MLC 1,5%   1,09 B&#10;AKTIONSRABATT   -0,20"></textarea>
+            <button type="button" id="btn-receipt-parse-text" class="btn btn--tinted btn--block">Text auswerten</button>
+          </div>
+        </details>
+      </div>
+
+      <!-- Fortschrittsanzeige während lokaler Texterkennung -->
+      <div id="receipt-progress" class="receipt-progress hidden" aria-live="polite">
+        <div class="receipt-progress-head">
+          <span id="receipt-progress-text" class="receipt-progress-text">Kassenbon wird vorbereitet…</span>
+          <span id="receipt-progress-pct" class="receipt-progress-pct tabular">0 %</span>
+        </div>
+        <div id="receipt-progress-bar" class="receipt-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div id="receipt-progress-fill" class="receipt-progress-fill" style="width: 0%"></div>
+        </div>
+        <p class="receipt-progress-note">Dein Bild verlässt niemals dein Gerät.</p>
+      </div>
+
+      <!-- Schritt 2: Prüf-Checkliste vor dem Speichern -->
+      <div id="receipt-review" class="receipt-review hidden">
+        <div class="receipt-review-top">
+          <span id="receipt-detected-hint" class="receipt-detected-hint">Erkannte Positionen prüfen</span>
+          <button type="button" id="btn-receipt-rescan" class="inline-help-link"><span>Neuen Bon wählen</span></button>
+        </div>
+
+        <div class="receipt-meta-grid">
+          <div class="field-group">
+            <label class="field-label" for="receipt-store">Geschäft</label>
+            <select id="receipt-store" class="field field-select field-sm"></select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="receipt-date">Datum</label>
+            <input type="date" id="receipt-date" class="field field-sm" />
+          </div>
+        </div>
+
+        <div id="receipt-total-notice" class="receipt-total-notice hidden" role="status"></div>
+
+        <div class="receipt-list-toolbar">
+          <span id="receipt-items-count" class="receipt-items-count">0 Positionen</span>
+          <div class="receipt-list-actions">
+            <button type="button" id="btn-receipt-toggle-all" class="inline-help-link"><span>Alle an-/abwählen</span></button>
+            <button type="button" id="btn-receipt-add-item" class="inline-help-link"><span>+ Position</span></button>
+          </div>
+        </div>
+
+        <div id="receipt-items-list" class="receipt-items-list"></div>
+
+        <div class="receipt-review-footer">
+          <div class="receipt-summary-row">
+            <span id="receipt-review-summary" class="receipt-review-summary tabular">0 Artikel gewählt · 0,00 €</span>
+            <span id="receipt-review-savings" class="receipt-review-savings tabular hidden"></span>
+          </div>
+          <button type="button" id="btn-receipt-save-all" class="btn btn--prominent btn--block">Alle markierten speichern</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 8: IMPRESSUM -->
   <div id="modal-impressum" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="impressum-title">
     <div class="sheet sheet-legal">
-      <div class="sheet-grabber" aria-hidden="true"></div>
+      <button type="button" class="sheet-grabber" data-sheet-grabber aria-label="Fenster nach unten wischen zum Schließen"></button>
       <div class="sheet-nav">
         <button type="button" class="btn btn--plain btn--compact" data-close-modal="modal-impressum">Fertig</button>
         <h2 id="impressum-title" class="sheet-nav-title">Impressum</h2>
@@ -994,10 +1166,10 @@
     </div>
   </div>
 
-  <!-- MODAL 8: DATENSCHUTZERKLÄRUNG -->
+  <!-- MODAL 9: DATENSCHUTZERKLÄRUNG -->
   <div id="modal-privacy" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="privacy-title">
     <div class="sheet sheet-legal">
-      <div class="sheet-grabber" aria-hidden="true"></div>
+      <button type="button" class="sheet-grabber" data-sheet-grabber aria-label="Fenster nach unten wischen zum Schließen"></button>
       <div class="sheet-nav">
         <button type="button" class="btn btn--plain btn--compact" data-close-modal="modal-privacy">Fertig</button>
         <h2 id="privacy-title" class="sheet-nav-title">Datenschutzerklärung</h2>
@@ -1017,7 +1189,7 @@
         <p>Die App <strong>Skontio</strong> funktioniert ohne Benutzerkonto, ohne Werbung, ohne Tracking und ohne eigene Server. Alle deine Einkäufe, Preise, Rabatte, Produktfotos, Geschäfte, Kategorien und Einstellungen werden ausschließlich lokal auf deinem Gerät gespeichert und nicht an uns übertragen.</p>
 
         <h3>3. Geräteberechtigungen (Kamera &amp; Fotos)</h3>
-        <p>Wenn du den Barcode-Scanner oder eigene Produktfotos nutzt, greift die App ausschließlich lokal auf Kamera bzw. Fotomediathek zu. Es werden keine Kamerabilder oder Fotos an Server übertragen.</p>
+        <p>Wenn du den Barcode- oder Kassenbon-Scanner oder eigene Produktfotos nutzt, greift die App ausschließlich lokal auf Kamera bzw. Fotomediathek zu. Kassenbon-Fotos werden vollständig lokal auf deinem Gerät ausgewertet und nicht an Server übertragen.</p>
 
         <h3>4. Produkterkennung über Open Food Facts</h3>
         <p>Beim Scannen oder Eingeben eines Barcodes sendet die App die Barcode-Nummer an die offene Produktdatenbank <strong>Open Food Facts</strong> (<code>world.openfoodfacts.org</code>), um Produktname, Kategorie und ggf. ein Produktbild abzurufen. Dabei wird technisch bedingt deine IP-Adresse an Open Food Facts übermittelt (Art. 6 Abs. 1 lit. f DSGVO – berechtigtes Interesse an der automatischen Produkterkennung). Wenn du Artikel ohne Barcode erfasst, findet kein Internetzugriff statt.</p>
@@ -1043,6 +1215,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=35"></script>
+  <script type="module" src="./js/app.js?v=36"></script>
 </body>
 </html>

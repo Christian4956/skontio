@@ -14,10 +14,19 @@ const PONYFILL_URL = 'https://cdn.jsdelivr.net/npm/barcode-detector@3/dist/es/po
 
 let activeStream = null;
 let activeTrack = null;
+let activeVideoEl = null;
 let scanTimerId = null;
 let isRunning = false;
 let torchEnabled = false;
+let scanSessionId = 0;
 let cachedDetectorPromise = null;
+
+function stopStreamTracks(stream) {
+  if (!stream) return;
+  stream.getTracks().forEach((t) => {
+    try { t.stop(); } catch { /* noop */ }
+  });
+}
 
 function playScanFeedback() {
   if (navigator.vibrate) {
@@ -42,7 +51,9 @@ function playScanFeedback() {
     gain.connect(ctx.destination);
     osc.start();
     osc.stop(ctx.currentTime + 0.12);
-    setTimeout(() => ctx.close(), 200);
+    setTimeout(() => {
+      try { ctx.close()?.catch?.(() => {}); } catch { /* noop */ }
+    }, 200);
   } catch {
     // Audio optional
   }
@@ -99,6 +110,7 @@ function drawFrameToCanvas(source, srcWidth, srcHeight, canvas, rotate90 = false
   const h = Math.max(1, Math.round(srcHeight * scale));
 
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return canvas;
   if (rotate90) {
     canvas.width = h;
     canvas.height = w;
@@ -155,13 +167,53 @@ async function detectWithHtml5Fallback(canvas, elementId) {
   }
 }
 
+async function loadImageFileForScan(file) {
+  if (typeof createImageBitmap === 'function') {
+    try {
+      const bitmap = await createImageBitmap(file);
+      return {
+        source: bitmap,
+        width: bitmap.width,
+        height: bitmap.height,
+        cleanup: () => {
+          try { bitmap.close?.(); } catch { /* noop */ }
+        }
+      };
+    } catch {
+      // Fallback auf HTMLImageElement
+    }
+  }
+
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Bild konnte nicht geladen werden.'));
+      el.src = objectUrl;
+    });
+    return {
+      source: img,
+      width: img.naturalWidth || img.width,
+      height: img.naturalHeight || img.height,
+      cleanup: () => {
+        try { URL.revokeObjectURL(objectUrl); } catch { /* noop */ }
+      }
+    };
+  } catch (err) {
+    URL.revokeObjectURL(objectUrl);
+    throw err;
+  }
+}
+
 export async function toggleTorch() {
-  if (!activeTrack) return false;
+  if (!activeTrack || !isRunning) return false;
   try {
     const caps = activeTrack.getCapabilities?.();
     if (!caps || !caps.torch) return false;
-    torchEnabled = !torchEnabled;
-    await activeTrack.applyConstraints({ advanced: [{ torch: torchEnabled }] });
+    const next = !torchEnabled;
+    await activeTrack.applyConstraints({ advanced: [{ torch: next }] });
+    torchEnabled = next;
     return torchEnabled;
   } catch {
     torchEnabled = false;
@@ -171,6 +223,7 @@ export async function toggleTorch() {
 
 export async function startScanner({ elementId, onDetected, onStatusChange, onTorchSupport }) {
   await stopScanner();
+  const sessionId = ++scanSessionId;
   isRunning = true;
   torchEnabled = false;
   onTorchSupport?.(false);
@@ -185,8 +238,9 @@ export async function startScanner({ elementId, onDetected, onStatusChange, onTo
   // Detector parallel zur Kamera vorladen
   const detectorPromise = getDetector();
 
+  let stream = null;
   try {
-    activeStream = await navigator.mediaDevices.getUserMedia({
+    stream = await navigator.mediaDevices.getUserMedia({
       video: {
         facingMode: { ideal: 'environment' },
         width: { ideal: 1280 },
@@ -195,6 +249,7 @@ export async function startScanner({ elementId, onDetected, onStatusChange, onTo
       audio: false
     });
   } catch (err) {
+    if (sessionId !== scanSessionId) return;
     const msg = String(err || '').toLowerCase();
     if (msg.includes('permission') || msg.includes('notallowed')) {
       onStatusChange?.('Kamerazugriff wurde verweigert. Erlaube die Kamera in den Browser-Einstellungen oder nutze Foto / EAN-Eingabe.', false);
@@ -205,11 +260,13 @@ export async function startScanner({ elementId, onDetected, onStatusChange, onTo
     return;
   }
 
-  if (!isRunning) {
-    await stopScanner();
+  // Falls Scanner inzwischen gestoppt oder neu gestartet wurde: Stream sofort freigeben!
+  if (sessionId !== scanSessionId || !isRunning) {
+    stopStreamTracks(stream);
     return;
   }
 
+  activeStream = stream;
   activeTrack = activeStream.getVideoTracks()[0] || null;
   try {
     const caps = activeTrack?.getCapabilities?.();
@@ -234,17 +291,30 @@ export async function startScanner({ elementId, onDetected, onStatusChange, onTo
   video.setAttribute('playsinline', 'true');
   video.muted = true;
   video.autoplay = true;
+  activeVideoEl = video;
   container.appendChild(video);
 
   try {
     await video.play();
   } catch {
-    onStatusChange?.('Kamera-Vorschau konnte nicht gestartet werden. Bitte nutze Foto oder EAN-Eingabe.', false);
+    if (sessionId === scanSessionId) {
+      onStatusChange?.('Kamera-Vorschau konnte nicht gestartet werden. Bitte nutze Foto oder EAN-Eingabe.', false);
+      await stopScanner();
+    }
+    return;
+  }
+
+  if (sessionId !== scanSessionId || !isRunning) {
     await stopScanner();
     return;
   }
 
   const engineObj = await detectorPromise;
+  if (sessionId !== scanSessionId || !isRunning) {
+    await stopScanner();
+    return;
+  }
+
   onStatusChange?.('', true);
 
   const canvas = document.createElement('canvas');
@@ -253,7 +323,7 @@ export async function startScanner({ elementId, onDetected, onStatusChange, onTo
   let handled = false;
 
   const scanLoop = async () => {
-    if (!isRunning || handled) return;
+    if (sessionId !== scanSessionId || !isRunning || handled) return;
 
     if (!busy && video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
       busy = true;
@@ -274,7 +344,7 @@ export async function startScanner({ elementId, onDetected, onStatusChange, onTo
           code = await detectWithHtml5Fallback(canvas, elementId);
         }
 
-        if (code && isRunning && !handled) {
+        if (code && sessionId === scanSessionId && isRunning && !handled) {
           handled = true;
           playScanFeedback();
           await stopScanner();
@@ -288,7 +358,7 @@ export async function startScanner({ elementId, onDetected, onStatusChange, onTo
       }
     }
 
-    if (isRunning && !handled) {
+    if (sessionId === scanSessionId && isRunning && !handled) {
       scanTimerId = setTimeout(scanLoop, engineObj?.detector ? 110 : 280);
     }
   };
@@ -297,6 +367,7 @@ export async function startScanner({ elementId, onDetected, onStatusChange, onTo
 }
 
 export async function stopScanner() {
+  scanSessionId += 1;
   isRunning = false;
   torchEnabled = false;
 
@@ -305,10 +376,16 @@ export async function stopScanner() {
     scanTimerId = null;
   }
 
+  if (activeVideoEl) {
+    try {
+      activeVideoEl.pause();
+      activeVideoEl.srcObject = null;
+    } catch { /* noop */ }
+    activeVideoEl = null;
+  }
+
   if (activeStream) {
-    activeStream.getTracks().forEach((t) => {
-      try { t.stop(); } catch { /* noop */ }
-    });
+    stopStreamTracks(activeStream);
     activeStream = null;
   }
   activeTrack = null;
@@ -320,14 +397,14 @@ export async function stopScanner() {
 export async function scanBarcodeFromFile(file, elementId) {
   if (!file) throw new Error('Keine Datei gewählt');
 
-  const bitmap = await createImageBitmap(file);
+  const loaded = await loadImageFileForScan(file);
   const canvas = document.createElement('canvas');
   const engineObj = await getDetector();
 
   try {
     // 1. Original-Ausrichtung (0°), 2. Hochkant/Quer gedreht (90°)
     for (const rotate90 of [false, true]) {
-      drawFrameToCanvas(bitmap, bitmap.width, bitmap.height, canvas, rotate90);
+      drawFrameToCanvas(loaded.source, loaded.width, loaded.height, canvas, rotate90);
 
       if (engineObj?.detector) {
         try {
@@ -349,7 +426,9 @@ export async function scanBarcodeFromFile(file, elementId) {
       }
     }
   } finally {
-    bitmap.close?.();
+    loaded.cleanup();
+    canvas.width = 0;
+    canvas.height = 0;
   }
 
   throw new Error('Kein Barcode im Bild erkannt. Achte auf scharfes Licht oder gib den Code manuell ein.');

@@ -1,5 +1,16 @@
-import { CATEGORIES, getCategory, getCustomCategories } from './categories.js';
-import { formatEuro, formatPercent, roundMoney, roundPercent } from './calculator.js';
+import {
+  CATEGORIES,
+  getCustomCategories,
+  getSubcategoriesFor,
+  resolveCategoryHierarchy
+} from './categories.js';
+import {
+  formatEuro,
+  formatInputMoney,
+  formatPercent,
+  roundMoney,
+  roundPercent
+} from './calculator.js';
 import { getProductPreferredDefaults, getStoreById } from './db.js';
 import { renderIcon } from './icons.js';
 
@@ -128,7 +139,7 @@ export function computeSummary(entries) {
   return { spent, saved, regular, totalPieces, entryCount: entries.length, savingsRate };
 }
 
-export function populateCategorySelect(selectEl, { includeFilterAll = false } = {}) {
+function buildCategoryOptionsHtml({ includeFilterAll = false, selectedId = '' } = {}) {
   const customCats = getCustomCategories();
   const parts = [];
 
@@ -143,28 +154,104 @@ export function populateCategorySelect(selectEl, { includeFilterAll = false } = 
   if (customCats.length) {
     parts.push(
       `<optgroup label="Eigene Kategorien">${customCats
-        .map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.label)}</option>`)
+        .map((c) => `<option value="${escapeHtml(c.id)}"${c.id === selectedId ? ' selected' : ''}>${escapeHtml(c.label)}</option>`)
         .join('')}</optgroup>`
     );
   }
 
   parts.push(
     `<optgroup label="Automatische Kategorien">${CATEGORIES
-      .map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.label)}</option>`)
+      .map((c) => `<option value="${escapeHtml(c.id)}"${c.id === selectedId ? ' selected' : ''}>${escapeHtml(c.label)}</option>`)
       .join('')}</optgroup>`
   );
 
-  selectEl.innerHTML = parts.join('');
+  return parts.join('');
 }
 
-function renderEntryRowHtml(entry) {
+export function populateCategorySelect(selectEl, { includeFilterAll = false, selectedId = '' } = {}) {
+  if (!selectEl) return;
+  selectEl.innerHTML = buildCategoryOptionsHtml({ includeFilterAll, selectedId });
+  if (selectedId) {
+    const resolved = resolveCategoryHierarchy(selectedId);
+    const hasExact = Array.from(selectEl.options || []).some((opt) => opt.value === selectedId);
+    selectEl.value = hasExact ? selectedId : resolved.main.id;
+  }
+}
+
+function buildSubcategoryOptionsHtml(parentCategoryId, { includeNone = true, selectedId = '' } = {}) {
+  const subs = getSubcategoriesFor(parentCategoryId);
+  const customSubs = subs.filter((s) => s.custom);
+  const autoSubs = subs.filter((s) => !s.custom);
+  const parts = [];
+
+  if (includeNone) {
+    parts.push(`<option value=""${!selectedId ? ' selected' : ''}>Keine Unterkategorie</option>`);
+  }
+
+  if (customSubs.length) {
+    parts.push(
+      `<optgroup label="Eigene Unterkategorien">${customSubs
+        .map((s) => `<option value="${escapeHtml(s.id)}"${s.id === selectedId ? ' selected' : ''}>${escapeHtml(s.label)}</option>`)
+        .join('')}</optgroup>`
+    );
+  }
+
+  if (autoSubs.length) {
+    parts.push(
+      `<optgroup label="Automatische Unterkategorien">${autoSubs
+        .map((s) => `<option value="${escapeHtml(s.id)}"${s.id === selectedId ? ' selected' : ''}>${escapeHtml(s.label)}</option>`)
+        .join('')}</optgroup>`
+    );
+  }
+
+  return { html: parts.join(''), subs };
+}
+
+export function populateSubcategorySelect(selectEl, parentCategoryId, { includeNone = true, selectedId = '' } = {}) {
+  if (!selectEl) return [];
+  const { html, subs } = buildSubcategoryOptionsHtml(parentCategoryId, { includeNone, selectedId });
+  selectEl.innerHTML = html;
+  const validSelected = selectedId && subs.some((s) => s.id === selectedId) ? selectedId : '';
+  selectEl.value = validSelected;
+  return subs;
+}
+
+export function populateStoreSelect(selectEl, stores, { selectedId = '', includeEmpty = true, emptyLabel = 'Kein Geschäft' } = {}) {
+  if (!selectEl) return;
+  const parts = [];
+  if (includeEmpty) {
+    parts.push(`<option value="">${escapeHtml(emptyLabel)}</option>`);
+  }
+  for (const s of (stores || [])) {
+    const suffix = s.isFavorite ? ' ★' : '';
+    parts.push(`<option value="${escapeHtml(s.id)}"${s.id === selectedId ? ' selected' : ''}>${escapeHtml(s.name + suffix)}</option>`);
+  }
+  selectEl.innerHTML = parts.join('');
+  if (selectedId && (stores || []).some((s) => s.id === selectedId)) {
+    selectEl.value = selectedId;
+  }
+}
+
+function renderEntryRowHtml(entry, { groupBy = 'category' } = {}) {
+  const { main, sub } = resolveCategoryHierarchy(entry.categoryId, entry.subcategoryId);
   const store = entry.storeId ? getStoreById(entry.storeId) : null;
   const hasDiscount = (entry.totalSavings || 0) > 0.004;
   const qtyHtml = entry.quantity > 1 ? `<span class="qty-pill">${entry.quantity}×</span>` : '';
+
   const metaParts = [formatShortEntryDate(entry.date)];
-  if (store) metaParts.push(store.name);
+  if (groupBy === 'category' && store) {
+    metaParts.push(store.name);
+  }
   if (entry.quantity > 1) {
     metaParts.push(`${formatEuro(entry.unitFinalPrice)} pro Stück`);
+  }
+
+  let badgeHtml = '';
+  if (groupBy === 'category' && sub) {
+    badgeHtml = `<span class="entry-subcat-pill">${escapeHtml(sub.label)}</span>`;
+  } else if (groupBy === 'store') {
+    const catText = sub ? `${main.label} · ${sub.label}` : main.label;
+    badgeHtml = `<span class="entry-subcat-pill">${escapeHtml(catText)}</span>`;
   }
 
   return `
@@ -174,7 +261,10 @@ function renderEntryRowHtml(entry) {
           ${qtyHtml}
           <span class="entry-name">${escapeHtml(entry.name)}</span>
         </div>
-        <div class="entry-meta">${escapeHtml(metaParts.join(', '))}</div>
+        <div class="entry-meta">
+          ${badgeHtml}
+          <span>${escapeHtml(metaParts.join(', '))}</span>
+        </div>
       </div>
       <div class="entry-right">
         <div class="entry-prices">
@@ -189,15 +279,16 @@ function renderEntryRowHtml(entry) {
   `;
 }
 
-export function renderBreakdown({ container, entries, openCategories, totalSpent }) {
+export function renderBreakdown({ container, entries, openCategories, totalSpent, groupBy = 'category' }) {
   if (!entries.length) {
     container.innerHTML = `
       <div class="empty-state">
         <div class="empty-icon-wrap" aria-hidden="true">${renderIcon('receipt', { size: 28 })}</div>
         <h3 class="empty-title">Noch keine Ausgaben in diesem Zeitraum</h3>
-        <p class="empty-text">Scanne einen Barcode oder erfasse ein Lebensmittel ohne Code.</p>
+        <p class="empty-text">Scanne einen Barcode oder Kassenbon – oder erfasse einen Einkauf ohne Code.</p>
         <div class="empty-actions">
           <button type="button" class="btn btn--prominent" data-empty-action="scan">Barcode scannen</button>
+          <button type="button" class="btn btn--tinted" data-empty-action="receipt" data-open-receipt="true">Bon scannen</button>
           <button type="button" class="btn btn--tinted" data-empty-action="manual">Ohne Barcode</button>
         </div>
       </div>
@@ -205,50 +296,82 @@ export function renderBreakdown({ container, entries, openCategories, totalSpent
     return;
   }
 
+  const mode = groupBy === 'store' ? 'store' : 'category';
   const groupsMap = new Map();
-  for (const entry of entries) {
-    const key = entry.categoryId || 'sonstiges';
-    if (!groupsMap.has(key)) {
-      groupsMap.set(key, {
-        category: getCategory(key),
-        items: [],
-        spent: 0,
-        saved: 0,
-        pieces: 0
-      });
+
+  if (mode === 'store') {
+    for (const entry of entries) {
+      const store = entry.storeId ? getStoreById(entry.storeId) : null;
+      const storeKey = store ? `store:${store.id}` : 'store:__none__';
+      if (!groupsMap.has(storeKey)) {
+        groupsMap.set(storeKey, {
+          groupKey: storeKey,
+          label: store ? store.name : 'Ohne Geschäft',
+          icon: 'store',
+          color: store ? 'var(--accent)' : '#636366',
+          originTag: store?.custom
+            ? '<span class="cat-origin-tag cat-origin-tag--custom">Eigenes</span>'
+            : '',
+          items: [],
+          spent: 0,
+          saved: 0,
+          pieces: 0
+        });
+      }
+      const g = groupsMap.get(storeKey);
+      g.items.push(entry);
+      g.spent = roundMoney(g.spent + (entry.totalFinalPrice || 0));
+      g.saved = roundMoney(g.saved + (entry.totalSavings || 0));
+      g.pieces += entry.quantity || 1;
     }
-    const g = groupsMap.get(key);
-    g.items.push(entry);
-    g.spent = roundMoney(g.spent + (entry.totalFinalPrice || 0));
-    g.saved = roundMoney(g.saved + (entry.totalSavings || 0));
-    g.pieces += entry.quantity || 1;
+  } else {
+    for (const entry of entries) {
+      const { main } = resolveCategoryHierarchy(entry.categoryId, entry.subcategoryId);
+      const key = main.id;
+      if (!groupsMap.has(key)) {
+        groupsMap.set(key, {
+          groupKey: key,
+          label: main.label,
+          icon: main.icon,
+          color: main.color,
+          originTag: main.custom
+            ? '<span class="cat-origin-tag cat-origin-tag--custom">Eigene</span>'
+            : '<span class="cat-origin-tag">Auto</span>',
+          items: [],
+          spent: 0,
+          saved: 0,
+          pieces: 0
+        });
+      }
+      const g = groupsMap.get(key);
+      g.items.push(entry);
+      g.spent = roundMoney(g.spent + (entry.totalFinalPrice || 0));
+      g.saved = roundMoney(g.saved + (entry.totalSavings || 0));
+      g.pieces += entry.quantity || 1;
+    }
   }
 
   const groups = Array.from(groupsMap.values()).sort((a, b) => b.spent - a.spent);
 
   container.innerHTML = groups.map((g) => {
-    const isOpen = openCategories.has(g.category.id);
+    const isOpen = openCategories.has(g.groupKey);
     const sharePct = totalSpent > 0 ? Math.max(3, Math.round((g.spent / totalSpent) * 100)) : 0;
     const countText = g.pieces === 1 ? '1 Artikel' : `${g.pieces} Artikel`;
     const savedHtml = g.saved > 0
       ? `<span class="cat-saved">${formatEuro(g.saved)} gespart</span>`
       : `<span>${sharePct} % Anteil</span>`;
 
-    const originTag = g.category.custom
-      ? '<span class="cat-origin-tag cat-origin-tag--custom">Eigene</span>'
-      : '<span class="cat-origin-tag">Auto</span>';
-
     return `
-      <div class="cat-accordion ${isOpen ? 'open' : ''}" data-cat-group="${g.category.id}">
-        <button type="button" class="cat-header" data-toggle-cat="${g.category.id}" aria-expanded="${isOpen}">
-          <div class="cat-icon-badge" style="background: color-mix(in srgb, ${g.category.color} 15%, transparent); color: ${g.category.color};">
-            ${renderIcon(g.category.icon, { size: 21 })}
+      <div class="cat-accordion ${isOpen ? 'open' : ''}" data-cat-group="${escapeHtml(g.groupKey)}">
+        <button type="button" class="cat-header" data-toggle-cat="${escapeHtml(g.groupKey)}" aria-expanded="${isOpen}">
+          <div class="cat-icon-badge" style="background: color-mix(in srgb, ${g.color} 15%, transparent); color: ${g.color};">
+            ${renderIcon(g.icon, { size: 21 })}
           </div>
           <div class="cat-meta">
             <div class="cat-name-row">
               <span class="cat-name-wrap">
-                <span class="cat-name">${escapeHtml(g.category.label)}</span>
-                ${originTag}
+                <span class="cat-name">${escapeHtml(g.label)}</span>
+                ${g.originTag}
               </span>
               <span class="cat-total">${formatEuro(g.spent)}</span>
             </div>
@@ -257,14 +380,14 @@ export function renderBreakdown({ container, entries, openCategories, totalSpent
               ${savedHtml}
             </div>
             <div class="cat-share-bar">
-              <div class="cat-share-fill" style="width:${sharePct}%; background:${g.category.color}"></div>
+              <div class="cat-share-fill" style="width:${sharePct}%; background:${g.color}"></div>
             </div>
           </div>
           ${renderIcon('chevronDown', { size: 19, className: 'cat-chevron' })}
         </button>
         <div class="cat-items-wrap">
           <div class="cat-items">
-            ${g.items.map((item) => renderEntryRowHtml(item)).join('')}
+            ${g.items.map((item) => renderEntryRowHtml(item, { groupBy: mode })).join('')}
           </div>
         </div>
       </div>
@@ -343,10 +466,15 @@ export function renderProductsList({
 }) {
   const q = (query || '').trim().toLowerCase();
   const filtered = products.filter((p) => {
-    const cat = getCategory(p.categoryId);
-    if (categoryFilter === '__custom__' && !cat.custom) return false;
-    if (categoryFilter === '__auto__' && cat.custom) return false;
-    if (categoryFilter && categoryFilter !== '__custom__' && categoryFilter !== '__auto__' && p.categoryId !== categoryFilter) {
+    const { main, sub } = resolveCategoryHierarchy(p.categoryId, p.subcategoryId);
+    if (categoryFilter === '__custom__' && !main.custom) return false;
+    if (categoryFilter === '__auto__' && main.custom) return false;
+    if (
+      categoryFilter &&
+      categoryFilter !== '__custom__' &&
+      categoryFilter !== '__auto__' &&
+      main.id !== categoryFilter
+    ) {
       return false;
     }
 
@@ -360,7 +488,8 @@ export function renderProductsList({
     return (
       (p.name || '').toLowerCase().includes(q) ||
       (p.barcode || '').includes(q) ||
-      cat.label.toLowerCase().includes(q) ||
+      main.label.toLowerCase().includes(q) ||
+      (sub && sub.label.toLowerCase().includes(q)) ||
       (favStore && favStore.name.toLowerCase().includes(q))
     );
   });
@@ -380,18 +509,21 @@ export function renderProductsList({
   }
 
   const renderCard = (p) => {
-    const cat = getCategory(p.categoryId);
+    const { main, sub } = resolveCategoryHierarchy(p.categoryId, p.subcategoryId);
     const preferred = getProductPreferredDefaults(p);
     const favStore = preferred.storeId ? getStoreById(preferred.storeId) : null;
-    const catOrigin = cat.custom ? ' (Eigene)' : '';
+    const catOrigin = main.custom ? ' (Eigene)' : '';
+    const catDisplay = sub
+      ? `${main.label}${catOrigin} · ${sub.label}`
+      : `${main.label}${catOrigin}`;
 
     const thumbHtml = p.imageUrl
       ? `<div class="product-db-thumb"><img src="${escapeHtml(p.imageUrl)}" alt="" /></div>`
-      : `<div class="product-db-thumb" style="background: color-mix(in srgb, ${cat.color} 15%, transparent); color: ${cat.color};">${renderIcon(cat.icon, { size: 20 })}</div>`;
+      : `<div class="product-db-thumb" style="background: color-mix(in srgb, ${main.color} 15%, transparent); color: ${main.color};">${renderIcon(main.icon, { size: 20 })}</div>`;
 
     const metaHtml = favStore
-      ? `<span class="product-fav-tag">${renderIcon('starFilled', { size: 12 })} ${escapeHtml(favStore.name)}</span><span>${escapeHtml(cat.label + catOrigin)}</span>`
-      : `<span>${escapeHtml(cat.label + catOrigin)}, ${escapeHtml(p.barcode)}</span>`;
+      ? `<span class="product-fav-tag">${renderIcon('starFilled', { size: 12 })} ${escapeHtml(favStore.name)}</span><span>${escapeHtml(catDisplay)}</span>`
+      : `<span>${escapeHtml(catDisplay)}, ${escapeHtml(p.barcode)}</span>`;
 
     const hasPrice = preferred.normalPrice != null && preferred.normalPrice > 0;
     const unitPriceAttr = hasPrice ? String(preferred.normalPrice) : '0';
@@ -462,9 +594,9 @@ export function renderProductsList({
 
   const groups = new Map();
   for (const p of filtered) {
-    const cat = getCategory(p.categoryId);
-    if (!groups.has(cat.id)) groups.set(cat.id, { cat, items: [] });
-    groups.get(cat.id).items.push(p);
+    const { main } = resolveCategoryHierarchy(p.categoryId, p.subcategoryId);
+    if (!groups.has(main.id)) groups.set(main.id, { cat: main, items: [] });
+    groups.get(main.id).items.push(p);
   }
 
   const ordered = Array.from(groups.values()).sort((a, b) => {
@@ -486,6 +618,151 @@ export function renderProductsList({
         </div>
         <div class="products-group-items">
           ${items.map(renderCard).join('')}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+export function computeReceiptReviewSummary(items = []) {
+  let selectedCount = 0;
+  let totalPieces = 0;
+  let totalNormal = 0;
+  let totalSpent = 0;
+  let totalSaved = 0;
+
+  for (const item of items) {
+    if (!item || item.included === false) continue;
+    selectedCount += 1;
+    const qty = Math.max(1, Math.floor(Number(item.quantity) || 1));
+    const normal = roundMoney(Number(item.totalNormalPrice ?? item.normalPrice) || 0);
+    const finalVal = roundMoney(Number(item.totalFinalPrice ?? item.finalPrice) || 0);
+    const saved = Math.max(0, roundMoney(normal - finalVal));
+
+    totalPieces += qty;
+    totalNormal = roundMoney(totalNormal + normal);
+    totalSpent = roundMoney(totalSpent + finalVal);
+    totalSaved = roundMoney(totalSaved + saved);
+  }
+
+  return { selectedCount, totalPieces, totalNormal, totalSpent, totalSaved };
+}
+
+export function renderReceiptReviewList({ container, items = [] }) {
+  if (!container) return;
+
+  if (!items.length) {
+    container.innerHTML = `
+      <div class="empty-state receipt-empty-state">
+        <div class="empty-icon-wrap" aria-hidden="true">${renderIcon('receipt', { size: 26 })}</div>
+        <h3 class="empty-title">Keine Positionen erkannt</h3>
+        <p class="empty-text">Füge manuell eine Position hinzu oder wähle ein schärferes Foto vom Kassenbon.</p>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = items.map((item, idx) => {
+    const included = item.included !== false;
+    const { main, sub } = resolveCategoryHierarchy(item.categoryId, item.subcategoryId);
+    const qty = Math.max(1, Math.floor(Number(item.quantity) || 1));
+    const totalNormal = roundMoney(Number(item.totalNormalPrice ?? item.normalPrice) || 0);
+    const totalFinal = roundMoney(Number(item.totalFinalPrice ?? item.finalPrice) || 0);
+    const savings = Math.max(0, roundMoney(totalNormal - totalFinal));
+    const discountPct = totalNormal > 0 && savings > 0.004
+      ? roundPercent((savings / totalNormal) * 100)
+      : 0;
+
+    const rawName = String(item.rawName || '').trim();
+    const cleanName = String(item.name || '').trim();
+    const renamed = Boolean(rawName && cleanName && rawName.toLowerCase() !== cleanName.toLowerCase());
+
+    let aliasHintHtml = '';
+    if (item.fromAlias && rawName) {
+      aliasHintHtml = `<span class="receipt-alias-hint receipt-alias-hint--matched" data-receipt-alias-hint="${idx}">Kürzel erkannt: „${escapeHtml(rawName)}“</span>`;
+    } else if (renamed) {
+      aliasHintHtml = `<span class="receipt-alias-hint receipt-alias-hint--learn" data-receipt-alias-hint="${idx}">Kürzel „${escapeHtml(rawName)}“ wird beim Speichern gemerkt</span>`;
+    } else if (rawName) {
+      aliasHintHtml = `<span class="receipt-alias-hint" data-receipt-alias-hint="${idx}">Bon-Kürzel: „${escapeHtml(rawName)}“ · Umbenennen merkt es lokal</span>`;
+    }
+
+    const catOptions = buildCategoryOptionsHtml({ selectedId: main.id });
+    const { html: subOptions } = buildSubcategoryOptionsHtml(main.id, {
+      includeNone: true,
+      selectedId: sub ? sub.id : ''
+    });
+
+    return `
+      <div class="receipt-item-card${included ? '' : ' is-excluded'}" data-receipt-idx="${idx}">
+        <div class="receipt-item-top">
+          <label class="receipt-check-wrap" aria-label="Position ${idx + 1} übernehmen">
+            <input type="checkbox" class="receipt-item-check" data-receipt-field="included"${included ? ' checked' : ''} />
+          </label>
+          <div class="receipt-item-name-col">
+            <input
+              type="text"
+              class="field field-sm receipt-item-name"
+              data-receipt-field="name"
+              value="${escapeHtml(cleanName)}"
+              placeholder="Artikelname"
+              autocomplete="off"
+              aria-label="Artikelname"
+            />
+            ${aliasHintHtml}
+          </div>
+        </div>
+
+        <div class="receipt-item-prices">
+          <label class="receipt-mini-field receipt-mini-field--qty">
+            <span class="receipt-mini-label">Menge</span>
+            <input
+              type="number"
+              class="field field-sm tabular"
+              data-receipt-field="quantity"
+              min="1"
+              max="99"
+              inputmode="numeric"
+              value="${qty}"
+            />
+          </label>
+
+          <label class="receipt-mini-field">
+            <span class="receipt-mini-label">Normalpreis (€)</span>
+            <input
+              type="text"
+              class="field field-sm tabular"
+              data-receipt-field="normalPrice"
+              inputmode="decimal"
+              value="${escapeHtml(formatInputMoney(totalNormal))}"
+            />
+          </label>
+
+          <label class="receipt-mini-field">
+            <span class="receipt-mini-label">Endpreis (€)</span>
+            <input
+              type="text"
+              class="field field-sm tabular receipt-final-input"
+              data-receipt-field="finalPrice"
+              inputmode="decimal"
+              value="${escapeHtml(formatInputMoney(totalFinal))}"
+            />
+          </label>
+        </div>
+
+        ${savings > 0.004 ? `
+        <div class="receipt-item-discount-row">
+          <span class="receipt-discount-badge">−${formatPercent(discountPct)} % · ${formatEuro(savings)} gespart</span>
+          ${item.discountNote ? `<span class="receipt-discount-note">${escapeHtml(item.discountNote)}</span>` : ''}
+        </div>
+        ` : ''}
+
+        <div class="receipt-item-cats">
+          <select class="field field-select field-sm receipt-item-cat" data-receipt-field="categoryId" aria-label="Hauptkategorie">
+            ${catOptions}
+          </select>
+          <select class="field field-select field-sm receipt-item-subcat" data-receipt-field="subcategoryId" aria-label="Unterkategorie">
+            ${subOptions}
+          </select>
         </div>
       </div>
     `;
