@@ -289,6 +289,26 @@ export function openModalWithOrigin(modalEl, triggerEl, settingLevel = 'strong')
     return;
   }
 
+  // Drop-in von oben (für Kaffee- & Feedback-Popups)
+  if (modalEl.dataset.dropTop === 'true') {
+    trackAnim(
+      sheet,
+      sheet.animate(
+        [
+          { transform: 'translate3d(0, -120px, 0) scale(0.95)', opacity: 0 },
+          { transform: 'translate3d(0, 8px, 0) scale(1.008)', opacity: 1, offset: 0.72 },
+          { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 }
+        ],
+        {
+          duration: 660,
+          easing: 'cubic-bezier(0.25, 0.9, 0.3, 1)',
+          fill: 'both'
+        }
+      )
+    );
+    return;
+  }
+
   // Fallback ohne Trigger: ruhiger, flüssiger Aufstieg
   trackAnim(
     sheet,
@@ -456,13 +476,17 @@ export async function closeModalToOrigin(modalEl, settingLevel = 'strong') {
     return;
   }
 
-  // Fallback ohne Trigger
+  // Fallback ohne Trigger (Drop-Top fährt weich nach oben wieder raus)
+  const closeEndTransform = modalEl.dataset.dropTop === 'true'
+    ? 'translate3d(0, -90px, 0) scale(0.95)'
+    : 'translate3d(0, 44px, 0) scale(0.94)';
+
   const fallAnim = trackAnim(
     sheet,
     sheet.animate(
       [
         { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
-        { transform: 'translate3d(0, 44px, 0) scale(0.94)', opacity: 0 }
+        { transform: closeEndTransform, opacity: 0 }
       ],
       { duration: dur, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'forwards' }
     )

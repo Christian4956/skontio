@@ -1647,13 +1647,17 @@ function initEvents() {
 
   document.querySelectorAll('.modal-overlay').forEach((overlay) => {
     overlay.addEventListener('click', (e) => {
-      if (e.target === overlay) closeModal(overlay);
+      if (e.target === overlay && overlay.dataset.closeOnlyX !== 'true') {
+        closeModal(overlay);
+      }
     });
   });
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      document.querySelectorAll('.modal-overlay:not(.hidden)').forEach((m) => closeModal(m));
+      document.querySelectorAll('.modal-overlay:not(.hidden)').forEach((m) => {
+        if (m.dataset.closeOnlyX !== 'true') closeModal(m);
+      });
     }
   });
 
@@ -2471,7 +2475,7 @@ function init() {
   playLaunchScreen();
 
   // Einmalige Vorschau beim Öffnen: erst Kaffee-Popup, nach dem Schließen direkt Feedback-Popup
-  const PREVIEW_KEY = 'skontio_popup_preview_v28';
+  const PREVIEW_KEY = 'skontio_popup_preview_v29';
   if (localStorage.getItem(PREVIEW_KEY) !== 'done') {
     localStorage.setItem(PREVIEW_KEY, 'done');
     previewPopupChainPending = true;

@@ -1003,7 +1003,47 @@ button {
   50% { transform: translateY(-3px); }
 }
 
-/* Support Popup Sheet */
+/* Support Popup Sheet (fällt von oben rein, großes X rechts oben) */
+.modal-overlay.modal-overlay--drop {
+  align-items: flex-start;
+  justify-content: center;
+  padding: calc(max(24px, var(--safe-top)) + 28px) var(--space-4) var(--space-5);
+}
+
+.sheet-drop-card {
+  position: relative;
+  border-radius: 26px !important;
+  padding: 28px 22px 24px !important;
+  max-width: 400px;
+  width: 100%;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.28);
+}
+
+.modal-x-btn {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--fill-2);
+  border: 1px solid var(--separator);
+  color: var(--label);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 5;
+  transition: transform var(--dur-ui) var(--ease-spring), background-color var(--dur-fast) ease;
+}
+
+.modal-x-btn:hover {
+  background: var(--fill);
+}
+
+.modal-x-btn:active {
+  transform: scale(0.92);
+}
+
 .sheet-support {
   background: var(--coffee-card-bg);
 }

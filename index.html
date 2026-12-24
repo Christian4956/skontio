@@ -13,7 +13,7 @@
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=28" />
+  <link rel="stylesheet" href="./styles.css?v=29" />
   <!-- Fallback-Bibliothek für ältere Browser ohne WASM/BarcodeDetector -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
 </head>
@@ -828,15 +828,14 @@
     </div>
   </div>
 
-  <!-- MODAL 4: WÖCHENTLICHES KAFFEE-POPUP (nur Kaffeespende, getrennt vom Feedback) -->
-  <div id="modal-coffee" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="coffee-modal-title">
-    <div class="sheet sheet-compact sheet-support">
-      <div class="sheet-grabber" aria-hidden="true"></div>
-      <div class="sheet-nav">
-        <button type="button" class="btn btn--plain btn--compact" data-close-modal="modal-coffee">Später</button>
-        <span class="sheet-nav-title"></span>
-        <span class="sheet-nav-spacer" aria-hidden="true"></span>
-      </div>
+  <!-- MODAL 4: WÖCHENTLICHES KAFFEE-POPUP (fällt von oben rein, schließen nur über großes X) -->
+  <div id="modal-coffee" class="modal-overlay modal-overlay--drop hidden" data-drop-top="true" data-close-only-x="true" role="dialog" aria-modal="true" aria-labelledby="coffee-modal-title">
+    <div class="sheet sheet-compact sheet-support sheet-drop-card">
+      <button type="button" class="modal-x-btn" data-close-modal="modal-coffee" aria-label="Schließen">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12"/>
+        </svg>
+      </button>
 
       <div class="support-modal-hero">
         <div class="support-modal-logo" aria-hidden="true">
@@ -870,15 +869,14 @@
     </div>
   </div>
 
-  <!-- MODAL 5: EIGENES FEEDBACK- & FEHLER-POPUP (getrennt vom Kaffee-Popup) -->
-  <div id="modal-feedback" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="feedback-modal-title">
-    <div class="sheet sheet-compact">
-      <div class="sheet-grabber" aria-hidden="true"></div>
-      <div class="sheet-nav">
-        <button type="button" class="btn btn--plain btn--compact" data-close-modal="modal-feedback">Später</button>
-        <span class="sheet-nav-title"></span>
-        <span class="sheet-nav-spacer" aria-hidden="true"></span>
-      </div>
+  <!-- MODAL 5: EIGENES FEEDBACK- & FEHLER-POPUP (fällt von oben rein, schließen nur über großes X) -->
+  <div id="modal-feedback" class="modal-overlay modal-overlay--drop hidden" data-drop-top="true" data-close-only-x="true" role="dialog" aria-modal="true" aria-labelledby="feedback-modal-title">
+    <div class="sheet sheet-compact sheet-drop-card">
+      <button type="button" class="modal-x-btn" data-close-modal="modal-feedback" aria-label="Schließen">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12"/>
+        </svg>
+      </button>
 
       <div class="support-modal-hero">
         <div class="support-modal-logo" aria-hidden="true">
@@ -906,7 +904,7 @@
       </div>
 
       <div class="support-modal-footer">
-        <button type="button" id="btn-modal-copy-diag" class="support-meta-link">Technik-Infos kopieren</button>
+        <button type="button" id="btn-modal-copy-diag" class="support-meta-link">Fehlerbericht kopieren</button>
       </div>
     </div>
   </div>
@@ -955,6 +953,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=28"></script>
+  <script type="module" src="./js/app.js?v=29"></script>
 </body>
 </html>
