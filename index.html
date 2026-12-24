@@ -13,7 +13,7 @@
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=30" />
+  <link rel="stylesheet" href="./styles.css?v=31" />
   <!-- Fallback-Bibliothek für ältere Browser ohne WASM/BarcodeDetector -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
 </head>
@@ -532,6 +532,12 @@
               </div>
             </div>
           </details>
+
+          <footer class="settings-legal-footer" aria-label="Rechtliches">
+            <button type="button" id="btn-open-impressum" class="legal-footer-link">Impressum</button>
+            <span class="legal-footer-sep" aria-hidden="true">·</span>
+            <button type="button" id="btn-open-privacy" class="legal-footer-link">Datenschutzerklärung</button>
+          </footer>
         </section>
       </main>
     </div>
@@ -950,9 +956,93 @@
     </div>
   </div>
 
+  <!-- MODAL 7: IMPRESSUM -->
+  <div id="modal-impressum" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="impressum-title">
+    <div class="sheet sheet-legal">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <div class="sheet-nav">
+        <button type="button" class="btn btn--plain btn--compact" data-close-modal="modal-impressum">Fertig</button>
+        <h2 id="impressum-title" class="sheet-nav-title">Impressum</h2>
+        <span class="sheet-nav-spacer" aria-hidden="true"></span>
+      </div>
+
+      <div class="legal-doc">
+        <h3>Angaben gemäß § 5 DDG</h3>
+        <p>
+          <span data-legal-field="fullName"></span><br />
+          <span data-legal-field="street"></span><br />
+          <span data-legal-field="city"></span><br />
+          Deutschland
+        </p>
+
+        <h3>Kontakt</h3>
+        <p>E-Mail: <span data-legal-field="email"></span></p>
+
+        <h3>Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV</h3>
+        <p>
+          <span data-legal-field="fullName"></span><br />
+          Anschrift wie oben.
+        </p>
+
+        <h3>Hinweis zur Nutzung &amp; externen Links</h3>
+        <p>Skontio ist eine kostenlose, werbefreie Anwendung zur persönlichen Einkaufs- und Rabattübersicht. Freiwillige Unterstützungen sind über den externen Dienst Ko-fi möglich.</p>
+        <p>Die App enthält Verknüpfungen zu externen Diensten (Open Food Facts, Google Forms, Ko-fi), auf deren Inhalte wir keinen Einfluss haben. Für die Inhalte der verlinkten Seiten ist stets der jeweilige Anbieter verantwortlich.</p>
+
+        <h3>Verbraucherstreitbeilegung (§ 36 VSBG)</h3>
+        <p>Wir sind nicht bereit und nicht verpflichtet, an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 8: DATENSCHUTZERKLÄRUNG -->
+  <div id="modal-privacy" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="privacy-title">
+    <div class="sheet sheet-legal">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <div class="sheet-nav">
+        <button type="button" class="btn btn--plain btn--compact" data-close-modal="modal-privacy">Fertig</button>
+        <h2 id="privacy-title" class="sheet-nav-title">Datenschutzerklärung</h2>
+        <span class="sheet-nav-spacer" aria-hidden="true"></span>
+      </div>
+
+      <div class="legal-doc">
+        <h3>1. Verantwortlicher</h3>
+        <p>
+          <span data-legal-field="fullName"></span>,
+          <span data-legal-field="street"></span>,
+          <span data-legal-field="city"></span><br />
+          E-Mail: <span data-legal-field="email"></span>
+        </p>
+
+        <h3>2. Lokale Speicherung auf deinem Gerät</h3>
+        <p>Skontio funktioniert ohne Benutzerkonto, ohne Werbung und ohne Tracking. Alle deine Einkäufe, Preise, Rabatte, Produktfotos, eigenen Geschäfte, Kategorien und Einstellungen werden ausschließlich lokal im Speicher deines Geräts (<code>localStorage</code>) gespeichert und nicht an uns übertragen.</p>
+
+        <h3>3. Kamera-Zugriff</h3>
+        <p>Wenn du den Barcode-Scanner oder die Produktfoto-Funktion nutzt, greift die App ausschließlich lokal auf deine Kamera zu. Es werden keine Kamerabilder oder Fotos an unsere Server übertragen.</p>
+
+        <h3>4. Produktsuche über Open Food Facts</h3>
+        <p>Beim Scannen oder Eingeben eines Barcodes sendet die App die Barcode-Nummer an die offene Produktdatenbank <strong>Open Food Facts</strong> (<code>world.openfoodfacts.org</code>), um Produktname, Kategorie und ggf. ein Produktbild abzurufen. Dabei wird technisch bedingt deine IP-Adresse an Open Food Facts übermittelt (Art. 6 Abs. 1 lit. f DSGVO – berechtigtes Interesse an der automatischen Produkterkennung). Wenn du Artikel ohne Barcode erfasst, findet keine Anfrage statt.</p>
+
+        <h3>5. Bereitstellung der Web-App</h3>
+        <p>Beim Aufruf der Web-App im Browser werden technisch notwendige Verbindungsdaten (z. B. IP-Adresse, Zeitpunkt, angeforderte Datei) über <strong>Cloudflare</strong> (DNS/Proxy) und <strong>GitHub Pages</strong> verarbeitet, um die App sicher über HTTPS auszuliefern (Art. 6 Abs. 1 lit. f DSGVO). Nach dem Laden speichert dein Browser die App-Dateien im lokalen Offline-Cache.</p>
+
+        <h3>6. Freiwilliges Feedback &amp; Unterstützung</h3>
+        <p><strong>Feedback &amp; Fehler (Google Forms):</strong> Erst wenn du aktiv auf „Formular öffnen“ tippst, wird das externe Google-Formular aufgerufen. Nur die von dir dort eingetragenen Inhalte (inkl. eines optional eingefügten Fehlerberichts ohne Einkaufsdaten) werden über Google an uns übermittelt (Art. 6 Abs. 1 lit. a und f DSGVO).</p>
+        <p><strong>Kaffee spendieren (Ko-fi):</strong> Erst wenn du aktiv auf „Kaffee spendieren“ tippst, verlässt du Skontio und gelangst zu <code>ko-fi.com</code>. Dort gelten die Datenschutzbestimmungen von Ko-fi.</p>
+
+        <h3>7. Backup &amp; Produktpakete</h3>
+        <p>Wenn du ein Backup oder Produktpaket erstellst, wird die Datei ausschließlich lokal auf deinem Gerät erzeugt. Du allein entscheidest, ob und wo du diese Datei speicherst oder teilst.</p>
+
+        <h3>8. Deine Rechte nach der DSGVO</h3>
+        <p>Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit sowie Widerspruch und das Recht auf Beschwerde bei einer Datenschutz-Aufsichtsbehörde. Alle lokal gespeicherten Daten kannst du jederzeit direkt in den Einstellungen exportieren oder löschen.</p>
+
+        <p class="legal-stand">Stand: Dezember 2026</p>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=30"></script>
+  <script type="module" src="./js/app.js?v=31"></script>
 </body>
 </html>

@@ -308,6 +308,12 @@ const els = {
   btnModalFeedback: document.getElementById('btn-modal-feedback'),
   btnModalCopyDiag: document.getElementById('btn-modal-copy-diag'),
 
+  // Rechtliches (Impressum & Datenschutz)
+  btnOpenImpressum: document.getElementById('btn-open-impressum'),
+  btnOpenPrivacy: document.getElementById('btn-open-privacy'),
+  modalImpressum: document.getElementById('modal-impressum'),
+  modalPrivacy: document.getElementById('modal-privacy'),
+
   // Budget Modal
   modalBudget: document.getElementById('modal-budget'),
   formBudget: document.getElementById('form-budget'),
@@ -1626,6 +1632,16 @@ function initEvents() {
   });
 
   els.btnModalCopyDiag?.addEventListener('click', () => copyDiagnosticsToClipboard());
+
+  // Rechtliches (Impressum & Datenschutzerklärung aus APP_CONFIG.legal füllen)
+  const legalData = APP_CONFIG.legal || {};
+  document.querySelectorAll('[data-legal-field]').forEach((el) => {
+    const key = el.dataset.legalField;
+    el.textContent = legalData[key] || '';
+  });
+
+  els.btnOpenImpressum?.addEventListener('click', (e) => openModal(els.modalImpressum, e.currentTarget));
+  els.btnOpenPrivacy?.addEventListener('click', (e) => openModal(els.modalPrivacy, e.currentTarget));
 
   // Close Modals (morphs back into trigger!)
   document.querySelectorAll('[data-close-modal]').forEach((btn) => {

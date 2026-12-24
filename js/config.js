@@ -17,7 +17,15 @@ export const APP_CONFIG = {
   // Fester Wochen-Zeitplan (lokale Gerätezeit, erscheinen NIE gemeinsam):
   // Wochentage: 0 = So, 1 = Mo, 2 = Di, 3 = Mi, 4 = Do, 5 = Fr, 6 = Sa
   coffeeSchedule: { dayOfWeek: 3, hour: 12 },    // jeden Mittwoch ab 12:00 Uhr
-  feedbackSchedule: { dayOfWeek: 6, hour: 12 }   // jeden Samstag ab 12:00 Uhr
+  feedbackSchedule: { dayOfWeek: 6, hour: 12 },  // jeden Samstag ab 12:00 Uhr
+
+  // Rechtliche Angaben für Impressum & Datenschutzerklärung (einmalig hier eintragen):
+  legal: {
+    fullName: '[Dein Vor- und Nachname]',
+    street: '[Deine Straße und Hausnummer]',
+    city: '[PLZ und Ort]',
+    email: '[Deine Kontakt-E-Mail]'
+  }
 };
 
 export function isPlaceholderUrl(url) {
