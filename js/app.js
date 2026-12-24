@@ -189,7 +189,6 @@ const els = {
   motionLabel: document.getElementById('motion-label'),
   motionDesc: document.getElementById('motion-desc'),
   motionBtns: document.querySelectorAll('[data-set-motion]'),
-  switchLaunchScreen: document.getElementById('switch-launch-screen'),
   btnToggleFavStores: document.getElementById('btn-toggle-fav-stores'),
   panelFavStores: document.getElementById('panel-fav-stores'),
   settingsFavStoresSummary: document.getElementById('settings-fav-stores-summary'),
@@ -327,7 +326,6 @@ function applyPreferences(settings = getSettings()) {
   const accent = normalizeAccent(settings.accent);
   const rawMotion = settings.motion || 'normal';
   const motion = rawMotion === 'reduced' || rawMotion === 'off' ? 'off' : 'normal';
-  const showLaunch = settings.showLaunchScreen !== false;
 
   root.dataset.theme = appearance;
   root.dataset.accent = accent;
@@ -355,10 +353,6 @@ function applyPreferences(settings = getSettings()) {
   els.motionBtns.forEach((btn) => {
     btn.setAttribute('aria-pressed', String(btn.dataset.setMotion === motion));
   });
-
-  if (els.switchLaunchScreen) {
-    els.switchLaunchScreen.setAttribute('aria-checked', String(showLaunch));
-  }
 }
 
 // --- Number Roll Animation ---
@@ -390,17 +384,12 @@ function animateEuroValue(el, fromVal, toVal) {
   activeNumberAnims.set(el, requestAnimationFrame(step));
 }
 
-// --- Launch Screen (bei Animationen = Aus komplett statisch ohne jede Animation) ---
+// --- Launch Screen (immer aktiv; bei Animationen = Aus komplett statisch ohne jede Animation) ---
 function playLaunchScreen() {
   const settings = getSettings();
   const level = resolveMotionLevel(settings.motion);
   const screen = els.launchScreen;
   if (!screen) return;
-
-  if (settings.showLaunchScreen === false) {
-    screen.classList.add('hidden');
-    return;
-  }
 
   // Bei "Aus": gar keine Animation (auch kein Ausblenden-Fade)
   if (level === 'off') {
@@ -1444,12 +1433,6 @@ function initEvents() {
   });
 
   window.addEventListener('resize', syncStretchIndicators);
-
-  els.switchLaunchScreen?.addEventListener('click', () => {
-    const cur = getSettings().showLaunchScreen !== false;
-    const updated = saveSettings({ showLaunchScreen: !cur });
-    applyPreferences(updated);
-  });
 
   // Aufklappbare Sektionen in Einstellungen (Lieblings-Geschäfte & Kategorien)
   function wireSettingsAccordion(btnEl, panelEl) {
