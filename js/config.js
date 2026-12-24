@@ -21,10 +21,10 @@ export const APP_CONFIG = {
 
   // Rechtliche Angaben für Impressum & Datenschutzerklärung (einmalig hier eintragen):
   legal: {
-    fullName: '[Dein Vor- und Nachname]',
+    fullName: 'Christian Lehr',
     street: '[Deine Straße und Hausnummer]',
     city: '[PLZ und Ort]',
-    email: '[Deine Kontakt-E-Mail]'
+    email: '151christian151@gmail.com'
   }
 };
 

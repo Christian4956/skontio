@@ -1,4 +1,4 @@
-const CACHE_NAME = 'skontio-v31';
+const CACHE_NAME = 'skontio-v32';
 const ASSETS = [
   './',
   './index.html',
