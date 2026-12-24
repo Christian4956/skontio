@@ -1,4 +1,4 @@
-import { APP_CONFIG, isPlaceholderUrl } from './config.js';
+import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=34';
 import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js';
 import {
   CATEGORIES,
