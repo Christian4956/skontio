@@ -875,7 +875,7 @@ export function animateViewIcons(viewEl, settingLevel = 'normal') {
 
   // 2. Alle Inhalts-Icons der neuen Ansicht ruhig und wellenartig einblenden
   const icons = viewEl.querySelectorAll(
-    '.empty-icon-wrap svg, .cat-icon-badge svg, .product-db-thumb svg, .btn-instant-rebuy svg, .search-field svg, .support-emblem svg, .btn-icon-circle svg'
+    '.empty-icon-wrap svg, .cat-icon-badge svg, .product-db-thumb svg, .btn-instant-rebuy svg, .search-field svg, .support-emblem svg, .kofi-featured-badge svg, .btn-icon-circle svg'
   );
   Array.from(icons).slice(0, 18).forEach((svg, idx) => {
     svg.animate(

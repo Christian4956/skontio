@@ -372,6 +372,7 @@
 :root[data-motion="off"] .sidebar-item:active,
 :root[data-motion="off"] .tab:active,
 :root[data-motion="off"] .fab-scan:active,
+:root[data-motion="off"] .settings-pill-btn:active,
 :root[data-motion="off"] .btn-instant-rebuy:active {
   transform: none !important;
   box-shadow: none !important;
@@ -380,6 +381,8 @@
 :root[data-motion="off"] button:hover,
 :root[data-motion="off"] .list-row:hover,
 :root[data-motion="off"] .settings-action-row:hover,
+:root[data-motion="off"] .settings-pill-btn:hover,
+:root[data-motion="off"] .settings-file-btn:hover,
 :root[data-motion="off"] .entry-row:hover,
 :root[data-motion="off"] .swatch-tile:hover,
 :root[data-motion="off"] .sidebar-item:hover,
@@ -1296,7 +1299,172 @@ button {
   margin-top: -2px;
 }
 
-/* Signatur-Ko-fi-Streifen unten in Hilfe & Unterstützung */
+.settings-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 62px;
+  padding: 12px 18px;
+}
+
+.settings-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  background: var(--fill-2);
+  color: var(--accent-text);
+  font-size: var(--text-footnote);
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: transform var(--dur-ui) var(--ease-spring), background-color var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+
+.settings-pill-btn:hover {
+  background: var(--accent-tint);
+}
+
+.settings-pill-btn:active {
+  transform: scale(0.94);
+}
+
+.settings-pill-btn--primary {
+  background: var(--accent-fill);
+  color: var(--accent-on-fill);
+}
+
+.settings-pill-btn--primary:hover {
+  background: var(--accent-fill-hover);
+}
+
+.settings-pill-btn--danger {
+  background: rgba(209, 44, 36, 0.12);
+  color: var(--red-text);
+}
+
+.settings-pill-btn--danger:hover {
+  background: rgba(209, 44, 36, 0.20);
+}
+
+.settings-pill-btn--toggle[aria-expanded="true"] {
+  background: var(--accent-tint);
+}
+
+.settings-pill-btn--toggle[aria-expanded="true"] .settings-chevron--down {
+  transform: rotate(180deg);
+}
+
+.settings-file-btn {
+  cursor: pointer;
+}
+
+/* Hervorgehobene Ko-fi Signatur-Karte (originale Ko-fi Farben & dezenter Glanz) */
+.kofi-featured-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border-radius: var(--radius-lg);
+  background: var(--coffee-card-bg);
+  border: 1.5px solid var(--coffee-border);
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--coffee-fill) 14%, transparent);
+  transition: transform var(--dur-ui) var(--ease-glide), box-shadow var(--dur-ui) var(--ease-glide);
+}
+
+:root[data-motion="normal"] .kofi-featured-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 38px color-mix(in srgb, var(--coffee-fill) 20%, transparent);
+}
+
+.kofi-featured-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.kofi-featured-badge {
+  width: 54px;
+  height: 54px;
+  border-radius: 16px;
+  background: var(--coffee-fill);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 8px 20px var(--coffee-glow);
+  animation: coffee-float 4.6s ease-in-out infinite;
+}
+
+.kofi-featured-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.kofi-featured-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.kofi-featured-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-title-3);
+  line-height: 1.45rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--label);
+}
+
+.kofi-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--coffee-tint);
+  color: var(--coffee-text);
+  font-size: var(--text-caption-2);
+  font-weight: 700;
+}
+
+.kofi-featured-text {
+  margin: 0;
+  font-size: var(--text-subhead);
+  line-height: 1.36rem;
+  color: var(--label-2);
+}
+
+.kofi-featured-btn {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  min-height: 48px;
+  border-radius: var(--radius-md);
+  box-shadow: 0 6px 20px var(--coffee-glow);
+}
+
+.kofi-featured-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.32) 50%, transparent 75%);
+  transform: translateX(-120%);
+  animation: kofi-sheen 6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes kofi-sheen {
+  0%, 72% { transform: translateX(-120%); }
+  100% { transform: translateX(120%); }
+}
+
 .kofi-strip {
   display: flex;
   flex-direction: column;

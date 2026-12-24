@@ -612,7 +612,9 @@ function refreshCategoryControls() {
   if (els.settingsCustomCats) {
     const custom = getCustomCategories();
     if (els.settingsCustomCatCount) {
-      els.settingsCustomCatCount.textContent = custom.length === 1 ? '1 eigene' : `${custom.length} eigene`;
+      els.settingsCustomCatCount.textContent = custom.length === 1
+        ? '1 eigene · 10 automatisch'
+        : `${custom.length} eigene · 10 automatisch`;
     }
     if (!custom.length) {
       els.settingsCustomCats.innerHTML = '<span class="settings-desc-note">Noch keine eigenen Kategorien angelegt.</span>';
@@ -680,8 +682,8 @@ function renderSettingsFavoriteStores() {
   const favCount = stores.filter((s) => s.isFavorite).length;
   if (els.settingsFavStoresSummary) {
     els.settingsFavStoresSummary.textContent = favCount === 0
-      ? 'Keine gewählt'
-      : (favCount === 1 ? '1 Favorit' : `${favCount} Favoriten`);
+      ? 'Keine gewählt · stehen beim Scannen oben'
+      : (favCount === 1 ? '1 Favorit · steht beim Scannen oben' : `${favCount} Favoriten · stehen beim Scannen oben`);
   }
   els.settingsFavStores.innerHTML = stores
     .map((s) => `
@@ -1283,7 +1285,7 @@ function setActiveTab(target) {
   } else if (target === 'products') {
     staggerReveal(els.productsList.children, motion);
   } else if (target === 'settings') {
-    staggerReveal(document.querySelectorAll('#view-settings .settings-group'), motion);
+    staggerReveal(document.querySelectorAll('#view-settings .kofi-featured-card, #view-settings .settings-group'), motion);
   }
   animateViewIcons(els.views[target], motion);
 }
@@ -1594,7 +1596,15 @@ function initEvents() {
     openExternalSupportUrl(APP_CONFIG.coffeeUrl, 'Coffee');
   });
 
-  els.btnCopyDiag?.addEventListener('click', () => copyDiagnosticsToClipboard());
+  els.btnCopyDiag?.addEventListener('click', async () => {
+    await copyDiagnosticsToClipboard();
+    if (els.btnCopyDiag) {
+      els.btnCopyDiag.textContent = 'Kopiert';
+      setTimeout(() => {
+        if (els.btnCopyDiag) els.btnCopyDiag.textContent = 'Kopieren';
+      }, 1600);
+    }
+  });
 
   els.btnModalFeedback?.addEventListener('click', async (e) => {
     burstRing(e.currentTarget, 'var(--accent)', getMotionSetting());

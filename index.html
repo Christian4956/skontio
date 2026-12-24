@@ -329,41 +329,38 @@
                 </div>
               </div>
 
-              <!-- Einkauf: Budget, Lieblings-Geschäfte & Kategorien kompakt aufklappbar -->
+              <!-- Einkauf: Budget, Lieblings-Geschäfte & Kategorien mit klaren Buttons -->
               <div class="settings-group">
                 <h2 class="settings-group-title">Einkauf</h2>
                 <div class="settings-surface">
-                  <button type="button" id="btn-settings-budget" class="settings-action-row">
-                    <span class="settings-row-main">
+                  <div class="settings-item-row">
+                    <div class="settings-row-main">
                       <span class="settings-label">Monatsbudget</span>
-                      <span class="settings-sub">Dein monatliches Ziel in der Übersicht</span>
-                    </span>
-                    <span class="settings-row-end">
-                      <span id="settings-budget-val" class="settings-value-pill tabular">350,00 €</span>
-                      <svg class="settings-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
-                    </span>
-                  </button>
+                      <span class="settings-sub">Aktuell <strong id="settings-budget-val" class="tabular">350,00 €</strong> pro Monat</span>
+                    </div>
+                    <button type="button" id="btn-settings-budget" class="settings-pill-btn">Ändern</button>
+                  </div>
 
                   <div class="settings-divider"></div>
 
                   <!-- Aufklappbare Lieblings-Geschäfte -->
                   <div class="settings-accordion">
-                    <button type="button" id="btn-toggle-fav-stores" class="settings-action-row" aria-expanded="false" aria-controls="panel-fav-stores">
-                      <span class="settings-row-main">
+                    <div class="settings-item-row">
+                      <div class="settings-row-main">
                         <span class="settings-label">Lieblings-Geschäfte</span>
-                        <span class="settings-sub">Stehen beim Scannen immer ganz oben</span>
-                      </span>
-                      <span class="settings-row-end">
-                        <span id="settings-fav-stores-summary" class="settings-meta">Keine gewählt</span>
-                        <svg class="settings-chevron settings-chevron--down" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-                      </span>
-                    </button>
+                        <span class="settings-sub" id="settings-fav-stores-summary">Keine gewählt · stehen beim Scannen oben</span>
+                      </div>
+                      <button type="button" id="btn-toggle-fav-stores" class="settings-pill-btn settings-pill-btn--toggle" aria-expanded="false" aria-controls="panel-fav-stores">
+                        <span>Auswählen</span>
+                        <svg class="settings-chevron settings-chevron--down" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                      </button>
+                    </div>
                     <div id="panel-fav-stores" class="collapsible-panel" aria-hidden="true">
                       <div class="collapsible-inner settings-accordion-body">
                         <div id="settings-fav-stores" class="fav-stores-chips" aria-label="Lieblings-Geschäfte auswählen"></div>
                         <form id="form-add-fav-store" class="fav-store-add-row">
                           <input type="text" id="input-fav-store-add" placeholder="Eigenes Geschäft hinzufügen…" maxlength="50" autocomplete="off" />
-                          <button type="submit" class="btn btn--tinted btn--compact">Hinzufügen</button>
+                          <button type="submit" class="btn btn--prominent btn--compact">Hinzufügen</button>
                         </form>
                       </div>
                     </div>
@@ -373,16 +370,16 @@
 
                   <!-- Aufklappbare Kategorien (Eigene vs. Automatisch) -->
                   <div class="settings-accordion">
-                    <button type="button" id="btn-toggle-categories" class="settings-action-row" aria-expanded="false" aria-controls="panel-categories">
-                      <span class="settings-row-main">
+                    <div class="settings-item-row">
+                      <div class="settings-row-main">
                         <span class="settings-label">Kategorien</span>
-                        <span class="settings-sub">Eigene anlegen und automatische ansehen</span>
-                      </span>
-                      <span class="settings-row-end">
-                        <span id="settings-custom-cat-count" class="settings-meta">0 eigene</span>
-                        <svg class="settings-chevron settings-chevron--down" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-                      </span>
-                    </button>
+                        <span class="settings-sub" id="settings-custom-cat-count">0 eigene · 10 automatisch</span>
+                      </div>
+                      <button type="button" id="btn-toggle-categories" class="settings-pill-btn settings-pill-btn--toggle" aria-expanded="false" aria-controls="panel-categories">
+                        <span>Verwalten</span>
+                        <svg class="settings-chevron settings-chevron--down" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                      </button>
+                    </div>
                     <div id="panel-categories" class="collapsible-panel" aria-hidden="true">
                       <div class="collapsible-inner settings-accordion-body">
                         <span class="settings-sub-heading">Eigene Kategorien</span>
@@ -390,7 +387,7 @@
                         <form id="form-add-custom-cat" class="custom-cat-form">
                           <div class="fav-store-add-row">
                             <input type="text" id="input-custom-cat-name" placeholder="Neue Kategorie (z. B. Fitness, Baby)…" maxlength="40" autocomplete="off" />
-                            <button type="submit" class="btn btn--tinted btn--compact">Anlegen</button>
+                            <button type="submit" class="btn btn--prominent btn--compact">Anlegen</button>
                           </div>
                           <div id="settings-cat-colors" class="cat-color-row" role="group" aria-label="Farbe für neue Kategorie"></div>
                         </form>
@@ -409,8 +406,36 @@
               </div>
             </div>
 
-            <!-- RECHTE SPALTE: Produktlisten, Datensicherung & Unterstützung -->
+            <!-- RECHTE SPALTE: Hervorgehobene Ko-fi-Karte, Listen, Datensicherung & Feedback -->
             <div class="settings-column">
+              <!-- Hervorgehobene Ko-fi Signatur-Karte (originale Ko-fi Farben & Logo) -->
+              <div class="kofi-featured-card" id="settings-coffee-card">
+                <div class="kofi-featured-top">
+                  <div class="kofi-featured-badge" aria-hidden="true">
+                    <svg class="kofi-logo-svg" viewBox="0 0 36 28" width="32" height="25" fill="none">
+                      <path d="M4 5.5C4 4.12 5.12 3 6.5 3h17.8c3.98 0 7.2 3.22 7.2 7.2 0 3.74-2.85 6.82-6.5 7.17V18c0 4.42-3.58 8-8 8h-5c-4.42 0-8-3.58-8-8V5.5Z" fill="#FFFFFF"/>
+                      <path d="M25.2 7.2h-.9v6.2h.9a3.1 3.1 0 1 0 0-6.2Z" fill="#FF6433"/>
+                      <path class="kofi-heart" d="M14.5 19.6c-.28 0-.55-.1-.76-.29-2.85-2.54-4.74-4.47-4.74-6.71 0-1.83 1.43-3.2 3.2-3.2 1.03 0 1.98.5 2.3 1.28.32-.78 1.27-1.28 2.3-1.28 1.77 0 3.2 1.37 3.2 3.2 0 2.24-1.89 4.17-4.74 6.71-.21.19-.48.29-.76.29Z" fill="#FF5E5B"/>
+                    </svg>
+                  </div>
+                  <div class="kofi-featured-copy">
+                    <div class="kofi-featured-head">
+                      <h2 class="kofi-featured-title">Kaffee spendieren</h2>
+                      <span class="kofi-tag">Ko-fi</span>
+                    </div>
+                    <p class="kofi-featured-text">Skontio ist kostenlos und ohne Werbung. Wenn dir die App im Alltag hilft, freue ich mich riesig über einen kleinen Kaffee.</p>
+                  </div>
+                </div>
+                <button type="button" id="btn-settings-coffee" class="btn btn--coffee kofi-featured-btn">
+                  <svg class="kofi-logo-svg" viewBox="0 0 36 28" width="24" height="19" fill="none" aria-hidden="true">
+                    <path d="M4 5.5C4 4.12 5.12 3 6.5 3h17.8c3.98 0 7.2 3.22 7.2 7.2 0 3.74-2.85 6.82-6.5 7.17V18c0 4.42-3.58 8-8 8h-5c-4.42 0-8-3.58-8-8V5.5Z" fill="#FFFFFF"/>
+                    <path d="M25.2 7.2h-.9v6.2h.9a3.1 3.1 0 1 0 0-6.2Z" fill="#FF6433"/>
+                    <path class="kofi-heart" d="M14.5 19.6c-.28 0-.55-.1-.76-.29-2.85-2.54-4.74-4.47-4.74-6.71 0-1.83 1.43-3.2 3.2-3.2 1.03 0 1.98.5 2.3 1.28.32-.78 1.27-1.28 2.3-1.28 1.77 0 3.2 1.37 3.2 3.2 0 2.24-1.89 4.17-4.74 6.71-.21.19-.48.29-.76.29Z" fill="#FF5E5B"/>
+                  </svg>
+                  <span>Einen Kaffee auf Ko-fi spendieren</span>
+                </button>
+              </div>
+
               <div class="settings-group">
                 <h2 class="settings-group-title">Produktlisten teilen</h2>
                 <div class="settings-surface">
@@ -420,7 +445,7 @@
                     </p>
                     <div class="settings-dual-actions">
                       <button type="button" id="btn-open-pack-builder" class="btn btn--prominent settings-dual-btn">Neue Liste erstellen</button>
-                      <label class="btn btn--tinted settings-dual-btn list-row-file">
+                      <label class="btn btn--tinted settings-dual-btn settings-file-btn">
                         <span>Liste importieren</span>
                         <input type="file" id="input-import-pack" accept=".skontio-pack.json,.json,application/json" hidden />
                       </label>
@@ -434,8 +459,8 @@
                 <div class="settings-surface">
                   <div class="settings-block settings-block--tight">
                     <div class="settings-dual-actions">
-                      <button type="button" id="btn-export-json" class="btn btn--tinted settings-dual-btn">Backup erstellen</button>
-                      <label class="btn btn--tinted settings-dual-btn list-row-file">
+                      <button type="button" id="btn-export-json" class="btn btn--prominent settings-dual-btn">Backup erstellen</button>
+                      <label class="btn btn--tinted settings-dual-btn settings-file-btn">
                         <span>Backup laden</span>
                         <input type="file" id="input-import-json" accept="application/json,.json" hidden />
                       </label>
@@ -456,48 +481,24 @@
               </div>
 
               <div class="settings-group">
-                <h2 class="settings-group-title">Hilfe &amp; Unterstützung</h2>
+                <h2 class="settings-group-title">Feedback &amp; Fehler</h2>
                 <div class="settings-surface">
-                  <button type="button" id="btn-settings-feedback" class="settings-action-row">
-                    <span class="settings-row-main">
+                  <div class="settings-item-row">
+                    <div class="settings-row-main">
                       <span class="settings-label">Feedback oder Fehler melden</span>
                       <span class="settings-sub">Öffnet direkt das kurze Formular</span>
-                    </span>
-                    <span class="settings-row-end">
-                      <svg class="settings-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
-                    </span>
-                  </button>
+                    </div>
+                    <button type="button" id="btn-settings-feedback" class="settings-pill-btn settings-pill-btn--primary">Öffnen</button>
+                  </div>
 
                   <div class="settings-divider"></div>
 
-                  <button type="button" id="btn-copy-diag" class="settings-action-row">
-                    <span class="settings-row-main">
+                  <div class="settings-item-row">
+                    <div class="settings-row-main">
                       <span class="settings-label">Fehlerbericht kopieren</span>
                       <span class="settings-sub">Für das letzte Feld im Formular</span>
-                    </span>
-                    <span class="settings-row-end">
-                      <span class="settings-meta">Kopieren</span>
-                    </span>
-                  </button>
-
-                  <!-- Signatur-Kaffee-Streifen (originale Ko-fi Farben & Logo) -->
-                  <div class="kofi-strip" id="settings-coffee-card">
-                    <div class="kofi-strip-lead">
-                      <div class="kofi-badge" aria-hidden="true">
-                        <svg class="kofi-logo-svg" viewBox="0 0 36 28" width="26" height="20" fill="none">
-                          <path d="M4 5.5C4 4.12 5.12 3 6.5 3h17.8c3.98 0 7.2 3.22 7.2 7.2 0 3.74-2.85 6.82-6.5 7.17V18c0 4.42-3.58 8-8 8h-5c-4.42 0-8-3.58-8-8V5.5Z" fill="#FFFFFF"/>
-                          <path d="M25.2 7.2h-.9v6.2h.9a3.1 3.1 0 1 0 0-6.2Z" fill="#FF6433"/>
-                          <path class="kofi-heart" d="M14.5 19.6c-.28 0-.55-.1-.76-.29-2.85-2.54-4.74-4.47-4.74-6.71 0-1.83 1.43-3.2 3.2-3.2 1.03 0 1.98.5 2.3 1.28.32-.78 1.27-1.28 2.3-1.28 1.77 0 3.2 1.37 3.2 3.2 0 2.24-1.89 4.17-4.74 6.71-.21.19-.48.29-.76.29Z" fill="#FF5E5B"/>
-                        </svg>
-                      </div>
-                      <div class="kofi-strip-copy">
-                        <span class="kofi-strip-title">Skontio unterstützen</span>
-                        <span class="kofi-strip-text">Wenn dir die App gefällt, kannst du mir gerne einen Kaffee spendieren.</span>
-                      </div>
                     </div>
-                    <button type="button" id="btn-settings-coffee" class="btn btn--coffee kofi-strip-btn">
-                      <span>Kaffee spendieren</span>
-                    </button>
+                    <button type="button" id="btn-copy-diag" class="settings-pill-btn">Kopieren</button>
                   </div>
                 </div>
               </div>
@@ -508,16 +509,22 @@
                   <svg class="danger-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
                 </summary>
                 <div class="settings-surface danger-disclosure-list">
-                  <button type="button" id="btn-load-demo" class="settings-action-row">
-                    <span class="settings-label">Beispieldaten laden</span>
-                    <span class="settings-meta">Zum Testen</span>
-                  </button>
+                  <div class="settings-item-row">
+                    <div class="settings-row-main">
+                      <span class="settings-label">Beispieldaten laden</span>
+                      <span class="settings-sub">Füllt die App kurz zum Ausprobieren</span>
+                    </div>
+                    <button type="button" id="btn-load-demo" class="settings-pill-btn">Laden</button>
+                  </div>
                   <div class="settings-divider"></div>
-                  <button type="button" id="btn-clear-entries" class="settings-action-row settings-action-row--danger">
-                    <span>Alle Ausgaben endgültig löschen</span>
-                  </button>
+                  <div class="settings-item-row">
+                    <div class="settings-row-main">
+                      <span class="settings-label">Alle Ausgaben löschen</span>
+                      <span class="settings-sub">Produkte, Fotos &amp; Geschäfte bleiben erhalten</span>
+                    </div>
+                    <button type="button" id="btn-clear-entries" class="settings-pill-btn settings-pill-btn--danger">Löschen</button>
+                  </div>
                 </div>
-                <p class="danger-note">Löscht nur gebuchte Einkäufe – Produkte, Fotos und Geschäfte bleiben erhalten.</p>
               </details>
             </div>
           </div>
