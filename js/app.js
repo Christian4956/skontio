@@ -103,7 +103,7 @@ const MOTION_DESCRIPTIONS = {
 };
 
 const APPEARANCE_LABELS = { system: 'System', light: 'Hell', dark: 'Dunkel' };
-const MOTION_LABELS = { off: 'Aus', normal: 'Normal' };
+const MOTION_LABELS = { off: 'Aus', normal: 'An' };
 const ACCENT_LABELS = {
   midnight: 'Nachtblau',
   slate: 'Schiefer',
@@ -348,7 +348,7 @@ function applyPreferences(settings = getSettings()) {
 
   const motIdx = { off: '0', normal: '1' };
   if (els.motionSegmented) els.motionSegmented.dataset.activeIndex = motIdx[motion] ?? '1';
-  if (els.motionLabel) els.motionLabel.textContent = MOTION_LABELS[motion] || 'Normal';
+  if (els.motionLabel) els.motionLabel.textContent = MOTION_LABELS[motion] || 'An';
   if (els.motionDesc) els.motionDesc.textContent = MOTION_DESCRIPTIONS[motion] || MOTION_DESCRIPTIONS.normal;
   els.motionBtns.forEach((btn) => {
     btn.setAttribute('aria-pressed', String(btn.dataset.setMotion === motion));
