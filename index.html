@@ -247,248 +247,264 @@
 
         <!-- TAB 3: EINSTELLUNGEN -->
         <section id="view-settings" class="view" aria-label="Einstellungen">
-          <div class="page-head">
+          <div class="page-head settings-head">
             <h1 class="t-large-title page-large-title">Einstellungen</h1>
-            <p class="page-subtitle">Passe Design, Farben, Animationen und deine Daten genau nach deinem Geschmack an.</p>
+            <p class="page-subtitle">Aussehen, Einkauf, Daten und Unterstützung an einem ruhigen Ort.</p>
           </div>
 
-          <!-- Highlighted Ko-fi Card (direkt, ohne Popup, originale Ko-fi Farben & Logo) -->
-          <div class="support-spotlight" id="settings-coffee-card">
-            <div class="support-spotlight-top">
-              <div class="support-emblem" aria-hidden="true">
-                <svg class="kofi-logo-svg" viewBox="0 0 36 28" width="32" height="25" fill="none">
-                  <path d="M4 5.5C4 4.12 5.12 3 6.5 3h17.8c3.98 0 7.2 3.22 7.2 7.2 0 3.74-2.85 6.82-6.5 7.17V18c0 4.42-3.58 8-8 8h-5c-4.42 0-8-3.58-8-8V5.5Z" fill="#FFFFFF"/>
-                  <path d="M25.2 7.2h-.9v6.2h.9a3.1 3.1 0 1 0 0-6.2Z" fill="#FF6433"/>
-                  <path class="kofi-heart" d="M14.5 19.6c-.28 0-.55-.1-.76-.29-2.85-2.54-4.74-4.47-4.74-6.71 0-1.83 1.43-3.2 3.2-3.2 1.03 0 1.98.5 2.3 1.28.32-.78 1.27-1.28 2.3-1.28 1.77 0 3.2 1.37 3.2 3.2 0 2.24-1.89 4.17-4.74 6.71-.21.19-.48.29-.76.29Z" fill="#FF5E5B"/>
-                </svg>
-              </div>
-              <div class="support-spotlight-copy">
-                <h2 class="support-spotlight-title">Kaffee spendieren auf Ko-fi</h2>
-                <p class="support-spotlight-text">Wenn dir die App gefällt, kannst du mir gerne einen Kaffee spendieren. Skontio bleibt komplett kostenlos und werbefrei.</p>
-              </div>
-            </div>
+          <div class="settings-layout">
+            <!-- LINKE SPALTE: Aussehen & Verhalten -->
+            <div class="settings-column">
+              <div class="settings-group">
+                <h2 class="settings-group-title">Aussehen</h2>
+                <div class="settings-surface">
+                  <div class="settings-block">
+                    <div class="settings-block-head">
+                      <span class="settings-label">Modus</span>
+                      <span class="settings-meta" id="appearance-label">System</span>
+                    </div>
+                    <div id="appearance-segmented" class="segmented segmented--full" data-active-index="0" role="group" aria-label="Erscheinungsbild wählen">
+                      <span class="segmented-indicator" aria-hidden="true"></span>
+                      <button type="button" data-set-appearance="system" aria-pressed="true">System</button>
+                      <button type="button" data-set-appearance="light" aria-pressed="false">Hell</button>
+                      <button type="button" data-set-appearance="dark" aria-pressed="false">Dunkel</button>
+                    </div>
+                  </div>
 
-            <button type="button" id="btn-settings-coffee" class="btn btn--coffee btn--block">
-              <svg class="kofi-logo-svg" viewBox="0 0 36 28" width="24" height="19" fill="none" aria-hidden="true">
-                <path d="M4 5.5C4 4.12 5.12 3 6.5 3h17.8c3.98 0 7.2 3.22 7.2 7.2 0 3.74-2.85 6.82-6.5 7.17V18c0 4.42-3.58 8-8 8h-5c-4.42 0-8-3.58-8-8V5.5Z" fill="#FFFFFF"/>
-                <path d="M25.2 7.2h-.9v6.2h.9a3.1 3.1 0 1 0 0-6.2Z" fill="#FF6433"/>
-                <path class="kofi-heart" d="M14.5 19.6c-.28 0-.55-.1-.76-.29-2.85-2.54-4.74-4.47-4.74-6.71 0-1.83 1.43-3.2 3.2-3.2 1.03 0 1.98.5 2.3 1.28.32-.78 1.27-1.28 2.3-1.28 1.77 0 3.2 1.37 3.2 3.2 0 2.24-1.89 4.17-4.74 6.71-.21.19-.48.29-.76.29Z" fill="#FF5E5B"/>
-              </svg>
-              <span>Kaffee spendieren</span>
-            </button>
-          </div>
+                  <div class="settings-divider"></div>
 
-          <div class="settings-grid">
-            <!-- Block 1: Darstellung & Farben -->
-            <div class="settings-col">
-              <div class="list-section-header">Darstellung</div>
-              <div class="list">
-                <div class="list-row list-row--stack">
-                  <div class="list-row-head">
-                    <span>Erscheinungsbild</span>
-                    <span class="t-secondary settings-hint-sm" id="appearance-label">System</span>
+                  <div class="settings-block">
+                    <div class="settings-block-head">
+                      <span class="settings-label">Akzentfarbe</span>
+                      <span class="settings-meta" id="accent-label">Nachtblau</span>
+                    </div>
+                    <div class="swatch-grid" role="group" aria-label="Akzentfarbe wählen">
+                      <button type="button" class="swatch-tile active" data-set-accent="midnight" data-label="Nachtblau" aria-label="Nachtblau" aria-pressed="true">
+                        <span class="swatch-orb" style="--dot:#274c77">
+                          <svg class="swatch-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                        </span>
+                        <span class="swatch-name">Nachtblau</span>
+                      </button>
+                      <button type="button" class="swatch-tile" data-set-accent="slate" data-label="Schiefer" aria-label="Schiefer" aria-pressed="false">
+                        <span class="swatch-orb" style="--dot:#334155">
+                          <svg class="swatch-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                        </span>
+                        <span class="swatch-name">Schiefer</span>
+                      </button>
+                      <button type="button" class="swatch-tile" data-set-accent="plum" data-label="Pflaume" aria-label="Pflaume" aria-pressed="false">
+                        <span class="swatch-orb" style="--dot:#6b3f69">
+                          <svg class="swatch-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                        </span>
+                        <span class="swatch-name">Pflaume</span>
+                      </button>
+                      <button type="button" class="swatch-tile" data-set-accent="terracotta" data-label="Terrakotta" aria-label="Terrakotta" aria-pressed="false">
+                        <span class="swatch-orb" style="--dot:#9e4431">
+                          <svg class="swatch-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                        </span>
+                        <span class="swatch-name">Terrakotta</span>
+                      </button>
+                      <button type="button" class="swatch-tile" data-set-accent="fjord" data-label="Fjord" aria-label="Fjord" aria-pressed="false">
+                        <span class="swatch-orb" style="--dot:#255d6b">
+                          <svg class="swatch-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                        </span>
+                        <span class="swatch-name">Fjord</span>
+                      </button>
+                    </div>
                   </div>
-                  <div id="appearance-segmented" class="segmented segmented--full" data-active-index="0" role="group" aria-label="Erscheinungsbild wählen">
-                    <span class="segmented-indicator" aria-hidden="true"></span>
-                    <button type="button" data-set-appearance="system" aria-pressed="true">System</button>
-                    <button type="button" data-set-appearance="light" aria-pressed="false">Hell</button>
-                    <button type="button" data-set-appearance="dark" aria-pressed="false">Dunkel</button>
-                  </div>
-                </div>
 
-                <div class="list-row list-row--stack">
-                  <div class="list-row-head">
-                    <span>Akzentfarbe</span>
-                    <span class="t-secondary settings-hint-sm" id="accent-label">Nachtblau</span>
-                  </div>
-                  <div class="swatch-grid" role="group" aria-label="Akzentfarbe wählen">
-                    <button type="button" class="swatch-tile active" data-set-accent="midnight" data-label="Nachtblau" aria-label="Nachtblau" aria-pressed="true">
-                      <span class="swatch-orb" style="--dot:#274c77">
-                        <svg class="swatch-check" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-                      </span>
-                      <span class="swatch-name">Nachtblau</span>
-                    </button>
-                    <button type="button" class="swatch-tile" data-set-accent="slate" data-label="Schiefer" aria-label="Schiefer" aria-pressed="false">
-                      <span class="swatch-orb" style="--dot:#334155">
-                        <svg class="swatch-check" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-                      </span>
-                      <span class="swatch-name">Schiefer</span>
-                    </button>
-                    <button type="button" class="swatch-tile" data-set-accent="plum" data-label="Pflaume" aria-label="Pflaume" aria-pressed="false">
-                      <span class="swatch-orb" style="--dot:#6b3f69">
-                        <svg class="swatch-check" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-                      </span>
-                      <span class="swatch-name">Pflaume</span>
-                    </button>
-                    <button type="button" class="swatch-tile" data-set-accent="terracotta" data-label="Terrakotta" aria-label="Terrakotta" aria-pressed="false">
-                      <span class="swatch-orb" style="--dot:#9e4431">
-                        <svg class="swatch-check" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-                      </span>
-                      <span class="swatch-name">Terrakotta</span>
-                    </button>
-                    <button type="button" class="swatch-tile" data-set-accent="fjord" data-label="Fjord" aria-label="Fjord" aria-pressed="false">
-                      <span class="swatch-orb" style="--dot:#255d6b">
-                        <svg class="swatch-check" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-                      </span>
-                      <span class="swatch-name">Fjord</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
+                  <div class="settings-divider"></div>
 
-              <div class="list-section-header">Animationen</div>
-              <div class="list">
-                <div class="list-row list-row--stack">
-                  <div class="list-row-head">
-                    <span>Animationen</span>
-                    <span class="t-secondary settings-hint-sm" id="motion-label">Normal</span>
+                  <div class="settings-block">
+                    <div class="settings-block-head">
+                      <span class="settings-label">Animationen</span>
+                      <span class="settings-meta" id="motion-label">Normal</span>
+                    </div>
+                    <div id="motion-segmented" class="segmented segmented--two segmented--full" data-active-index="1" role="group" aria-label="Animationen einstellen">
+                      <span class="segmented-indicator" aria-hidden="true"></span>
+                      <button type="button" data-set-motion="off" aria-pressed="false">Aus</button>
+                      <button type="button" data-set-motion="normal" aria-pressed="true">Normal</button>
+                    </div>
+                    <span id="motion-desc" class="settings-desc-note">Ruhige, flüssige Übergänge für Fenster, Navigation und Icons.</span>
                   </div>
-                  <div id="motion-segmented" class="segmented segmented--two segmented--full" data-active-index="1" role="group" aria-label="Animationen einstellen">
-                    <span class="segmented-indicator" aria-hidden="true"></span>
-                    <button type="button" data-set-motion="off" aria-pressed="false">Aus</button>
-                    <button type="button" data-set-motion="normal" aria-pressed="true">Normal</button>
-                  </div>
-                  <span id="motion-desc" class="settings-desc-note">Ruhige, flüssige Übergänge für Fenster, Navigation und Icons.</span>
-                </div>
 
-                <div class="list-row">
-                  <span>Startbildschirm beim Öffnen</span>
-                  <div class="list-row-trailing">
+                  <div class="settings-divider"></div>
+
+                  <div class="settings-inline-row">
+                    <span class="settings-label">Startbildschirm beim Öffnen</span>
                     <button type="button" id="switch-launch-screen" class="switch" role="switch" aria-checked="true" aria-label="Startbildschirm anzeigen"></button>
                   </div>
                 </div>
               </div>
 
-              <div class="list-section-header">Lieblings-Geschäfte</div>
-              <div class="list">
-                <div class="list-row list-row--stack">
-                  <span class="settings-desc-note">Markierte Geschäfte stehen beim Scannen und Erfassen immer ganz oben.</span>
-                  <div id="settings-fav-stores" class="fav-stores-chips" aria-label="Lieblings-Geschäfte auswählen"></div>
-                  <form id="form-add-fav-store" class="fav-store-add-row">
-                    <input type="text" id="input-fav-store-add" placeholder="Eigenes Geschäft hinzufügen…" maxlength="50" autocomplete="off" />
-                    <button type="submit" class="btn btn--tinted btn--compact">Hinzufügen</button>
-                  </form>
-                </div>
-              </div>
+              <!-- Einkauf: Budget, Lieblings-Geschäfte & Kategorien kompakt aufklappbar -->
+              <div class="settings-group">
+                <h2 class="settings-group-title">Einkauf</h2>
+                <div class="settings-surface">
+                  <button type="button" id="btn-settings-budget" class="settings-action-row">
+                    <span class="settings-row-main">
+                      <span class="settings-label">Monatsbudget</span>
+                      <span class="settings-sub">Dein monatliches Ziel in der Übersicht</span>
+                    </span>
+                    <span class="settings-row-end">
+                      <span id="settings-budget-val" class="settings-value-pill tabular">350,00 €</span>
+                      <svg class="settings-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+                    </span>
+                  </button>
 
-              <div class="list-section-header">Kategorien</div>
-              <div class="list">
-                <div class="list-row list-row--stack">
-                  <div class="list-row-head">
-                    <span>Eigene Kategorien</span>
-                    <span id="settings-custom-cat-count" class="t-secondary settings-hint-sm">0</span>
-                  </div>
-                  <div id="settings-custom-cats" class="fav-stores-chips"></div>
-                  <form id="form-add-custom-cat" class="custom-cat-form">
-                    <div class="fav-store-add-row">
-                      <input type="text" id="input-custom-cat-name" placeholder="Neue Kategorie (z. B. Fitness, Baby)…" maxlength="40" autocomplete="off" />
-                      <button type="submit" class="btn btn--tinted btn--compact">Anlegen</button>
+                  <div class="settings-divider"></div>
+
+                  <!-- Aufklappbare Lieblings-Geschäfte -->
+                  <div class="settings-accordion">
+                    <button type="button" id="btn-toggle-fav-stores" class="settings-action-row" aria-expanded="false" aria-controls="panel-fav-stores">
+                      <span class="settings-row-main">
+                        <span class="settings-label">Lieblings-Geschäfte</span>
+                        <span class="settings-sub">Stehen beim Scannen immer ganz oben</span>
+                      </span>
+                      <span class="settings-row-end">
+                        <span id="settings-fav-stores-summary" class="settings-meta">Keine gewählt</span>
+                        <svg class="settings-chevron settings-chevron--down" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                      </span>
+                    </button>
+                    <div id="panel-fav-stores" class="collapsible-panel" aria-hidden="true">
+                      <div class="collapsible-inner settings-accordion-body">
+                        <div id="settings-fav-stores" class="fav-stores-chips" aria-label="Lieblings-Geschäfte auswählen"></div>
+                        <form id="form-add-fav-store" class="fav-store-add-row">
+                          <input type="text" id="input-fav-store-add" placeholder="Eigenes Geschäft hinzufügen…" maxlength="50" autocomplete="off" />
+                          <button type="submit" class="btn btn--tinted btn--compact">Hinzufügen</button>
+                        </form>
+                      </div>
                     </div>
-                    <div id="settings-cat-colors" class="cat-color-row" role="group" aria-label="Farbe für neue Kategorie"></div>
-                  </form>
-                </div>
-                <div class="list-row list-row--stack">
-                  <details class="auto-cats-details">
-                    <summary class="auto-cats-summary">
-                      <span>Automatische Kategorien (10)</span>
-                      <svg class="danger-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-                    </summary>
-                    <div id="settings-auto-cats" class="fav-stores-chips auto-cats-chips"></div>
-                  </details>
+                  </div>
+
+                  <div class="settings-divider"></div>
+
+                  <!-- Aufklappbare Kategorien (Eigene vs. Automatisch) -->
+                  <div class="settings-accordion">
+                    <button type="button" id="btn-toggle-categories" class="settings-action-row" aria-expanded="false" aria-controls="panel-categories">
+                      <span class="settings-row-main">
+                        <span class="settings-label">Kategorien</span>
+                        <span class="settings-sub">Eigene anlegen und automatische ansehen</span>
+                      </span>
+                      <span class="settings-row-end">
+                        <span id="settings-custom-cat-count" class="settings-meta">0 eigene</span>
+                        <svg class="settings-chevron settings-chevron--down" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                      </span>
+                    </button>
+                    <div id="panel-categories" class="collapsible-panel" aria-hidden="true">
+                      <div class="collapsible-inner settings-accordion-body">
+                        <span class="settings-sub-heading">Eigene Kategorien</span>
+                        <div id="settings-custom-cats" class="fav-stores-chips"></div>
+                        <form id="form-add-custom-cat" class="custom-cat-form">
+                          <div class="fav-store-add-row">
+                            <input type="text" id="input-custom-cat-name" placeholder="Neue Kategorie (z. B. Fitness, Baby)…" maxlength="40" autocomplete="off" />
+                            <button type="submit" class="btn btn--tinted btn--compact">Anlegen</button>
+                          </div>
+                          <div id="settings-cat-colors" class="cat-color-row" role="group" aria-label="Farbe für neue Kategorie"></div>
+                        </form>
+
+                        <details class="auto-cats-details">
+                          <summary class="auto-cats-summary">
+                            <span>Automatische Kategorien (10)</span>
+                            <svg class="danger-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                          </summary>
+                          <div id="settings-auto-cats" class="fav-stores-chips auto-cats-chips"></div>
+                        </details>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
 
-            <!-- Block 2: Budget, Feedback, Listen & Datensicherung -->
-            <div class="settings-col">
-              <div class="list-section-header">Budget</div>
-              <div class="list">
-                <button type="button" id="btn-settings-budget" class="list-row">
-                  <span>Monatsbudget</span>
-                  <span class="list-row-trailing">
-                    <span id="settings-budget-val" class="t-secondary tabular">350,00 €</span>
-                    <span class="chevron" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
-                    </span>
-                  </span>
-                </button>
+            <!-- RECHTE SPALTE: Produktlisten, Datensicherung & Unterstützung -->
+            <div class="settings-column">
+              <div class="settings-group">
+                <h2 class="settings-group-title">Produktlisten teilen</h2>
+                <div class="settings-surface">
+                  <div class="settings-block settings-block--tight">
+                    <p class="settings-note-copy">
+                      Stelle eigene Listen aus gescannten Barcodes, Preisen und Produktbildern zusammen (ohne private Ausgaben) oder importiere Listen von anderen.
+                    </p>
+                    <div class="settings-dual-actions">
+                      <button type="button" id="btn-open-pack-builder" class="btn btn--prominent settings-dual-btn">Neue Liste erstellen</button>
+                      <label class="btn btn--tinted settings-dual-btn list-row-file">
+                        <span>Liste importieren</span>
+                        <input type="file" id="input-import-pack" accept=".skontio-pack.json,.json,application/json" hidden />
+                      </label>
+                    </div>
+                  </div>
+                </div>
               </div>
 
-              <div class="list-section-header">Feedback &amp; Fehler</div>
-              <div class="list">
-                <button type="button" id="btn-settings-feedback" class="list-row">
-                  <span>Feedback oder Fehler melden</span>
-                  <span class="list-row-trailing">
-                    <span class="t-accent">Formular</span>
-                    <span class="chevron" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
-                    </span>
-                  </span>
-                </button>
-                <button type="button" id="btn-copy-diag" class="list-row">
-                  <span>Fehlerbericht kopieren</span>
-                  <span class="list-row-trailing">
-                    <span class="t-secondary">Kopieren</span>
-                  </span>
-                </button>
+              <div class="settings-group">
+                <h2 class="settings-group-title">Datensicherung</h2>
+                <div class="settings-surface">
+                  <div class="settings-block settings-block--tight">
+                    <div class="settings-dual-actions">
+                      <button type="button" id="btn-export-json" class="btn btn--tinted settings-dual-btn">Backup erstellen</button>
+                      <label class="btn btn--tinted settings-dual-btn list-row-file">
+                        <span>Backup laden</span>
+                        <input type="file" id="input-import-json" accept="application/json,.json" hidden />
+                      </label>
+                    </div>
+                    <div class="settings-help-inline">
+                      <button type="button" id="btn-toggle-backup-guide" class="inline-help-link" aria-expanded="false" aria-controls="backup-guide-panel">
+                        <span>Wann brauche ich ein Backup?</span>
+                        <svg class="inline-help-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                      </button>
+                      <div id="backup-guide-panel" class="collapsible-panel" aria-hidden="true">
+                        <div class="collapsible-inner">
+                          <p class="help-panel-copy">Da Skontio deine Daten nur lokal speichert, brauchst du ein Backup beim <strong>Handywechsel</strong> oder vor einem Zurücksetzen. Einfach die Datei sichern (z. B. in iCloud, Google Drive oder per Mail) und auf dem neuen Gerät über <strong>Backup laden</strong> einspielen.</p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
 
-              <div class="list-section-header">Produktlisten teilen</div>
-              <p class="section-intro-note">
-                Stelle eigene Listen aus deinen gescannten Barcodes, Preisen und Produktbildern zusammen (frei benennbar, ohne deine privaten Ausgaben) und teile sie mit anderen – oder importiere Listen von anderen Nutzern.
-              </p>
-              <div class="list">
-                <button type="button" id="btn-open-pack-builder" class="list-row">
-                  <span>Neue Liste erstellen</span>
-                  <span class="list-row-trailing">
-                    <span class="t-accent">Auswählen</span>
-                    <span class="chevron" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+              <div class="settings-group">
+                <h2 class="settings-group-title">Hilfe &amp; Unterstützung</h2>
+                <div class="settings-surface">
+                  <button type="button" id="btn-settings-feedback" class="settings-action-row">
+                    <span class="settings-row-main">
+                      <span class="settings-label">Feedback oder Fehler melden</span>
+                      <span class="settings-sub">Öffnet direkt das kurze Formular</span>
                     </span>
-                  </span>
-                </button>
-                <label class="list-row list-row-file">
-                  <span>Liste importieren</span>
-                  <span class="list-row-trailing">
-                    <span class="t-accent">Datei wählen</span>
-                    <span class="chevron" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+                    <span class="settings-row-end">
+                      <svg class="settings-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
                     </span>
-                  </span>
-                  <input type="file" id="input-import-pack" accept=".skontio-pack.json,.json,application/json" hidden />
-                </label>
-              </div>
+                  </button>
 
-              <div class="list-section-header">Datensicherung</div>
-              <div class="list">
-                <button type="button" id="btn-export-json" class="list-row">
-                  <span>Backup erstellen</span>
-                  <span class="list-row-trailing">
-                    <span class="t-accent">Speichern</span>
-                    <span class="chevron" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+                  <div class="settings-divider"></div>
+
+                  <button type="button" id="btn-copy-diag" class="settings-action-row">
+                    <span class="settings-row-main">
+                      <span class="settings-label">Fehlerbericht kopieren</span>
+                      <span class="settings-sub">Für das letzte Feld im Formular</span>
                     </span>
-                  </span>
-                </button>
-                <label class="list-row list-row-file">
-                  <span>Backup laden</span>
-                  <span class="list-row-trailing">
-                    <span class="t-accent">Datei wählen</span>
-                    <span class="chevron" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+                    <span class="settings-row-end">
+                      <span class="settings-meta">Kopieren</span>
                     </span>
-                  </span>
-                  <input type="file" id="input-import-json" accept="application/json,.json" hidden />
-                </label>
-              </div>
-              <div class="inline-help-wrap">
-                <button type="button" id="btn-toggle-backup-guide" class="inline-help-link" aria-expanded="false" aria-controls="backup-guide-panel">
-                  <span>Wann brauche ich ein Backup?</span>
-                  <svg class="inline-help-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-                </button>
-                <div id="backup-guide-panel" class="collapsible-panel" aria-hidden="true">
-                  <div class="collapsible-inner">
-                    <p class="help-panel-copy">Da Skontio deine Daten nur lokal auf deinem Gerät speichert, brauchst du ein Backup, wenn du das <strong>Handy wechselst</strong>, dein Gerät zurücksetzt oder auf Nummer sicher gehen willst. Einfach die Backup-Datei sichern (z. B. in iCloud, Google Drive oder per Mail an dich selbst) und auf dem neuen Gerät über <strong>Backup laden</strong> einspielen.</p>
+                  </button>
+
+                  <!-- Signatur-Kaffee-Streifen (originale Ko-fi Farben & Logo) -->
+                  <div class="kofi-strip" id="settings-coffee-card">
+                    <div class="kofi-strip-lead">
+                      <div class="kofi-badge" aria-hidden="true">
+                        <svg class="kofi-logo-svg" viewBox="0 0 36 28" width="26" height="20" fill="none">
+                          <path d="M4 5.5C4 4.12 5.12 3 6.5 3h17.8c3.98 0 7.2 3.22 7.2 7.2 0 3.74-2.85 6.82-6.5 7.17V18c0 4.42-3.58 8-8 8h-5c-4.42 0-8-3.58-8-8V5.5Z" fill="#FFFFFF"/>
+                          <path d="M25.2 7.2h-.9v6.2h.9a3.1 3.1 0 1 0 0-6.2Z" fill="#FF6433"/>
+                          <path class="kofi-heart" d="M14.5 19.6c-.28 0-.55-.1-.76-.29-2.85-2.54-4.74-4.47-4.74-6.71 0-1.83 1.43-3.2 3.2-3.2 1.03 0 1.98.5 2.3 1.28.32-.78 1.27-1.28 2.3-1.28 1.77 0 3.2 1.37 3.2 3.2 0 2.24-1.89 4.17-4.74 6.71-.21.19-.48.29-.76.29Z" fill="#FF5E5B"/>
+                        </svg>
+                      </div>
+                      <div class="kofi-strip-copy">
+                        <span class="kofi-strip-title">Skontio unterstützen</span>
+                        <span class="kofi-strip-text">Wenn dir die App gefällt, kannst du mir gerne einen Kaffee spendieren.</span>
+                      </div>
+                    </div>
+                    <button type="button" id="btn-settings-coffee" class="btn btn--coffee kofi-strip-btn">
+                      <span>Kaffee spendieren</span>
+                    </button>
                   </div>
                 </div>
               </div>
@@ -498,18 +514,17 @@
                   <span>Zurücksetzen</span>
                   <svg class="danger-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
                 </summary>
-                <div class="list danger-disclosure-list">
-                  <button type="button" id="btn-load-demo" class="list-row">
-                    <span>Beispieldaten laden</span>
-                    <span class="list-row-trailing">
-                      <span class="t-secondary">Zum Testen</span>
-                    </span>
+                <div class="settings-surface danger-disclosure-list">
+                  <button type="button" id="btn-load-demo" class="settings-action-row">
+                    <span class="settings-label">Beispieldaten laden</span>
+                    <span class="settings-meta">Zum Testen</span>
                   </button>
-                  <button type="button" id="btn-clear-entries" class="list-row list-row--destructive">
+                  <div class="settings-divider"></div>
+                  <button type="button" id="btn-clear-entries" class="settings-action-row settings-action-row--danger">
                     <span>Alle Ausgaben endgültig löschen</span>
                   </button>
                 </div>
-                <p class="danger-note">Löscht nur deine gebuchten Einkäufe – deine Produkte, Fotos und eigenen Geschäfte bleiben erhalten.</p>
+                <p class="danger-note">Löscht nur gebuchte Einkäufe – Produkte, Fotos und Geschäfte bleiben erhalten.</p>
               </details>
             </div>
           </div>

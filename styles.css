@@ -379,6 +379,7 @@
 
 :root[data-motion="off"] button:hover,
 :root[data-motion="off"] .list-row:hover,
+:root[data-motion="off"] .settings-action-row:hover,
 :root[data-motion="off"] .entry-row:hover,
 :root[data-motion="off"] .swatch-tile:hover,
 :root[data-motion="off"] .sidebar-item:hover,
@@ -1099,8 +1100,261 @@ button {
 }
 
 /* =========================================================
-   SETTINGS VIEW (Swatches, Grouped Lists)
+   SETTINGS VIEW (Redesign: ruhige Hierarchie, 2 ausgewogene Spalten)
    ========================================================= */
+.settings-head {
+  margin-bottom: var(--space-5);
+}
+
+.settings-layout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.settings-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.settings-group-title {
+  margin: 0;
+  padding: 0 4px;
+  font-family: var(--font-display);
+  font-size: var(--text-headline);
+  line-height: 1.35rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--label);
+}
+
+.settings-surface {
+  background: var(--bg-cell);
+  border-radius: var(--radius-lg);
+  border: 0.5px solid var(--separator);
+  overflow: hidden;
+}
+
+.settings-block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+}
+
+.settings-block--tight {
+  gap: 12px;
+  padding: 16px 18px;
+}
+
+.settings-block-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.settings-label {
+  font-size: var(--text-callout);
+  font-weight: 500;
+  color: var(--label);
+  line-height: 1.3rem;
+}
+
+.settings-sub {
+  font-size: var(--text-footnote);
+  line-height: 1.18rem;
+  color: var(--label-2);
+}
+
+.settings-meta {
+  font-size: var(--text-footnote);
+  font-weight: 500;
+  color: var(--label-2);
+  white-space: nowrap;
+}
+
+.settings-value-pill {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  font-family: var(--font-display);
+  font-size: var(--text-subhead);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.settings-divider {
+  height: 0.5px;
+  background: var(--separator);
+  margin: 0 18px;
+}
+
+.settings-inline-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 54px;
+  padding: 10px 18px;
+}
+
+.settings-action-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: 12px 18px;
+  text-align: left;
+  color: var(--label);
+  background: transparent;
+  transition: background-color var(--dur-fast) ease;
+}
+
+.settings-action-row:hover {
+  background: var(--fill-2);
+}
+
+.settings-action-row--danger {
+  color: var(--red-text);
+  font-weight: 500;
+}
+
+.settings-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.settings-row-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.settings-chevron {
+  color: var(--label-3);
+  transition: transform 0.42s var(--ease-glide);
+}
+
+.settings-action-row[aria-expanded="true"] .settings-chevron--down {
+  transform: rotate(180deg);
+}
+
+.settings-accordion-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 18px !important;
+}
+
+.collapsible-panel.open .settings-accordion-body {
+  padding: 4px 18px 16px !important;
+}
+
+.settings-sub-heading {
+  font-size: var(--text-footnote);
+  font-weight: 600;
+  color: var(--label-2);
+}
+
+.settings-note-copy {
+  margin: 0;
+  font-size: var(--text-footnote);
+  line-height: 1.32rem;
+  color: var(--label-2);
+  max-width: 60ch;
+}
+
+.settings-dual-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.settings-dual-btn {
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: var(--text-subhead);
+  text-align: center;
+}
+
+.settings-help-inline {
+  margin-top: -2px;
+}
+
+/* Signatur-Ko-fi-Streifen unten in Hilfe & Unterstützung */
+.kofi-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  background: var(--coffee-card-bg);
+  border-top: 1px solid var(--coffee-border);
+}
+
+.kofi-strip-lead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.kofi-badge {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  background: var(--coffee-fill);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 4px 14px var(--coffee-glow);
+}
+
+.kofi-strip-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.kofi-strip-title {
+  font-family: var(--font-display);
+  font-size: var(--text-callout);
+  font-weight: 700;
+  color: var(--label);
+}
+
+.kofi-strip-text {
+  font-size: var(--text-footnote);
+  line-height: 1.24rem;
+  color: var(--label-2);
+}
+
+.kofi-strip-btn {
+  width: 100%;
+  min-height: 44px;
+}
+
+@media (max-width: 420px) {
+  .settings-dual-actions {
+    grid-template-columns: 1fr;
+  }
+}
+
 .settings-grid {
   display: flex;
   flex-direction: column;
@@ -3177,10 +3431,11 @@ button.list-row:hover, label.list-row:hover { background: var(--fill-2); }
   }
   .products-list .empty-state { grid-column: 1 / -1; }
 
-  .settings-grid {
+  .settings-grid,
+  .settings-layout {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: var(--space-5);
+    gap: var(--space-6);
     align-items: start;
   }
 

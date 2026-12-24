@@ -190,9 +190,14 @@ const els = {
   motionDesc: document.getElementById('motion-desc'),
   motionBtns: document.querySelectorAll('[data-set-motion]'),
   switchLaunchScreen: document.getElementById('switch-launch-screen'),
+  btnToggleFavStores: document.getElementById('btn-toggle-fav-stores'),
+  panelFavStores: document.getElementById('panel-fav-stores'),
+  settingsFavStoresSummary: document.getElementById('settings-fav-stores-summary'),
   settingsFavStores: document.getElementById('settings-fav-stores'),
   formAddFavStore: document.getElementById('form-add-fav-store'),
   inputFavStoreAdd: document.getElementById('input-fav-store-add'),
+  btnToggleCategories: document.getElementById('btn-toggle-categories'),
+  panelCategories: document.getElementById('panel-categories'),
   settingsCustomCatCount: document.getElementById('settings-custom-cat-count'),
   settingsCustomCats: document.getElementById('settings-custom-cats'),
   settingsAutoCats: document.getElementById('settings-auto-cats'),
@@ -617,7 +622,9 @@ function refreshCategoryControls() {
 
   if (els.settingsCustomCats) {
     const custom = getCustomCategories();
-    if (els.settingsCustomCatCount) els.settingsCustomCatCount.textContent = String(custom.length);
+    if (els.settingsCustomCatCount) {
+      els.settingsCustomCatCount.textContent = custom.length === 1 ? '1 eigene' : `${custom.length} eigene`;
+    }
     if (!custom.length) {
       els.settingsCustomCats.innerHTML = '<span class="settings-desc-note">Noch keine eigenen Kategorien angelegt.</span>';
     } else {
@@ -681,6 +688,12 @@ function renderProductsTab({ animate = false } = {}) {
 function renderSettingsFavoriteStores() {
   if (!els.settingsFavStores) return;
   const stores = getAllStores();
+  const favCount = stores.filter((s) => s.isFavorite).length;
+  if (els.settingsFavStoresSummary) {
+    els.settingsFavStoresSummary.textContent = favCount === 0
+      ? 'Keine gewählt'
+      : (favCount === 1 ? '1 Favorit' : `${favCount} Favoriten`);
+  }
   els.settingsFavStores.innerHTML = stores
     .map((s) => `
       <button
@@ -1281,7 +1294,7 @@ function setActiveTab(target) {
   } else if (target === 'products') {
     staggerReveal(els.productsList.children, motion);
   } else if (target === 'settings') {
-    staggerReveal(document.querySelectorAll('#view-settings .support-spotlight, #view-settings .list'), motion);
+    staggerReveal(document.querySelectorAll('#view-settings .settings-group'), motion);
   }
   animateViewIcons(els.views[target], motion);
 }
@@ -1437,6 +1450,20 @@ function initEvents() {
     const updated = saveSettings({ showLaunchScreen: !cur });
     applyPreferences(updated);
   });
+
+  // Aufklappbare Sektionen in Einstellungen (Lieblings-Geschäfte & Kategorien)
+  function wireSettingsAccordion(btnEl, panelEl) {
+    if (!btnEl || !panelEl) return;
+    btnEl.addEventListener('click', () => {
+      const willOpen = !panelEl.classList.contains('open');
+      panelEl.classList.toggle('open', willOpen);
+      btnEl.setAttribute('aria-expanded', String(willOpen));
+      panelEl.setAttribute('aria-hidden', String(!willOpen));
+    });
+  }
+
+  wireSettingsAccordion(els.btnToggleFavStores, els.panelFavStores);
+  wireSettingsAccordion(els.btnToggleCategories, els.panelCategories);
 
   // Lieblings-Geschäfte in Einstellungen an- und abwählen + neues Geschäft anlegen
   els.settingsFavStores?.addEventListener('click', (e) => {
