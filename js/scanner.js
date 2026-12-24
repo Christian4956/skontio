@@ -1,0 +1,356 @@
+/**
+ * Omnidirektionaler Barcode-Scanner (quer, hochkant, über Kopf – Ausrichtung egal).
+ *
+ * Nutzt bevorzugt zxing-cpp WebAssembly (via barcode-detector Ponyfill) für
+ * rotationsunabhängige Erkennung von EAN-13, EAN-8, UPC & Code 128 auf iOS Safari,
+ * macOS Safari, Chrome, Android und Firefox.
+ * Zusätzlich dreht die Scan-Pipeline Frames automatisch um 0° und 90°, sodass
+ * auch native BarcodeDetector-Implementierungen und Foto-Uploads hochkant
+ * genauso zuverlässig erkennen wie quer.
+ */
+
+const BARCODE_FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'];
+const PONYFILL_URL = 'https://cdn.jsdelivr.net/npm/barcode-detector@3/dist/es/ponyfill.min.js';
+
+let activeStream = null;
+let activeTrack = null;
+let scanTimerId = null;
+let isRunning = false;
+let torchEnabled = false;
+let cachedDetectorPromise = null;
+
+function playScanFeedback() {
+  if (navigator.vibrate) {
+    try {
+      navigator.vibrate(55);
+    } catch {
+      // Ignorieren
+    }
+  }
+
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = 1180;
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.11);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.12);
+    setTimeout(() => ctx.close(), 200);
+  } catch {
+    // Audio optional
+  }
+}
+
+/**
+ * Lädt einmalig den besten verfügbaren Barcode-Detector:
+ * 1. zxing-cpp WASM (erkennt 0°, 90°, 180°, 270° & schräge Barcodes auf allen Browsern)
+ * 2. Native Browser BarcodeDetector API (Fallback, z. B. komplett offline)
+ */
+async function getDetector() {
+  if (cachedDetectorPromise) return cachedDetectorPromise;
+
+  cachedDetectorPromise = (async () => {
+    try {
+      const mod = await import(PONYFILL_URL);
+      if (mod && mod.BarcodeDetector) {
+        return {
+          engine: 'zxing-wasm',
+          detector: new mod.BarcodeDetector({ formats: BARCODE_FORMATS })
+        };
+      }
+    } catch {
+      // Offline oder CDN blockiert -> Fallback auf native API
+    }
+
+    if ('BarcodeDetector' in window) {
+      try {
+        return {
+          engine: 'native',
+          detector: new window.BarcodeDetector({ formats: BARCODE_FORMATS })
+        };
+      } catch {
+        // Native API unterstützt Formate nicht
+      }
+    }
+
+    return null;
+  })();
+
+  const resolved = await cachedDetectorPromise;
+  if (!resolved) cachedDetectorPromise = null;
+  return resolved;
+}
+
+/**
+ * Zeichnet eine Quelle (Video oder Bild) auf ein Canvas – optional um 90° gedreht.
+ * Dadurch werden hochkant gehaltene Barcodes zuverlässig wie querliegende dekodiert.
+ */
+function drawFrameToCanvas(source, srcWidth, srcHeight, canvas, rotate90 = false) {
+  const maxDim = 960;
+  const scale = Math.min(1, maxDim / Math.max(srcWidth, srcHeight));
+  const w = Math.max(1, Math.round(srcWidth * scale));
+  const h = Math.max(1, Math.round(srcHeight * scale));
+
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (rotate90) {
+    canvas.width = h;
+    canvas.height = w;
+    ctx.save();
+    ctx.translate(h / 2, w / 2);
+    ctx.rotate(Math.PI / 2);
+    ctx.drawImage(source, -w / 2, -h / 2, w, h);
+    ctx.restore();
+  } else {
+    canvas.width = w;
+    canvas.height = h;
+    ctx.drawImage(source, 0, 0, w, h);
+  }
+  return canvas;
+}
+
+function extractValidBarcode(results) {
+  if (!Array.isArray(results)) return null;
+  for (const r of results) {
+    const val = String(r?.rawValue || '').trim();
+    if (val.length >= 6) return val;
+  }
+  return null;
+}
+
+function canvasToBlob(canvas) {
+  return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+}
+
+/**
+ * Versucht, einen Barcode auf einem Canvas über html5-qrcode zu erkennen (Notfall-Fallback).
+ */
+async function detectWithHtml5Fallback(canvas, elementId) {
+  if (typeof window.Html5Qrcode === 'undefined') return null;
+  const blob = await canvasToBlob(canvas);
+  if (!blob) return null;
+  const file = new File([blob], 'frame.jpg', { type: 'image/jpeg' });
+  const tempId = `${elementId}-fallback`;
+  let tempEl = document.getElementById(tempId);
+  if (!tempEl) {
+    tempEl = document.createElement('div');
+    tempEl.id = tempId;
+    tempEl.style.display = 'none';
+    document.body.appendChild(tempEl);
+  }
+  const scanner = new window.Html5Qrcode(tempId, { verbose: false });
+  try {
+    const decoded = await scanner.scanFile(file, false);
+    scanner.clear();
+    return String(decoded || '').trim() || null;
+  } catch {
+    try { scanner.clear(); } catch { /* noop */ }
+    return null;
+  }
+}
+
+export async function toggleTorch() {
+  if (!activeTrack) return false;
+  try {
+    const caps = activeTrack.getCapabilities?.();
+    if (!caps || !caps.torch) return false;
+    torchEnabled = !torchEnabled;
+    await activeTrack.applyConstraints({ advanced: [{ torch: torchEnabled }] });
+    return torchEnabled;
+  } catch {
+    torchEnabled = false;
+    return false;
+  }
+}
+
+export async function startScanner({ elementId, onDetected, onStatusChange, onTorchSupport }) {
+  await stopScanner();
+  isRunning = true;
+  torchEnabled = false;
+  onTorchSupport?.(false);
+
+  const hasMedia = Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  if (!hasMedia) {
+    onStatusChange?.('Kamera im aktuellen Browser-Kontext nicht verfügbar. Nutze „Foto scannen“ oder tippe den EAN-Code unten ein.', false);
+    isRunning = false;
+    return;
+  }
+
+  // Detector parallel zur Kamera vorladen
+  const detectorPromise = getDetector();
+
+  try {
+    activeStream = await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: { ideal: 'environment' },
+        width: { ideal: 1280 },
+        height: { ideal: 720 }
+      },
+      audio: false
+    });
+  } catch (err) {
+    const msg = String(err || '').toLowerCase();
+    if (msg.includes('permission') || msg.includes('notallowed')) {
+      onStatusChange?.('Kamerazugriff wurde verweigert. Erlaube die Kamera in den Browser-Einstellungen oder nutze Foto / EAN-Eingabe.', false);
+    } else {
+      onStatusChange?.('Kamera konnte nicht gestartet werden. Scanne ein Foto oder gib den Barcode unten manuell ein.', false);
+    }
+    isRunning = false;
+    return;
+  }
+
+  if (!isRunning) {
+    await stopScanner();
+    return;
+  }
+
+  activeTrack = activeStream.getVideoTracks()[0] || null;
+  try {
+    const caps = activeTrack?.getCapabilities?.();
+    if (caps?.torch) onTorchSupport?.(true);
+    // Kontinuierlicher Autofokus aktivieren, falls vom Gerät unterstützt
+    if (caps?.focusMode && caps.focusMode.includes('continuous')) {
+      activeTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+    }
+  } catch {
+    // Capabilities optional
+  }
+
+  const container = document.getElementById(elementId);
+  if (!container) {
+    await stopScanner();
+    return;
+  }
+  container.innerHTML = '';
+
+  const video = document.createElement('video');
+  video.srcObject = activeStream;
+  video.setAttribute('playsinline', 'true');
+  video.muted = true;
+  video.autoplay = true;
+  container.appendChild(video);
+
+  try {
+    await video.play();
+  } catch {
+    onStatusChange?.('Kamera-Vorschau konnte nicht gestartet werden. Bitte nutze Foto oder EAN-Eingabe.', false);
+    await stopScanner();
+    return;
+  }
+
+  const engineObj = await detectorPromise;
+  onStatusChange?.('', true);
+
+  const canvas = document.createElement('canvas');
+  let frameIndex = 0;
+  let busy = false;
+  let handled = false;
+
+  const scanLoop = async () => {
+    if (!isRunning || handled) return;
+
+    if (!busy && video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+      busy = true;
+      try {
+        // Abwechselnd 0° (quer) und 90° (hochkant) scannen –
+        // zxing-wasm erkennt ohnehin alle Winkel, und die 90°-Drehung sichert
+        // zusätzlich 100 % Hochkant-Erkennung bei allen Fallback-Engines!
+        const rotate90 = frameIndex % 2 === 1;
+        frameIndex += 1;
+
+        drawFrameToCanvas(video, video.videoWidth, video.videoHeight, canvas, rotate90);
+
+        let code = null;
+        if (engineObj?.detector) {
+          const detected = await engineObj.detector.detect(canvas);
+          code = extractValidBarcode(detected);
+        } else {
+          code = await detectWithHtml5Fallback(canvas, elementId);
+        }
+
+        if (code && isRunning && !handled) {
+          handled = true;
+          playScanFeedback();
+          await stopScanner();
+          onDetected(code);
+          return;
+        }
+      } catch {
+        // Einzelnen Frame überspringen
+      } finally {
+        busy = false;
+      }
+    }
+
+    if (isRunning && !handled) {
+      scanTimerId = setTimeout(scanLoop, engineObj?.detector ? 110 : 280);
+    }
+  };
+
+  scanTimerId = setTimeout(scanLoop, 140);
+}
+
+export async function stopScanner() {
+  isRunning = false;
+  torchEnabled = false;
+
+  if (scanTimerId) {
+    clearTimeout(scanTimerId);
+    scanTimerId = null;
+  }
+
+  if (activeStream) {
+    activeStream.getTracks().forEach((t) => {
+      try { t.stop(); } catch { /* noop */ }
+    });
+    activeStream = null;
+  }
+  activeTrack = null;
+}
+
+/**
+ * Scannt einen Barcode aus einer Foto-Datei – prüft automatisch 0° UND 90° gedreht!
+ */
+export async function scanBarcodeFromFile(file, elementId) {
+  if (!file) throw new Error('Keine Datei gewählt');
+
+  const bitmap = await createImageBitmap(file);
+  const canvas = document.createElement('canvas');
+  const engineObj = await getDetector();
+
+  try {
+    // 1. Original-Ausrichtung (0°), 2. Hochkant/Quer gedreht (90°)
+    for (const rotate90 of [false, true]) {
+      drawFrameToCanvas(bitmap, bitmap.width, bitmap.height, canvas, rotate90);
+
+      if (engineObj?.detector) {
+        try {
+          const detected = await engineObj.detector.detect(canvas);
+          const code = extractValidBarcode(detected);
+          if (code) {
+            playScanFeedback();
+            return code;
+          }
+        } catch {
+          // Weiter mit nächstem Winkel
+        }
+      } else {
+        const code = await detectWithHtml5Fallback(canvas, elementId);
+        if (code) {
+          playScanFeedback();
+          return code;
+        }
+      }
+    }
+  } finally {
+    bitmap.close?.();
+  }
+
+  throw new Error('Kein Barcode im Bild erkannt. Achte auf scharfes Licht oder gib den Code manuell ein.');
+}

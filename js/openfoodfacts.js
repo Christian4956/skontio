@@ -1,0 +1,126 @@
+import { detectCategory } from './categories.js';
+import { getProductPreferredDefaults } from './db.js';
+
+/**
+ * Echte Beispiel-Barcodes zum schnellen Ausprobieren im Scanner.
+ * Preise werden ausschließlich vom Nutzer lokal erfasst & gemerkt.
+ */
+export const DEMO_BARCODE_LIST = [
+  { barcode: '4008400404127', name: 'Kerrygold Butter 250g', categoryId: 'milch-kaese' },
+  { barcode: '3017620422003', name: 'Nutella 450g', categoryId: 'snacks' },
+  { barcode: '8076800195057', name: 'Barilla Spaghetti 500g', categoryId: 'vorrat' },
+  { barcode: '5411188119098', name: 'Alpro Haferdrink 1l', categoryId: 'getraenke' },
+  { barcode: '5449000000996', name: 'Coca-Cola 0,33l', categoryId: 'getraenke' },
+  { barcode: '4000417025005', name: 'Ritter Sport Alpenmilch', categoryId: 'snacks' }
+];
+
+const DEMO_MAP = Object.fromEntries(DEMO_BARCODE_LIST.map((p) => [p.barcode, p]));
+
+async function fetchJsonWithTimeout(url, timeoutMs = 4500) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Sucht einen Barcode:
+ * 1. Lokal in deiner Produktdatenbank (sofort inkl. Foto, ★ Favoriten-Geschäft & eigenem Preis)
+ * 2. Bei neuem Barcode: Open Food Facts für Produktname, Produktbild & automatische Kategorie
+ */
+export async function lookupBarcode(rawBarcode, getLocalProduct) {
+  const barcode = String(rawBarcode || '').replace(/\s+/g, '');
+  const local = getLocalProduct ? getLocalProduct(barcode) : null;
+
+  if (local) {
+    const preferred = getProductPreferredDefaults(local);
+    return {
+      found: true,
+      source: 'local',
+      barcode,
+      name: local.name,
+      categoryId: local.categoryId,
+      storeId: preferred.storeId,
+      favoriteStoreId: local.favoriteStoreId || '',
+      normalPrice: preferred.normalPrice,
+      imageUrl: local.imageUrl || '',
+      autoCategorized: false
+    };
+  }
+
+  const offUrl = `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(barcode)}.json?fields=product_name,product_name_de,brands,categories_tags,categories,image_front_small_url,quantity`;
+  const offData = await fetchJsonWithTimeout(offUrl, 4500);
+  const demo = DEMO_MAP[barcode] || null;
+
+  if (offData && offData.status === 1 && offData.product) {
+    const p = offData.product;
+    const baseName = (p.product_name_de || p.product_name || '').trim();
+    const brand = (p.brands || '').split(',')[0].trim();
+    const qty = (p.quantity || '').trim();
+
+    let fullName = baseName;
+    if (brand && fullName && !fullName.toLowerCase().includes(brand.toLowerCase())) {
+      fullName = `${brand} ${fullName}`;
+    }
+    if (qty && fullName && !fullName.toLowerCase().includes(qty.toLowerCase())) {
+      fullName = `${fullName} ${qty}`;
+    }
+    if (!fullName && demo) {
+      fullName = demo.name;
+    }
+
+    const cat = detectCategory({
+      name: fullName,
+      categoriesTags: p.categories_tags || [],
+      categoriesText: p.categories || ''
+    });
+
+    return {
+      found: true,
+      source: 'openfoodfacts',
+      barcode,
+      name: fullName || `Produkt ${barcode}`,
+      categoryId: cat.matched ? cat.categoryId : (demo?.categoryId || 'sonstiges'),
+      storeId: '',
+      favoriteStoreId: '',
+      normalPrice: null,
+      imageUrl: p.image_front_small_url || '',
+      autoCategorized: cat.matched
+    };
+  }
+
+  if (demo) {
+    return {
+      found: true,
+      source: 'catalog',
+      barcode,
+      name: demo.name,
+      categoryId: demo.categoryId,
+      storeId: '',
+      favoriteStoreId: '',
+      normalPrice: null,
+      imageUrl: '',
+      autoCategorized: true
+    };
+  }
+
+  return {
+    found: false,
+    source: 'unknown',
+    barcode,
+    name: '',
+    categoryId: 'sonstiges',
+    storeId: '',
+    favoriteStoreId: '',
+    normalPrice: null,
+    imageUrl: '',
+    autoCategorized: false
+  };
+}

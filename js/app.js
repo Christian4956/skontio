@@ -1,0 +1,2436 @@
+import { APP_CONFIG, isPlaceholderUrl } from './config.js';
+import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js';
+import {
+  CATEGORIES,
+  CUSTOM_CATEGORY_COLORS,
+  addCustomCategory,
+  deleteCustomCategory,
+  detectCategory,
+  getCategory,
+  getCustomCategories
+} from './categories.js';
+import {
+  calcFromFinalPrice,
+  calcFromPercent,
+  formatEuro,
+  formatInputMoney,
+  formatPercent,
+  parseDecimal,
+  roundMoney
+} from './calculator.js';
+import {
+  addCustomStore,
+  clearAllEntries,
+  compressProductPhoto,
+  deleteEntry,
+  deleteProduct,
+  exportBackupJSON,
+  exportProductListJSON,
+  getAllStores,
+  getEntries,
+  getEntryById,
+  getProductByBarcode,
+  getProductPreferredDefaults,
+  getProductsList,
+  getSettings,
+  getStoreById,
+  importBackupJSON,
+  importStorePackJSON,
+  loadDemoData,
+  restoreProduct,
+  saveEntry,
+  saveSettings,
+  toggleFavoriteStore,
+  upsertProduct
+} from './db.js';
+import { renderIcon } from './icons.js';
+import {
+  animateNavIcon,
+  animateStretchBubble,
+  animateViewIcons,
+  burstRing,
+  closeModalToOrigin,
+  directionalSlide,
+  openModalWithOrigin,
+  pulsePop,
+  resolveMotionLevel,
+  staggerReveal,
+  swapDateLabel
+} from './motion.js';
+import { DEMO_BARCODE_LIST, lookupBarcode } from './openfoodfacts.js';
+import { scanBarcodeFromFile, startScanner, stopScanner, toggleTorch } from './scanner.js';
+import {
+  computeSummary,
+  escapeHtml,
+  filterEntriesByPeriod,
+  formatPeriodLabel,
+  formatShortEntryDate,
+  isSamePeriod,
+  populateCategorySelect,
+  renderBreakdown,
+  renderProductsList,
+  renderStorePickerList,
+  toISODate
+} from './ui.js';
+
+// --- App State ---
+const state = {
+  tab: 'dashboard',
+  period: 'month',
+  anchorDate: new Date(),
+  openCategories: new Set(),
+  productSearch: '',
+  productCategoryFilter: '',
+  productStoreFilter: '',
+  productGroupByCategory: false,
+  selectedCustomCatColor: CUSTOM_CATEGORY_COLORS[0],
+  selectedInlineCatColor: CUSTOM_CATEGORY_COLORS[0],
+
+  displayedSpent: 0,
+  displayedSaved: 0,
+
+  // Entry / Product Sheet State
+  calcLastEdited: 'percent',
+  userPickedCategory: false,
+  currentCalc: null,
+  currentFavoriteStoreId: '',
+  setStoreAsFavorite: false
+};
+
+const MOTION_DESCRIPTIONS = {
+  off: 'Absolut keine Animationen – sofortige Wechsel, Hover nur dezent grau.',
+  normal: 'Ruhige, flüssige Übergänge für Fenster, Navigation und Icons.'
+};
+
+const APPEARANCE_LABELS = { system: 'System', light: 'Hell', dark: 'Dunkel' };
+const MOTION_LABELS = { off: 'Aus', normal: 'Normal' };
+const ACCENT_LABELS = {
+  midnight: 'Nachtblau',
+  slate: 'Schiefer',
+  plum: 'Pflaume',
+  terracotta: 'Terrakotta',
+  fjord: 'Fjord'
+};
+
+const LEGACY_ACCENT_MAP = {
+  sapphire: 'midnight',
+  ocean: 'midnight',
+  graphite: 'slate',
+  indigo: 'plum',
+  violet: 'plum',
+  coral: 'terracotta',
+  amber: 'terracotta',
+  mint: 'fjord',
+  berry: 'plum'
+};
+
+function normalizeAccent(raw) {
+  if (ACCENT_LABELS[raw]) return raw;
+  return LEGACY_ACCENT_MAP[raw] || 'midnight';
+}
+
+// --- DOM References ---
+const els = {
+  launchScreen: document.getElementById('launch-screen'),
+  views: {
+    dashboard: document.getElementById('view-dashboard'),
+    products: document.getElementById('view-products'),
+    settings: document.getElementById('view-settings')
+  },
+  navItems: document.querySelectorAll('[data-tab]'),
+  mobileTabbar: document.getElementById('mobile-tabbar'),
+  mobileTabIndicator: document.querySelector('#mobile-tabbar .tabbar-indicator'),
+  sidebarNav: document.getElementById('sidebar-nav'),
+  sidebarIndicator: document.getElementById('sidebar-indicator'),
+  toolbarTitle: document.getElementById('toolbar-title'),
+  periodSegmented: document.getElementById('period-segmented'),
+  periodTabs: document.querySelectorAll('.period-tab'),
+  datePrev: document.getElementById('btn-date-prev'),
+  dateNext: document.getElementById('btn-date-next'),
+  dateLabel: document.getElementById('date-label'),
+  dateTodayBtn: document.getElementById('btn-date-today'),
+
+  statSpent: document.getElementById('stat-spent'),
+  statSaved: document.getElementById('stat-saved'),
+  statSavedPct: document.getElementById('stat-saved-pct'),
+  statItemsCount: document.getElementById('stat-items-count'),
+  statRegularNote: document.getElementById('stat-regular-note'),
+  savingsRatioFill: document.getElementById('savings-ratio-fill'),
+  statRegularTotal: document.getElementById('stat-regular-total'),
+
+  budgetTitle: document.getElementById('budget-title'),
+  budgetNumbers: document.getElementById('budget-numbers'),
+  budgetProgressbar: document.getElementById('budget-progressbar'),
+  budgetFill: document.getElementById('budget-fill'),
+  budgetRemaining: document.getElementById('budget-remaining'),
+  budgetPercent: document.getElementById('budget-percent'),
+  btnEditBudget: document.getElementById('btn-edit-budget'),
+
+  breakdownContainer: document.getElementById('breakdown-container'),
+
+  // Products
+  productsSearch: document.getElementById('products-search'),
+  btnToggleProductsFilter: document.getElementById('btn-toggle-products-filter'),
+  productsFilterDot: document.getElementById('products-filter-dot'),
+  productsFilterPanel: document.getElementById('products-filter-panel'),
+  productsFilterCategory: document.getElementById('products-filter-category'),
+  productsFilterStore: document.getElementById('products-filter-store'),
+  btnProductsGroupCat: document.getElementById('btn-products-group-cat'),
+  btnProductsFilterReset: document.getElementById('btn-products-filter-reset'),
+  productsList: document.getElementById('products-list'),
+
+  // Settings
+  appearanceSegmented: document.getElementById('appearance-segmented'),
+  appearanceLabel: document.getElementById('appearance-label'),
+  appearanceBtns: document.querySelectorAll('[data-set-appearance]'),
+  accentLabel: document.getElementById('accent-label'),
+  swatchBtns: document.querySelectorAll('[data-set-accent]'),
+  motionSegmented: document.getElementById('motion-segmented'),
+  motionLabel: document.getElementById('motion-label'),
+  motionDesc: document.getElementById('motion-desc'),
+  motionBtns: document.querySelectorAll('[data-set-motion]'),
+  switchLaunchScreen: document.getElementById('switch-launch-screen'),
+  settingsFavStores: document.getElementById('settings-fav-stores'),
+  formAddFavStore: document.getElementById('form-add-fav-store'),
+  inputFavStoreAdd: document.getElementById('input-fav-store-add'),
+  settingsCustomCatCount: document.getElementById('settings-custom-cat-count'),
+  settingsCustomCats: document.getElementById('settings-custom-cats'),
+  settingsAutoCats: document.getElementById('settings-auto-cats'),
+  formAddCustomCat: document.getElementById('form-add-custom-cat'),
+  inputCustomCatName: document.getElementById('input-custom-cat-name'),
+  settingsCatColors: document.getElementById('settings-cat-colors'),
+  settingsBudgetVal: document.getElementById('settings-budget-val'),
+  btnSettingsBudget: document.getElementById('btn-settings-budget'),
+  btnOpenPackBuilder: document.getElementById('btn-open-pack-builder'),
+  inputImportPack: document.getElementById('input-import-pack'),
+  btnToggleBackupGuide: document.getElementById('btn-toggle-backup-guide'),
+  backupGuidePanel: document.getElementById('backup-guide-panel'),
+  btnExportJson: document.getElementById('btn-export-json'),
+  inputImportJson: document.getElementById('input-import-json'),
+  btnLoadDemo: document.getElementById('btn-load-demo'),
+  btnClearEntries: document.getElementById('btn-clear-entries'),
+
+  // Product List Builder Modal
+  modalPackBuilder: document.getElementById('modal-pack-builder'),
+  packBuilderName: document.getElementById('pack-builder-name'),
+  packBuilderSearch: document.getElementById('pack-builder-search'),
+  packBuilderStore: document.getElementById('pack-builder-store'),
+  btnPackSelectVisible: document.getElementById('btn-pack-select-visible'),
+  btnPackClearSelection: document.getElementById('btn-pack-clear-selection'),
+  packBuilderList: document.getElementById('pack-builder-list'),
+  packBuilderSummary: document.getElementById('pack-builder-summary'),
+  btnPackBuilderExport: document.getElementById('btn-pack-builder-export'),
+
+  // Scanner Modal
+  modalScanner: document.getElementById('modal-scanner'),
+  scannerOverlayFrame: document.getElementById('scanner-overlay-frame'),
+  scannerStatus: document.getElementById('scanner-status'),
+  btnScannerTorch: document.getElementById('btn-scanner-torch'),
+  scannerFileInput: document.getElementById('scanner-file-input'),
+  btnSwitchToManual: document.getElementById('btn-switch-to-manual'),
+  formManualBarcode: document.getElementById('form-manual-barcode'),
+  inputManualBarcode: document.getElementById('input-manual-barcode'),
+  demoBarcodeChips: document.getElementById('demo-barcode-chips'),
+
+  // Entry / Product Modal
+  modalEntry: document.getElementById('modal-entry'),
+  entryModalTitle: document.getElementById('entry-modal-title'),
+  entrySourceHint: document.getElementById('entry-source-hint'),
+  entryLookupLoader: document.getElementById('entry-lookup-loader'),
+  formEntry: document.getElementById('form-entry'),
+  entryMode: document.getElementById('entry-mode'),
+  entryId: document.getElementById('entry-id'),
+  entryBarcode: document.getElementById('entry-barcode'),
+  entryStoreId: document.getElementById('entry-store-id'),
+  entryImageUrl: document.getElementById('entry-image-url'),
+  entryThumb: document.getElementById('entry-thumb'),
+  entryPhotoInput: document.getElementById('entry-photo-input'),
+  btnRemovePhoto: document.getElementById('btn-remove-photo'),
+  entryName: document.getElementById('entry-name'),
+
+  // Searchable Store Picker + Favorite
+  btnPickStore: document.getElementById('btn-pick-store'),
+  storePillText: document.getElementById('store-pill-text'),
+  btnToggleFavorite: document.getElementById('btn-toggle-favorite'),
+  storePickerDrawer: document.getElementById('store-picker-drawer'),
+  inputStoreSearch: document.getElementById('input-store-search'),
+  storePickerList: document.getElementById('store-picker-list'),
+
+  entryQtyWrap: document.getElementById('entry-qty-wrap'),
+  entryQty: document.getElementById('entry-qty'),
+  btnQtyMinus: document.getElementById('btn-qty-minus'),
+  btnQtyPlus: document.getElementById('btn-qty-plus'),
+  btnToggleMore: document.getElementById('btn-toggle-more'),
+  moreSummaryText: document.getElementById('more-summary-text'),
+  entryMoreOptions: document.getElementById('entry-more-options'),
+  entryCategory: document.getElementById('entry-category'),
+  autoCatBadge: document.getElementById('auto-cat-badge'),
+  btnToggleInlineCat: document.getElementById('btn-toggle-inline-cat'),
+  inlineCatCreator: document.getElementById('inline-cat-creator'),
+  inputInlineCatName: document.getElementById('input-inline-cat-name'),
+  inlineCatColors: document.getElementById('inline-cat-colors'),
+  btnCreateInlineCat: document.getElementById('btn-create-inline-cat'),
+  entryDateGroup: document.getElementById('entry-date-group'),
+  entryDate: document.getElementById('entry-date'),
+
+  entryNormalPrice: document.getElementById('entry-normal-price'),
+  savedPriceHint: document.getElementById('saved-price-hint'),
+  entryDiscountBlock: document.getElementById('entry-discount-block'),
+  entryDiscountPct: document.getElementById('entry-discount-pct'),
+  entryFinalPrice: document.getElementById('entry-final-price'),
+  priceHigherNotice: document.getElementById('price-higher-notice'),
+  btnAdoptNormalPrice: document.getElementById('btn-adopt-normal-price'),
+  liveResultBanner: document.getElementById('live-result-banner'),
+  liveTotalLabel: document.getElementById('live-total-label'),
+  liveTotalFinal: document.getElementById('live-total-final'),
+  liveSavingsText: document.getElementById('live-savings-text'),
+  btnDeleteEntry: document.getElementById('btn-delete-entry'),
+  btnSaveEntry: document.getElementById('btn-save-entry'),
+
+  // Einstellungen (direkte Links) + getrennte Kaffee- & Feedback-Popups
+  btnSettingsFeedback: document.getElementById('btn-settings-feedback'),
+  btnSettingsCoffee: document.getElementById('btn-settings-coffee'),
+  btnCopyDiag: document.getElementById('btn-copy-diag'),
+  modalCoffee: document.getElementById('modal-coffee'),
+  coffeeSavingsPill: document.getElementById('coffee-savings-pill'),
+  btnModalCoffee: document.getElementById('btn-modal-coffee'),
+  modalFeedback: document.getElementById('modal-feedback'),
+  btnModalFeedback: document.getElementById('btn-modal-feedback'),
+  btnModalCopyDiag: document.getElementById('btn-modal-copy-diag'),
+
+  // Budget Modal
+  modalBudget: document.getElementById('modal-budget'),
+  formBudget: document.getElementById('form-budget'),
+  inputBudgetAmount: document.getElementById('input-budget-amount'),
+
+  // Top / Global Actions
+  btnQuickManual: document.getElementById('btn-quick-manual'),
+  btnHeaderScan: document.getElementById('btn-header-scan'),
+  btnOpenScanner: document.getElementById('btn-open-scanner'),
+  toast: document.getElementById('toast')
+};
+
+function getMotionSetting() {
+  const raw = getSettings().motion || 'normal';
+  return raw === 'reduced' || raw === 'off' ? 'off' : 'normal';
+}
+
+// --- Preferences (Appearance, Accent, Motion, Launch Screen) ---
+function applyPreferences(settings = getSettings()) {
+  const root = document.documentElement;
+  const appearance = settings.appearance || 'system';
+  const accent = normalizeAccent(settings.accent);
+  const rawMotion = settings.motion || 'normal';
+  const motion = rawMotion === 'reduced' || rawMotion === 'off' ? 'off' : 'normal';
+  const showLaunch = settings.showLaunchScreen !== false;
+
+  root.dataset.theme = appearance;
+  root.dataset.accent = accent;
+  root.dataset.motion = motion;
+
+  // Sync Settings UI controls
+  const appIdx = { system: '0', light: '1', dark: '2' };
+  if (els.appearanceSegmented) els.appearanceSegmented.dataset.activeIndex = appIdx[appearance] ?? '0';
+  if (els.appearanceLabel) els.appearanceLabel.textContent = APPEARANCE_LABELS[appearance] || 'System';
+  els.appearanceBtns.forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.setAppearance === appearance));
+  });
+
+  if (els.accentLabel) els.accentLabel.textContent = ACCENT_LABELS[accent] || 'Nachtblau';
+  els.swatchBtns.forEach((btn) => {
+    const active = btn.dataset.setAccent === accent;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  });
+
+  const motIdx = { off: '0', normal: '1' };
+  if (els.motionSegmented) els.motionSegmented.dataset.activeIndex = motIdx[motion] ?? '1';
+  if (els.motionLabel) els.motionLabel.textContent = MOTION_LABELS[motion] || 'Normal';
+  if (els.motionDesc) els.motionDesc.textContent = MOTION_DESCRIPTIONS[motion] || MOTION_DESCRIPTIONS.normal;
+  els.motionBtns.forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.setMotion === motion));
+  });
+
+  if (els.switchLaunchScreen) {
+    els.switchLaunchScreen.setAttribute('aria-checked', String(showLaunch));
+  }
+}
+
+// --- Number Roll Animation ---
+const activeNumberAnims = new WeakMap();
+
+function animateEuroValue(el, fromVal, toVal) {
+  const prevRaf = activeNumberAnims.get(el);
+  if (prevRaf) cancelAnimationFrame(prevRaf);
+
+  const level = resolveMotionLevel(getMotionSetting());
+  if (level === 'off' || Math.abs(toVal - fromVal) < 0.01) {
+    el.textContent = formatEuro(toVal);
+    return;
+  }
+
+  const duration = level === 'strong' ? 420 : 240;
+  const start = performance.now();
+  const step = (now) => {
+    const t = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - t, 3);
+    const val = fromVal + (toVal - fromVal) * eased;
+    el.textContent = formatEuro(t < 1 ? val : toVal);
+    if (t < 1) {
+      activeNumberAnims.set(el, requestAnimationFrame(step));
+    } else {
+      activeNumberAnims.delete(el);
+    }
+  };
+  activeNumberAnims.set(el, requestAnimationFrame(step));
+}
+
+// --- Launch Screen (bei Animationen = Aus komplett statisch ohne jede Animation) ---
+function playLaunchScreen() {
+  const settings = getSettings();
+  const level = resolveMotionLevel(settings.motion);
+  const screen = els.launchScreen;
+  if (!screen) return;
+
+  if (settings.showLaunchScreen === false) {
+    screen.classList.add('hidden');
+    return;
+  }
+
+  // Bei "Aus": gar keine Animation (auch kein Ausblenden-Fade)
+  if (level === 'off') {
+    screen.classList.remove('hidden', 'is-leaving');
+    let closed = false;
+    const hideNow = () => {
+      if (closed) return;
+      closed = true;
+      screen.classList.add('hidden');
+    };
+    screen.addEventListener('pointerdown', hideNow, { once: true });
+    setTimeout(hideNow, 420);
+    return;
+  }
+
+  // Animationen sauber neu starten
+  screen.classList.remove('hidden', 'is-leaving');
+  const mark = screen.querySelector('.launch-mark');
+  if (mark) {
+    const clone = mark.cloneNode(true);
+    mark.replaceWith(clone);
+  }
+
+  let dismissed = false;
+  const dismiss = () => {
+    if (dismissed) return;
+    dismissed = true;
+    screen.classList.add('is-leaving');
+    setTimeout(() => {
+      screen.classList.add('hidden');
+      screen.classList.remove('is-leaving');
+      if (state.tab === 'dashboard') {
+        staggerReveal(
+          document.querySelectorAll('#view-dashboard .anim-card, #breakdown-container > *'),
+          getMotionSetting()
+        );
+      }
+    }, 440);
+  };
+
+  screen.addEventListener('pointerdown', dismiss, { once: true });
+  setTimeout(dismiss, level === 'strong' ? 920 : 560);
+}
+
+// --- Toast (mit optionalem Rückgängig-Knopf) ---
+let toastTimer = null;
+function showToast(message, { actionLabel = '', onAction = null, duration = 2600 } = {}) {
+  els.toast.innerHTML = '';
+  const textSpan = document.createElement('span');
+  textSpan.className = 'toast-text';
+  textSpan.textContent = message;
+  els.toast.appendChild(textSpan);
+
+  if (actionLabel && typeof onAction === 'function') {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'toast-action';
+    btn.textContent = actionLabel;
+    btn.addEventListener('click', () => {
+      clearTimeout(toastTimer);
+      els.toast.classList.add('hidden');
+      onAction();
+    }, { once: true });
+    els.toast.appendChild(btn);
+  }
+
+  els.toast.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    els.toast.classList.add('hidden');
+  }, actionLabel ? Math.max(duration, 4200) : duration);
+}
+
+// --- Origin-Morph Modal Helpers ---
+function openModal(modalEl, triggerEl = null) {
+  openModalWithOrigin(modalEl, triggerEl, getMotionSetting());
+}
+
+async function closeModal(modalEl) {
+  if (modalEl === els.modalScanner) {
+    await stopScanner();
+  }
+  await closeModalToOrigin(modalEl, getMotionSetting());
+}
+
+// --- Render Dashboard, Products & Settings ---
+function renderAll({ animate = false } = {}) {
+  renderDashboard({ animate });
+  renderProductsTab({ animate });
+  renderSettingsTab();
+}
+
+function renderDashboard({ animate = false, labelTransition = null } = {}) {
+  const allEntries = getEntries();
+  const settings = getSettings();
+  const filtered = filterEntriesByPeriod(allEntries, state.anchorDate, state.period);
+  const summary = computeSummary(filtered);
+
+  const nextLabel = formatPeriodLabel(state.anchorDate, state.period);
+  if (labelTransition) {
+    swapDateLabel(els.dateLabel, nextLabel, {
+      axis: labelTransition.axis,
+      direction: labelTransition.direction,
+      settingLevel: getMotionSetting()
+    });
+  } else {
+    els.dateLabel.textContent = nextLabel;
+  }
+  const isCurrent = isSamePeriod(state.anchorDate, new Date(), state.period);
+  els.dateTodayBtn.classList.toggle('hidden', isCurrent);
+
+  animateEuroValue(els.statSpent, state.displayedSpent, summary.spent);
+  animateEuroValue(els.statSaved, state.displayedSaved, summary.saved);
+  state.displayedSpent = summary.spent;
+  state.displayedSaved = summary.saved;
+
+  els.statSavedPct.textContent = summary.saved > 0
+    ? `${formatPercent(summary.savingsRate)} % Rabatt`
+    : '0 % Rabatt';
+  els.statItemsCount.textContent = summary.totalPieces === 1
+    ? '1 Artikel'
+    : `${summary.totalPieces} Artikel`;
+
+  if (summary.saved > 0) {
+    els.statRegularNote.classList.remove('hidden');
+    els.statRegularTotal.textContent = formatEuro(summary.regular);
+    els.savingsRatioFill.style.width = `${Math.min(100, Math.max(4, summary.savingsRate))}%`;
+  } else {
+    els.statRegularNote.classList.add('hidden');
+    els.savingsRatioFill.style.width = '0%';
+  }
+
+  const monthEntries = filterEntriesByPeriod(allEntries, state.anchorDate, 'month');
+  const monthSummary = computeSummary(monthEntries);
+  const budget = Math.max(1, Number(settings.monthlyBudget) || 350);
+  const ratio = (monthSummary.spent / budget) * 100;
+  const clampedWidth = Math.min(100, Math.max(0, ratio));
+  const remaining = roundMoney(budget - monthSummary.spent);
+  const monthName = new Intl.DateTimeFormat('de-DE', { month: 'long' }).format(state.anchorDate);
+  const capMonth = monthName.charAt(0).toUpperCase() + monthName.slice(1);
+
+  els.budgetTitle.textContent = state.period === 'month'
+    ? 'Monatsbudget'
+    : `Monatsbudget (${capMonth})`;
+  els.budgetNumbers.textContent = `${formatEuro(monthSummary.spent)} von ${formatEuro(budget)}`;
+  els.budgetFill.style.width = `${clampedWidth.toFixed(1)}%`;
+  els.budgetFill.classList.remove('warn', 'over');
+  els.budgetRemaining.classList.remove('warn', 'over');
+
+  if (remaining < 0) {
+    els.budgetFill.classList.add('over');
+    els.budgetRemaining.classList.add('over');
+    els.budgetRemaining.innerHTML = `${renderIcon('alert', { size: 15 })}<span>${escapeHtml(formatEuro(Math.abs(remaining)))} über Budget</span>`;
+  } else if (ratio >= 80) {
+    els.budgetFill.classList.add('warn');
+    els.budgetRemaining.classList.add('warn');
+    els.budgetRemaining.innerHTML = `${renderIcon('alert', { size: 15 })}<span>Noch ${escapeHtml(formatEuro(remaining))} übrig</span>`;
+  } else {
+    els.budgetRemaining.textContent = `Noch ${formatEuro(remaining)} übrig`;
+  }
+
+  els.budgetPercent.textContent = `${Math.round(ratio)} %`;
+  els.budgetProgressbar.setAttribute('aria-valuenow', String(Math.round(clampedWidth)));
+
+  renderBreakdown({
+    container: els.breakdownContainer,
+    entries: filtered,
+    openCategories: state.openCategories,
+    totalSpent: summary.spent
+  });
+
+  if (animate) {
+    staggerReveal(els.breakdownContainer.children, getMotionSetting(), { gentle: true });
+  }
+}
+
+function updateCategoryOriginBadge(catId) {
+  if (!els.autoCatBadge) return;
+  const cat = getCategory(catId);
+  els.autoCatBadge.classList.remove('hidden');
+  if (cat.custom) {
+    els.autoCatBadge.textContent = 'Eigene';
+    els.autoCatBadge.classList.add('auto-badge--custom');
+  } else {
+    els.autoCatBadge.textContent = 'Automatisch';
+    els.autoCatBadge.classList.remove('auto-badge--custom');
+  }
+}
+
+function renderColorPickerDots(container, selectedColor) {
+  if (!container) return;
+  container.innerHTML = CUSTOM_CATEGORY_COLORS.map((hex) => `
+    <button
+      type="button"
+      class="cat-color-dot ${hex === selectedColor ? 'active' : ''}"
+      style="--cat-color:${hex}"
+      data-pick-cat-color="${hex}"
+      aria-label="Farbe ${hex}"
+      aria-pressed="${hex === selectedColor}"
+    ></button>
+  `).join('');
+}
+
+function refreshCategoryControls() {
+  const prevEntryCat = els.entryCategory?.value || 'sonstiges';
+  if (els.entryCategory) {
+    populateCategorySelect(els.entryCategory);
+    const hasPrev = Array.from(els.entryCategory.options).some((o) => o.value === prevEntryCat);
+    els.entryCategory.value = hasPrev ? prevEntryCat : 'sonstiges';
+    updateCategoryOriginBadge(els.entryCategory.value);
+  }
+
+  if (els.productsFilterCategory) {
+    populateCategorySelect(els.productsFilterCategory, { includeFilterAll: true });
+    const hasFilter = Array.from(els.productsFilterCategory.options).some((o) => o.value === state.productCategoryFilter);
+    els.productsFilterCategory.value = hasFilter ? state.productCategoryFilter : '';
+    state.productCategoryFilter = els.productsFilterCategory.value;
+  }
+
+  if (els.settingsCustomCats) {
+    const custom = getCustomCategories();
+    if (els.settingsCustomCatCount) els.settingsCustomCatCount.textContent = String(custom.length);
+    if (!custom.length) {
+      els.settingsCustomCats.innerHTML = '<span class="settings-desc-note">Noch keine eigenen Kategorien angelegt.</span>';
+    } else {
+      els.settingsCustomCats.innerHTML = custom.map((c) => `
+        <span class="cat-chip">
+          <span class="cat-chip-dot" style="background:${c.color}"></span>
+          <span>${escapeHtml(c.label)}</span>
+          <button type="button" class="cat-chip-del" data-del-custom-cat="${escapeHtml(c.id)}" aria-label="${escapeHtml(c.label)} löschen">×</button>
+        </span>
+      `).join('');
+    }
+  }
+
+  if (els.settingsAutoCats) {
+    els.settingsAutoCats.innerHTML = CATEGORIES.map((c) => `
+      <span class="cat-chip">
+        <span class="cat-chip-dot" style="background:${c.color}"></span>
+        <span>${escapeHtml(c.label)}</span>
+      </span>
+    `).join('');
+  }
+
+  renderColorPickerDots(els.settingsCatColors, state.selectedCustomCatColor);
+  renderColorPickerDots(els.inlineCatColors, state.selectedInlineCatColor);
+}
+
+function syncProductsFilterControls() {
+  if (els.productsFilterStore) {
+    const stores = getAllStores();
+    els.productsFilterStore.innerHTML =
+      '<option value="">Alle Geschäfte</option>' +
+      stores.map((s) => `<option value="${escapeHtml(s.id)}">${s.isFavorite ? '★ ' : ''}${escapeHtml(s.name)}</option>`).join('');
+    const valid = stores.some((s) => s.id === state.productStoreFilter);
+    els.productsFilterStore.value = valid ? state.productStoreFilter : '';
+    state.productStoreFilter = els.productsFilterStore.value;
+  }
+  const activeCount = (state.productCategoryFilter ? 1 : 0) + (state.productStoreFilter ? 1 : 0) + (state.productGroupByCategory ? 1 : 0);
+  els.productsFilterDot?.classList.toggle('hidden', activeCount === 0);
+  els.btnProductsFilterReset?.classList.toggle('hidden', activeCount === 0);
+  if (els.btnProductsGroupCat) {
+    els.btnProductsGroupCat.classList.toggle('is-fav', state.productGroupByCategory);
+    els.btnProductsGroupCat.setAttribute('aria-pressed', String(state.productGroupByCategory));
+  }
+}
+
+function renderProductsTab({ animate = false } = {}) {
+  syncProductsFilterControls();
+  renderProductsList({
+    container: els.productsList,
+    products: getProductsList(),
+    query: state.productSearch,
+    categoryFilter: state.productCategoryFilter,
+    storeFilter: state.productStoreFilter,
+    groupByCategory: state.productGroupByCategory
+  });
+  if (animate && state.tab === 'products') {
+    staggerReveal(els.productsList.children, getMotionSetting());
+  }
+}
+
+function renderSettingsFavoriteStores() {
+  if (!els.settingsFavStores) return;
+  const stores = getAllStores();
+  els.settingsFavStores.innerHTML = stores
+    .map((s) => `
+      <button
+        type="button"
+        class="fav-store-chip ${s.isFavorite ? 'is-fav' : ''}"
+        data-toggle-fav-store="${escapeHtml(s.id)}"
+        aria-pressed="${Boolean(s.isFavorite)}"
+      >
+        ${renderIcon(s.isFavorite ? 'starFilled' : 'star', { size: 13 })}
+        <span>${escapeHtml(s.name)}</span>
+      </button>
+    `)
+    .join('');
+}
+
+function renderSettingsTab() {
+  const settings = getSettings();
+  els.settingsBudgetVal.textContent = formatEuro(settings.monthlyBudget);
+  applyPreferences(settings);
+  renderSettingsFavoriteStores();
+  refreshCategoryControls();
+}
+
+// --- Store Picker & Favorite Helpers ---
+function updateStoreUI() {
+  const storeId = els.entryStoreId.value;
+  const barcode = els.entryBarcode.value.trim();
+  const store = storeId ? getStoreById(storeId) : null;
+
+  els.storePillText.textContent = store ? store.name : 'Geschäft wählen';
+
+  const showStar = Boolean(barcode && store);
+  els.btnToggleFavorite.classList.toggle('hidden', !showStar);
+  if (showStar) {
+    const isFav = state.setStoreAsFavorite || (!state.currentFavoriteStoreId && Boolean(storeId));
+    els.btnToggleFavorite.setAttribute('aria-pressed', String(isFav));
+  }
+}
+
+function renderStorePicker() {
+  renderStorePickerList({
+    container: els.storePickerList,
+    stores: getAllStores(),
+    selectedId: els.entryStoreId.value,
+    favoriteStoreId: state.currentFavoriteStoreId,
+    query: els.inputStoreSearch.value
+  });
+}
+
+function selectStoreInSheet(storeId) {
+  els.entryStoreId.value = storeId;
+  els.storePickerDrawer.classList.add('hidden');
+  els.btnPickStore.setAttribute('aria-expanded', 'false');
+  els.inputStoreSearch.value = '';
+
+  const barcode = els.entryBarcode.value.trim();
+  const isProductMode = els.entryMode.value === 'product';
+  const local = barcode ? getProductByBarcode(barcode) : null;
+
+  if (!storeId) {
+    state.setStoreAsFavorite = false;
+  } else if (isProductMode || !state.currentFavoriteStoreId || storeId === state.currentFavoriteStoreId) {
+    state.setStoreAsFavorite = true;
+  } else {
+    state.setStoreAsFavorite = false;
+  }
+
+  if (local && storeId && local.pricesByStore?.[storeId] != null) {
+    els.entryNormalPrice.value = formatInputMoney(local.pricesByStore[storeId]);
+    const store = getStoreById(storeId);
+    els.savedPriceHint.textContent = `${store?.name || ''}-Preis`;
+    els.savedPriceHint.classList.remove('hidden');
+    recalculate({ source: 'normal' });
+  } else if (local && !storeId && local.normalPrice != null) {
+    els.entryNormalPrice.value = formatInputMoney(local.normalPrice);
+    els.savedPriceHint.textContent = 'Gespeicherter Preis';
+    els.savedPriceHint.classList.remove('hidden');
+    recalculate({ source: 'normal' });
+  }
+
+  updateStoreUI();
+}
+
+// --- Two-Way Discount Calculator ---
+function setThumb(imageUrl, categoryId) {
+  if (imageUrl) {
+    els.entryThumb.innerHTML = `<img src="${escapeHtml(imageUrl)}" alt="" />`;
+    els.entryThumb.style.background = '';
+    els.entryThumb.style.color = '';
+    els.btnRemovePhoto.classList.remove('hidden');
+  } else {
+    const cat = getCategory(categoryId);
+    els.entryThumb.innerHTML = renderIcon(cat.icon, { size: 22 });
+    els.entryThumb.style.background = `color-mix(in srgb, ${cat.color} 15%, transparent)`;
+    els.entryThumb.style.color = cat.color;
+    els.btnRemovePhoto.classList.add('hidden');
+  }
+}
+
+function updateMoreSummaryPill() {
+  const cat = getCategory(els.entryCategory.value);
+  const iconHtml = renderIcon(cat.icon, { size: 15 });
+  if (els.entryMode.value === 'product') {
+    const shortCat = cat.label.split(',')[0].split('&')[0].trim();
+    els.moreSummaryText.innerHTML = `${iconHtml}<span>${escapeHtml(shortCat)}</span>`;
+  } else {
+    const dateLabel = formatShortEntryDate(els.entryDate.value || toISODate(new Date()));
+    els.moreSummaryText.innerHTML = `${iconHtml}<span>${escapeHtml(dateLabel)}</span>`;
+  }
+}
+
+function renderLiveCalculatorBanner(calc, { pulse = false } = {}) {
+  state.currentCalc = calc;
+  const qty = calc.quantity;
+
+  els.liveTotalLabel.textContent = qty > 1 ? `Gesamt (${qty}×)` : 'Du zahlst';
+  els.liveTotalFinal.textContent = formatEuro(calc.totalFinalPrice);
+
+  if (calc.totalSavings > 0.004) {
+    els.liveResultBanner.classList.add('has-savings');
+    els.liveSavingsText.textContent = `${formatEuro(calc.totalSavings)} günstiger (−${formatPercent(calc.discountPercent)} %)`;
+    if (pulse) pulsePop(els.liveResultBanner, getMotionSetting());
+  } else {
+    els.liveResultBanner.classList.remove('has-savings');
+    els.liveSavingsText.textContent = 'Kein Rabatt';
+  }
+
+  els.priceHigherNotice.classList.toggle('hidden', !calc.isFinalHigher);
+}
+
+function recalculate({ source, pulse = false }) {
+  const normalVal = parseDecimal(els.entryNormalPrice.value);
+  const qty = Math.max(1, Math.min(99, parseInt(els.entryQty.value, 10) || 1));
+
+  if (source === 'percent') {
+    state.calcLastEdited = 'percent';
+    const pctVal = parseDecimal(els.entryDiscountPct.value) ?? 0;
+    const calc = calcFromPercent(normalVal ?? 0, pctVal, qty);
+    if (normalVal !== null) els.entryFinalPrice.value = formatInputMoney(calc.unitFinalPrice);
+    renderLiveCalculatorBanner(calc, { pulse });
+    return;
+  }
+
+  if (source === 'final') {
+    state.calcLastEdited = 'final';
+    const finalVal = parseDecimal(els.entryFinalPrice.value);
+    if (finalVal === null) {
+      const calc = calcFromPercent(normalVal ?? 0, 0, qty);
+      els.entryDiscountPct.value = '0';
+      renderLiveCalculatorBanner(calc);
+      return;
+    }
+    const calc = calcFromFinalPrice(normalVal ?? finalVal, finalVal, qty);
+    els.entryDiscountPct.value = formatPercent(calc.discountPercent);
+    renderLiveCalculatorBanner(calc, { pulse });
+    return;
+  }
+
+  if (state.calcLastEdited === 'final' && parseDecimal(els.entryFinalPrice.value) !== null) {
+    const finalVal = parseDecimal(els.entryFinalPrice.value);
+    const calc = calcFromFinalPrice(normalVal ?? 0, finalVal, qty);
+    els.entryDiscountPct.value = formatPercent(calc.discountPercent);
+    renderLiveCalculatorBanner(calc, { pulse });
+  } else {
+    const pctVal = parseDecimal(els.entryDiscountPct.value) ?? 0;
+    const calc = calcFromPercent(normalVal ?? 0, pctVal, qty);
+    if (normalVal !== null) els.entryFinalPrice.value = formatInputMoney(calc.unitFinalPrice);
+    else els.entryFinalPrice.value = '';
+    renderLiveCalculatorBanner(calc, { pulse });
+  }
+}
+
+// --- Open Sheet (Purchase Entry OR Direct Product Edit) with Origin-Morph ---
+function openEntryForm({
+  mode = 'purchase',
+  id = '',
+  barcode = '',
+  name = '',
+  categoryId = 'sonstiges',
+  storeId = '',
+  favoriteStoreId = '',
+  imageUrl = '',
+  quantity = 1,
+  unitNormalPrice = null,
+  unitFinalPrice = null,
+  discountPercent = 0,
+  date = null,
+  sourceHint = '',
+  priceHintText = '',
+  autoCategorized = false,
+  loading = false,
+  triggerEl = null,
+  alreadyOpen = false
+} = {}) {
+  const isProductMode = mode === 'product';
+  els.entryMode.value = mode;
+  els.entryModalTitle.textContent = isProductMode
+    ? 'Produkt bearbeiten'
+    : (id ? 'Eintrag bearbeiten' : (barcode ? 'Gescanntes Produkt' : 'Ohne Barcode'));
+
+  if (sourceHint) {
+    els.entrySourceHint.textContent = sourceHint;
+    els.entrySourceHint.classList.remove('hidden');
+  } else {
+    els.entrySourceHint.classList.add('hidden');
+  }
+
+  els.entryLookupLoader.classList.toggle('hidden', !loading);
+  els.entryId.value = id;
+  els.entryBarcode.value = barcode;
+  els.entryStoreId.value = storeId || '';
+  els.entryImageUrl.value = imageUrl;
+  els.entryName.value = name;
+  populateCategorySelect(els.entryCategory);
+  els.entryCategory.value = categoryId || 'sonstiges';
+  if (!els.entryCategory.value) els.entryCategory.value = 'sonstiges';
+  state.userPickedCategory = Boolean(id || isProductMode);
+  updateCategoryOriginBadge(els.entryCategory.value);
+  els.inlineCatCreator?.classList.add('hidden');
+  els.btnToggleInlineCat?.setAttribute('aria-expanded', 'false');
+  setThumb(imageUrl, els.entryCategory.value);
+
+  state.currentFavoriteStoreId = favoriteStoreId || '';
+  state.setStoreAsFavorite = Boolean(
+    storeId && (isProductMode || !favoriteStoreId || storeId === favoriteStoreId)
+  );
+
+  els.storePickerDrawer.classList.add('hidden');
+  els.btnPickStore.setAttribute('aria-expanded', 'false');
+  els.inputStoreSearch.value = '';
+  els.entryMoreOptions.classList.add('hidden');
+  els.btnToggleMore.setAttribute('aria-expanded', 'false');
+
+  els.entryQtyWrap.classList.toggle('hidden', isProductMode);
+  els.entryDateGroup.classList.toggle('hidden', isProductMode);
+  els.entryDiscountBlock.classList.toggle('hidden', isProductMode);
+
+  els.entryQty.value = String(quantity || 1);
+
+  if (priceHintText) {
+    els.savedPriceHint.textContent = priceHintText;
+    els.savedPriceHint.classList.remove('hidden');
+  } else {
+    els.savedPriceHint.classList.add('hidden');
+  }
+
+  if (unitNormalPrice !== null && unitNormalPrice !== undefined) {
+    els.entryNormalPrice.value = formatInputMoney(unitNormalPrice);
+  } else {
+    els.entryNormalPrice.value = '';
+  }
+
+  if (!isProductMode) {
+    if (unitFinalPrice !== null && unitFinalPrice !== undefined) {
+      els.entryFinalPrice.value = formatInputMoney(unitFinalPrice);
+      els.entryDiscountPct.value = formatPercent(discountPercent || 0);
+      state.calcLastEdited = 'final';
+      const calc = calcFromFinalPrice(unitNormalPrice ?? unitFinalPrice, unitFinalPrice, quantity || 1);
+      renderLiveCalculatorBanner(calc);
+    } else {
+      els.entryDiscountPct.value = '';
+      state.calcLastEdited = 'percent';
+      recalculate({ source: 'normal' });
+    }
+  }
+
+  els.entryDate.value = date || toISODate(state.anchorDate);
+  updateStoreUI();
+  updateMoreSummaryPill();
+
+  els.btnDeleteEntry.classList.toggle('hidden', !(id || isProductMode));
+  els.btnSaveEntry.textContent = isProductMode
+    ? 'Produkt sichern'
+    : (id ? 'Änderungen sichern' : 'Ausgabe sichern');
+
+  if (!alreadyOpen) {
+    openModal(els.modalEntry, triggerEl);
+  }
+
+  if (!loading) {
+    setTimeout(() => {
+      if (!name) els.entryName.focus();
+      else if (unitNormalPrice === null || unitNormalPrice === undefined) els.entryNormalPrice.focus();
+      else if (!isProductMode) els.entryDiscountPct.focus();
+    }, 180);
+  }
+}
+
+async function handleBarcodeFound(barcode, triggerEl = null) {
+  await closeModal(els.modalScanner);
+
+  openEntryForm({
+    barcode,
+    sourceHint: `Barcode ${barcode}`,
+    loading: true,
+    triggerEl
+  });
+
+  const result = await lookupBarcode(barcode, getProductByBarcode);
+
+  let hint = `Barcode ${barcode}`;
+  if (result.source === 'local') hint = `Gespeichertes Produkt, ${barcode}`;
+  else if (result.source === 'openfoodfacts') hint = `Erkannt, ${barcode}`;
+  else if (result.source === 'unknown') hint = `Neuer Barcode, ${barcode}`;
+
+  let priceHintText = '';
+  if (result.source === 'local' && result.normalPrice != null) {
+    const favStore = result.favoriteStoreId ? getStoreById(result.favoriteStoreId) : null;
+    priceHintText = favStore ? `Favorit: ${favStore.name}` : 'Gespeicherter Preis';
+  }
+
+  openEntryForm({
+    barcode,
+    name: result.name,
+    categoryId: result.categoryId,
+    storeId: result.storeId || '',
+    favoriteStoreId: result.favoriteStoreId || '',
+    imageUrl: result.imageUrl,
+    unitNormalPrice: result.normalPrice,
+    sourceHint: hint,
+    priceHintText,
+    autoCategorized: result.autoCategorized,
+    loading: false,
+    alreadyOpen: true
+  });
+}
+
+function openProductEditForm(barcode, triggerEl = null) {
+  const product = getProductByBarcode(barcode);
+  if (!product) return;
+  const preferred = getProductPreferredDefaults(product);
+  const favStore = preferred.storeId ? getStoreById(preferred.storeId) : null;
+
+  openEntryForm({
+    mode: 'product',
+    barcode: product.barcode,
+    name: product.name,
+    categoryId: product.categoryId,
+    storeId: preferred.storeId,
+    favoriteStoreId: product.favoriteStoreId || '',
+    imageUrl: product.imageUrl || '',
+    unitNormalPrice: preferred.normalPrice,
+    sourceHint: `Barcode ${product.barcode}`,
+    priceHintText: favStore ? `Favorit: ${favStore.name}` : '',
+    triggerEl
+  });
+}
+
+// --- Scanner Modal (Origin-Morph from clicked Scan Button!) ---
+async function openScannerModal(triggerEl = null) {
+  els.inputManualBarcode.value = '';
+  els.scannerStatus.innerHTML = '<p>Kamera wird gestartet…</p>';
+  els.scannerStatus.classList.remove('hidden');
+  els.scannerOverlayFrame.classList.add('hidden');
+  els.btnScannerTorch?.classList.add('hidden');
+  els.btnScannerTorch?.setAttribute('aria-pressed', 'false');
+  openModal(els.modalScanner, triggerEl);
+
+  await startScanner({
+    elementId: 'scanner-reader',
+    onDetected: (code) => handleBarcodeFound(code, triggerEl),
+    onTorchSupport: (supported) => {
+      els.btnScannerTorch?.classList.toggle('hidden', !supported);
+    },
+    onStatusChange: (msg, active) => {
+      if (active) {
+        els.scannerStatus.classList.add('hidden');
+        els.scannerOverlayFrame.classList.remove('hidden');
+      } else {
+        els.scannerOverlayFrame.classList.add('hidden');
+        els.scannerStatus.innerHTML = `<p>${escapeHtml(msg)}</p>`;
+        els.scannerStatus.classList.remove('hidden');
+      }
+    }
+  });
+}
+
+// --- Getrennte Kaffee- (1x/Woche) & Feedback-Popups (nie gemeinsam!) ---
+function openExternalSupportUrl(url, label) {
+  if (isPlaceholderUrl(url)) {
+    showToast(`Trage deinen ${label}-Link in js/config.js ein.`);
+    return;
+  }
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+async function copyDiagnosticsToClipboard() {
+  const text = buildDiagnosticSummary();
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast('Technik-Infos kopiert – einfach im Formular einfügen');
+  } catch {
+    window.prompt('Technik-Infos kopieren:', text);
+  }
+}
+
+function openCoffeeModal(triggerEl = null) {
+  const totalSaved = computeSummary(getEntries()).saved;
+  if (totalSaved >= 0.5) {
+    els.coffeeSavingsPill.textContent = `Schon ${formatEuro(totalSaved)} mit Skontio gespart`;
+    els.coffeeSavingsPill.classList.remove('hidden');
+  } else {
+    els.coffeeSavingsPill.classList.add('hidden');
+  }
+
+  saveSettings({ lastCoffeePromptAt: Date.now() });
+  openModal(els.modalCoffee, triggerEl);
+}
+
+function openFeedbackModal(triggerEl = null) {
+  saveSettings({
+    savesSinceFeedbackPrompt: 0,
+    lastFeedbackPromptAt: Date.now()
+  });
+  openModal(els.modalFeedback, triggerEl);
+}
+
+/**
+ * Steuert Kaffee-Popup (1x pro Woche) und Feedback-Popup strikt getrennt,
+ * sodass beide niemals gemeinsam oder kurz hintereinander erscheinen.
+ */
+function maybeTriggerPeriodicSupportPopup({ reason = 'save' } = {}) {
+  const settings = getSettings();
+  const now = Date.now();
+  const DAY = 24 * 60 * 60 * 1000;
+
+  const coffeeCooldownMs = (APP_CONFIG.coffeeCooldownDays || 7) * DAY;
+  const feedbackCooldownMs = (APP_CONFIG.feedbackCooldownDays || 10) * DAY;
+  const minGapMs = (APP_CONFIG.minGapBetweenPopupsDays || 3) * DAY;
+  const feedbackEveryN = APP_CONFIG.feedbackEveryNSaves || 6;
+
+  // Beim allerersten App-Start Startzeitpunkt merken, damit Kaffee nach 1 Woche erscheint
+  let lastCoffee = Number(settings.lastCoffeePromptAt) || 0;
+  const lastFeedback = Number(settings.lastFeedbackPromptAt) || 0;
+  if (!lastCoffee && reason === 'launch') {
+    saveSettings({ lastCoffeePromptAt: now });
+    return;
+  }
+
+  const lastAny = Math.max(lastCoffee, lastFeedback);
+  const gapOk = lastAny === 0 || (now - lastAny) >= minGapMs;
+  const coffeeDue = lastCoffee > 0 && (now - lastCoffee) >= coffeeCooldownMs;
+  const feedbackCooldownOk = lastFeedback === 0 || (now - lastFeedback) >= feedbackCooldownMs;
+
+  if (reason === 'save') {
+    const count = (Number(settings.savesSinceFeedbackPrompt) || 0) + 1;
+    if (gapOk && count >= feedbackEveryN && feedbackCooldownOk) {
+      setTimeout(() => {
+        if (!document.querySelector('.modal-overlay:not(.hidden)')) openFeedbackModal(null);
+      }, 550);
+      return;
+    }
+    saveSettings({ savesSinceFeedbackPrompt: count });
+
+    if (gapOk && coffeeDue) {
+      setTimeout(() => {
+        if (!document.querySelector('.modal-overlay:not(.hidden)')) openCoffeeModal(null);
+      }, 550);
+    }
+    return;
+  }
+
+  if (reason === 'launch') {
+    if (!gapOk) return;
+    if (coffeeDue) {
+      setTimeout(() => {
+        if (!document.querySelector('.modal-overlay:not(.hidden)')) openCoffeeModal(null);
+      }, 1500);
+      return;
+    }
+    if (getEntries().length >= 3 && feedbackCooldownOk && (now - lastCoffee) >= minGapMs) {
+      setTimeout(() => {
+        if (!document.querySelector('.modal-overlay:not(.hidden)')) openFeedbackModal(null);
+      }, 1500);
+    }
+  }
+}
+
+// --- Budget Modal (Origin-Morph from clicked Budget Button/Row!) ---
+function openBudgetModal(triggerEl = null) {
+  const settings = getSettings();
+  els.inputBudgetAmount.value = formatInputMoney(settings.monthlyBudget);
+  openModal(els.modalBudget, triggerEl);
+  setTimeout(() => {
+    els.inputBudgetAmount.focus();
+    els.inputBudgetAmount.select();
+  }, 180);
+}
+
+// --- Date Navigation ---
+function shiftAnchorDate(delta) {
+  const d = new Date(state.anchorDate.getFullYear(), state.anchorDate.getMonth(), state.anchorDate.getDate());
+  if (state.period === 'day') d.setDate(d.getDate() + delta);
+  else if (state.period === 'week') d.setDate(d.getDate() + delta * 7);
+  else {
+    d.setDate(1);
+    d.setMonth(d.getMonth() + delta);
+  }
+  state.anchorDate = d;
+  renderDashboard({
+    animate: false,
+    labelTransition: { axis: 'x', direction: delta }
+  });
+  directionalSlide(els.breakdownContainer, delta, getMotionSetting());
+}
+
+function downloadFile(content, filename, mime) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function syncSegmentedIndicators() {
+  [els.periodSegmented, els.appearanceSegmented, els.motionSegmented].forEach((seg) => {
+    if (!seg) return;
+    const ind = seg.querySelector('.segmented-indicator');
+    const active = seg.querySelector('button[aria-pressed="true"]');
+    if (ind && active) animateStretchBubble(ind, active, active, 'off', { axis: 'x' });
+  });
+}
+
+function syncStretchIndicators() {
+  const mobileActive = els.mobileTabbar?.querySelector(`.tab[data-tab="${state.tab}"]`);
+  if (els.mobileTabIndicator && mobileActive) {
+    animateStretchBubble(els.mobileTabIndicator, mobileActive, mobileActive, 'off', { axis: 'x' });
+  }
+  const sidebarActive = els.sidebarNav?.querySelector(`.sidebar-item[data-tab="${state.tab}"]`);
+  if (els.sidebarIndicator && sidebarActive) {
+    animateStretchBubble(els.sidebarIndicator, sidebarActive, sidebarActive, 'off', { axis: 'y' });
+  }
+  syncSegmentedIndicators();
+}
+
+function setActiveTab(target) {
+  if (state.tab === target) return;
+  const prevTab = state.tab;
+  const tabOrder = { dashboard: 0, products: 1, settings: 2 };
+  const dir = (tabOrder[target] ?? 0) >= (tabOrder[prevTab] ?? 0) ? 1 : -1;
+  const motion = getMotionSetting();
+
+  // Vorherige & neue Nav-Buttons für elastische Stretch-Bubble sichern
+  const prevMobileBtn = els.mobileTabbar?.querySelector(`.tab[data-tab="${prevTab}"]`);
+  const nextMobileBtn = els.mobileTabbar?.querySelector(`.tab[data-tab="${target}"]`);
+  const prevSideBtn = els.sidebarNav?.querySelector(`.sidebar-item[data-tab="${prevTab}"]`);
+  const nextSideBtn = els.sidebarNav?.querySelector(`.sidebar-item[data-tab="${target}"]`);
+
+  state.tab = target;
+  const tabIdxMap = { dashboard: '0', products: '1', settings: '2' };
+  const titleMap = { dashboard: 'Übersicht', products: 'Produkte', settings: 'Einstellungen' };
+
+  if (els.mobileTabbar) {
+    els.mobileTabbar.dataset.activeTab = tabIdxMap[target] ?? '0';
+  }
+
+  // Elastische Stretch-Bubble (Mobile Tabbar + Desktop Sidebar)
+  if (els.mobileTabIndicator && nextMobileBtn) {
+    animateStretchBubble(els.mobileTabIndicator, prevMobileBtn, nextMobileBtn, motion, { axis: 'x' });
+  }
+  if (els.sidebarIndicator && nextSideBtn) {
+    animateStretchBubble(els.sidebarIndicator, prevSideBtn, nextSideBtn, motion, { axis: 'y' });
+  }
+
+  els.navItems.forEach((n) => {
+    const active = n.dataset.tab === target;
+    n.classList.toggle('active', active);
+    if (active) {
+      n.setAttribute('aria-current', 'page');
+      animateNavIcon(n, target, motion);
+    } else {
+      n.removeAttribute('aria-current');
+    }
+  });
+
+  Object.entries(els.views).forEach(([key, section]) => {
+    section.classList.toggle('active', key === target);
+  });
+
+  if (els.toolbarTitle) {
+    els.toolbarTitle.textContent = titleMap[target] || 'Übersicht';
+  }
+
+  renderAll();
+  requestAnimationFrame(() => syncSegmentedIndicators());
+
+  // Richtungsabhängige View-Transition + Stagger-Kaskade + lebendige Icon-Animationen
+  directionalSlide(els.views[target], dir, motion);
+  if (target === 'dashboard') {
+    staggerReveal(
+      document.querySelectorAll('#view-dashboard .anim-card, #breakdown-container > *'),
+      motion
+    );
+  } else if (target === 'products') {
+    staggerReveal(els.productsList.children, motion);
+  } else if (target === 'settings') {
+    staggerReveal(document.querySelectorAll('#view-settings .support-spotlight, #view-settings .list'), motion);
+  }
+  animateViewIcons(els.views[target], motion);
+}
+
+function setActivePeriod(period) {
+  if (state.period === period) return;
+  const prevPeriod = state.period;
+  const idxMap = { day: 0, week: 1, month: 2 };
+  const dir = (idxMap[period] ?? 2) >= (idxMap[prevPeriod] ?? 2) ? 1 : -1;
+  const motion = getMotionSetting();
+
+  const prevBtn = els.periodSegmented?.querySelector(`[data-period="${prevPeriod}"]`);
+  const nextBtn = els.periodSegmented?.querySelector(`[data-period="${period}"]`);
+  const segInd = els.periodSegmented?.querySelector('.segmented-indicator');
+
+  state.period = period;
+
+  if (els.periodSegmented) {
+    els.periodSegmented.dataset.activeIndex = String(idxMap[period] ?? 2);
+  }
+  if (segInd && nextBtn) {
+    animateStretchBubble(segInd, prevBtn, nextBtn, motion, { axis: 'x' });
+  }
+  els.periodTabs.forEach((t) => {
+    const active = t.dataset.period === period;
+    t.classList.toggle('active', active);
+    t.setAttribute('aria-selected', String(active));
+    t.setAttribute('aria-pressed', String(active));
+  });
+  renderDashboard({
+    animate: true,
+    labelTransition: { axis: 'y', direction: dir }
+  });
+}
+
+// --- Event Wiring ---
+function initEvents() {
+  els.navItems.forEach((btn) => {
+    btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
+  });
+
+  els.periodTabs.forEach((tab) => {
+    tab.addEventListener('click', () => setActivePeriod(tab.dataset.period));
+  });
+
+  els.datePrev.addEventListener('click', () => shiftAnchorDate(-1));
+  els.dateNext.addEventListener('click', () => shiftAnchorDate(1));
+  els.dateTodayBtn.addEventListener('click', () => {
+    const dir = state.anchorDate > new Date() ? -1 : 1;
+    state.anchorDate = new Date();
+    renderDashboard({
+      animate: true,
+      labelTransition: { axis: 'x', direction: dir }
+    });
+  });
+
+  // Smooth Accordion + Staggered Entry Rows + Origin-Morph Edit
+  els.breakdownContainer.addEventListener('click', (e) => {
+    const toggleBtn = e.target.closest('[data-toggle-cat]');
+    if (toggleBtn) {
+      const catId = toggleBtn.dataset.toggleCat;
+      const card = toggleBtn.closest('.cat-accordion');
+      const willOpen = !state.openCategories.has(catId);
+      if (willOpen) state.openCategories.add(catId);
+      else state.openCategories.delete(catId);
+      if (card) {
+        card.classList.toggle('open', willOpen);
+        toggleBtn.setAttribute('aria-expanded', String(willOpen));
+        if (willOpen) {
+          staggerReveal(card.querySelectorAll('.entry-row'), getMotionSetting());
+        }
+      } else {
+        renderDashboard();
+      }
+      return;
+    }
+
+    const editBtn = e.target.closest('[data-edit-entry]');
+    if (editBtn) {
+      const entry = getEntryById(editBtn.dataset.editEntry);
+      if (entry) {
+        const prod = entry.barcode ? getProductByBarcode(entry.barcode) : null;
+        openEntryForm({
+          mode: 'purchase',
+          id: entry.id,
+          barcode: entry.barcode,
+          name: entry.name,
+          categoryId: entry.categoryId,
+          storeId: entry.storeId || '',
+          favoriteStoreId: prod?.favoriteStoreId || '',
+          imageUrl: entry.imageUrl || prod?.imageUrl || '',
+          quantity: entry.quantity,
+          unitNormalPrice: entry.unitNormalPrice,
+          unitFinalPrice: entry.unitFinalPrice,
+          discountPercent: entry.discountPercent,
+          date: entry.date,
+          sourceHint: entry.barcode ? `Barcode ${entry.barcode}` : 'Ohne Barcode',
+          triggerEl: editBtn
+        });
+      }
+      return;
+    }
+
+    const emptyAction = e.target.closest('[data-empty-action]');
+    if (emptyAction) {
+      if (emptyAction.dataset.emptyAction === 'scan') openScannerModal(emptyAction);
+      else openEntryForm({ triggerEl: emptyAction });
+    }
+  });
+
+  // Top & Floating Actions -> EVERY trigger morphs its window cleanly out of itself!
+  els.btnQuickManual.addEventListener('click', (e) => openEntryForm({ triggerEl: e.currentTarget }));
+  els.btnHeaderScan?.addEventListener('click', (e) => openScannerModal(e.currentTarget));
+  els.btnOpenScanner.addEventListener('click', (e) => openScannerModal(e.currentTarget));
+  els.btnEditBudget.addEventListener('click', (e) => openBudgetModal(e.currentTarget));
+  els.btnSettingsBudget.addEventListener('click', (e) => openBudgetModal(e.currentTarget));
+
+  // Settings Controls (Appearance, Accent, Motion, Launch Screen)
+  els.appearanceBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const prevBtn = els.appearanceSegmented?.querySelector('button[aria-pressed="true"]');
+      const ind = els.appearanceSegmented?.querySelector('.segmented-indicator');
+      const updated = saveSettings({ appearance: btn.dataset.setAppearance });
+      applyPreferences(updated);
+      if (ind) animateStretchBubble(ind, prevBtn, btn, getMotionSetting(), { axis: 'x' });
+    });
+  });
+
+  els.swatchBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const updated = saveSettings({ accent: btn.dataset.setAccent });
+      applyPreferences(updated);
+      pulsePop(btn, updated.motion);
+      burstRing(btn, 'var(--accent)', updated.motion);
+    });
+  });
+
+  els.motionBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const prevBtn = els.motionSegmented?.querySelector('button[aria-pressed="true"]');
+      const ind = els.motionSegmented?.querySelector('.segmented-indicator');
+      const updated = saveSettings({ motion: btn.dataset.setMotion });
+      applyPreferences(updated);
+      if (ind) animateStretchBubble(ind, prevBtn, btn, getMotionSetting(), { axis: 'x' });
+      showToast(`Animationen: ${MOTION_LABELS[updated.motion]}`);
+    });
+  });
+
+  window.addEventListener('resize', syncStretchIndicators);
+
+  els.switchLaunchScreen?.addEventListener('click', () => {
+    const cur = getSettings().showLaunchScreen !== false;
+    const updated = saveSettings({ showLaunchScreen: !cur });
+    applyPreferences(updated);
+  });
+
+  // Lieblings-Geschäfte in Einstellungen an- und abwählen + neues Geschäft anlegen
+  els.settingsFavStores?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-toggle-fav-store]');
+    if (!btn) return;
+    const storeId = btn.dataset.toggleFavStore;
+    const isNowFav = toggleFavoriteStore(storeId);
+    const store = getStoreById(storeId);
+    renderSettingsFavoriteStores();
+    showToast(isNowFav
+      ? `„${store?.name || 'Geschäft'}“ zu Favoriten hinzugefügt`
+      : `„${store?.name || 'Geschäft'}“ aus Favoriten entfernt`);
+  });
+
+  els.formAddFavStore?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const raw = els.inputFavStoreAdd?.value.trim();
+    if (!raw) return;
+    const created = addCustomStore(raw);
+    if (created) {
+      if (!created.isFavorite) toggleFavoriteStore(created.id);
+      els.inputFavStoreAdd.value = '';
+      renderSettingsFavoriteStores();
+      showToast(`„${created.name}“ als Favorit gespeichert`);
+    }
+  });
+
+  // Eigene Kategorien in Einstellungen anlegen & löschen
+  els.settingsCatColors?.addEventListener('click', (e) => {
+    const dot = e.target.closest('[data-pick-cat-color]');
+    if (!dot) return;
+    state.selectedCustomCatColor = dot.dataset.pickCatColor;
+    renderColorPickerDots(els.settingsCatColors, state.selectedCustomCatColor);
+  });
+
+  els.formAddCustomCat?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const raw = els.inputCustomCatName?.value.trim();
+    if (!raw) return;
+    const created = addCustomCategory(raw, state.selectedCustomCatColor);
+    if (created) {
+      els.inputCustomCatName.value = '';
+      refreshCategoryControls();
+      renderAll();
+      showToast(created.custom
+        ? `Kategorie „${created.label}“ angelegt`
+        : `„${created.label}“ gibt es schon als automatische Kategorie`);
+    }
+  });
+
+  els.settingsCustomCats?.addEventListener('click', (e) => {
+    const delBtn = e.target.closest('[data-del-custom-cat]');
+    if (!delBtn) return;
+    const id = delBtn.dataset.delCustomCat;
+    const removed = getCustomCategories().find((c) => c.id === id);
+    if (!removed) return;
+    deleteCustomCategory(id);
+    refreshCategoryControls();
+    renderAll();
+    showToast(`Kategorie „${removed.label}“ entfernt`, {
+      actionLabel: 'Rückgängig',
+      onAction: () => {
+        addCustomCategory(removed.label, removed.color);
+        refreshCategoryControls();
+        renderAll();
+        showToast(`„${removed.label}“ wiederhergestellt`);
+      }
+    });
+  });
+
+  // Inline eigene Kategorie direkt im Scannen-/Erfassen-Fenster anlegen
+  els.btnToggleInlineCat?.addEventListener('click', () => {
+    const willOpen = els.inlineCatCreator.classList.contains('hidden');
+    els.inlineCatCreator.classList.toggle('hidden', !willOpen);
+    els.btnToggleInlineCat.setAttribute('aria-expanded', String(willOpen));
+    if (willOpen) {
+      renderColorPickerDots(els.inlineCatColors, state.selectedInlineCatColor);
+      setTimeout(() => els.inputInlineCatName?.focus(), 40);
+    }
+  });
+
+  els.inlineCatColors?.addEventListener('click', (e) => {
+    const dot = e.target.closest('[data-pick-cat-color]');
+    if (!dot) return;
+    state.selectedInlineCatColor = dot.dataset.pickCatColor;
+    renderColorPickerDots(els.inlineCatColors, state.selectedInlineCatColor);
+  });
+
+  els.btnCreateInlineCat?.addEventListener('click', () => {
+    const raw = els.inputInlineCatName?.value.trim();
+    if (!raw) {
+      els.inputInlineCatName?.focus();
+      return;
+    }
+    const created = addCustomCategory(raw, state.selectedInlineCatColor);
+    if (!created) return;
+    els.inputInlineCatName.value = '';
+    els.inlineCatCreator.classList.add('hidden');
+    els.btnToggleInlineCat.setAttribute('aria-expanded', 'false');
+    refreshCategoryControls();
+    els.entryCategory.value = created.id;
+    state.userPickedCategory = true;
+    updateCategoryOriginBadge(created.id);
+    if (!els.entryImageUrl.value) setThumb('', created.id);
+    updateMoreSummaryPill();
+    showToast(`Eigene Kategorie „${created.label}“ gewählt`);
+  });
+
+  // Produkte-Tab: Zugeklappter Filter
+  els.btnToggleProductsFilter?.addEventListener('click', () => {
+    const willOpen = !els.productsFilterPanel.classList.contains('open');
+    els.productsFilterPanel.classList.toggle('open', willOpen);
+    els.btnToggleProductsFilter.setAttribute('aria-expanded', String(willOpen));
+    els.productsFilterPanel.setAttribute('aria-hidden', String(!willOpen));
+  });
+
+  els.productsFilterCategory?.addEventListener('change', () => {
+    state.productCategoryFilter = els.productsFilterCategory.value;
+    renderProductsTab();
+  });
+
+  els.productsFilterStore?.addEventListener('change', () => {
+    state.productStoreFilter = els.productsFilterStore.value;
+    renderProductsTab();
+  });
+
+  els.btnProductsGroupCat?.addEventListener('click', () => {
+    state.productGroupByCategory = !state.productGroupByCategory;
+    renderProductsTab();
+  });
+
+  els.btnProductsFilterReset?.addEventListener('click', () => {
+    state.productCategoryFilter = '';
+    state.productStoreFilter = '';
+    state.productGroupByCategory = false;
+    refreshCategoryControls();
+    renderProductsTab();
+  });
+  els.btnSettingsFeedback?.addEventListener('click', () => {
+    openExternalSupportUrl(APP_CONFIG.feedbackFormUrl, 'Google-Formular');
+  });
+
+  els.btnSettingsCoffee?.addEventListener('click', (e) => {
+    burstRing(e.currentTarget, 'var(--coffee-fill)', getMotionSetting());
+    openExternalSupportUrl(APP_CONFIG.coffeeUrl, 'Coffee');
+  });
+
+  els.btnCopyDiag?.addEventListener('click', () => copyDiagnosticsToClipboard());
+
+  els.btnModalFeedback?.addEventListener('click', async (e) => {
+    burstRing(e.currentTarget, 'var(--accent)', getMotionSetting());
+    openExternalSupportUrl(APP_CONFIG.feedbackFormUrl, 'Google-Formular');
+    await closeModal(els.modalFeedback);
+  });
+
+  els.btnModalCoffee?.addEventListener('click', async (e) => {
+    burstRing(e.currentTarget, 'var(--coffee-fill)', getMotionSetting());
+    openExternalSupportUrl(APP_CONFIG.coffeeUrl, 'Coffee');
+    await closeModal(els.modalCoffee);
+  });
+
+  els.btnModalCopyDiag?.addEventListener('click', () => copyDiagnosticsToClipboard());
+
+  // Close Modals (morphs back into trigger!)
+  document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const modal = document.getElementById(btn.dataset.closeModal);
+      if (modal) closeModal(modal);
+    });
+  });
+
+  document.querySelectorAll('.modal-overlay').forEach((overlay) => {
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) closeModal(overlay);
+    });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      document.querySelectorAll('.modal-overlay:not(.hidden)').forEach((m) => closeModal(m));
+    }
+  });
+
+  // Scanner Controls
+  els.btnScannerTorch?.addEventListener('click', async () => {
+    const isOn = await toggleTorch();
+    els.btnScannerTorch.setAttribute('aria-pressed', String(isOn));
+  });
+
+  els.btnSwitchToManual.addEventListener('click', async (e) => {
+    const trigger = e.currentTarget;
+    await closeModal(els.modalScanner);
+    openEntryForm({ triggerEl: els.btnQuickManual || trigger });
+  });
+
+  els.formManualBarcode.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const code = els.inputManualBarcode.value.trim();
+    if (!code) {
+      showToast('Bitte gib einen Barcode ein.');
+      return;
+    }
+    handleBarcodeFound(code, els.btnOpenScanner);
+  });
+
+  els.scannerFileInput.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const code = await scanBarcodeFromFile(file, 'scanner-reader');
+      handleBarcodeFound(code, els.btnOpenScanner);
+    } catch (err) {
+      showToast(err.message || 'Kein Barcode im Foto erkannt.');
+    }
+  });
+
+  els.demoBarcodeChips.innerHTML = DEMO_BARCODE_LIST.map(
+    (item) => `<button type="button" class="demo-chip" data-demo-ean="${item.barcode}">${escapeHtml(item.name.split(' ').slice(0, 2).join(' '))}</button>`
+  ).join('');
+
+  els.demoBarcodeChips.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-demo-ean]');
+    if (chip) handleBarcodeFound(chip.dataset.demoEan, els.btnHeaderScan?.offsetParent ? els.btnHeaderScan : els.btnOpenScanner);
+  });
+
+  // Custom Product Photo
+  els.entryPhotoInput.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const dataUrl = await compressProductPhoto(file);
+      els.entryImageUrl.value = dataUrl;
+      setThumb(dataUrl, els.entryCategory.value);
+      pulsePop(els.entryThumb, getMotionSetting());
+      showToast('Produktfoto hinzugefügt');
+    } catch {
+      showToast('Bild konnte nicht geladen werden.');
+    }
+  });
+
+  els.btnRemovePhoto.addEventListener('click', () => {
+    els.entryImageUrl.value = '';
+    setThumb('', els.entryCategory.value);
+  });
+
+  // Searchable Store Picker + Custom Store + Favorite
+  els.btnPickStore.addEventListener('click', () => {
+    const willOpen = els.storePickerDrawer.classList.contains('hidden');
+    els.storePickerDrawer.classList.toggle('hidden', !willOpen);
+    els.btnPickStore.setAttribute('aria-expanded', String(willOpen));
+    if (willOpen) {
+      els.entryMoreOptions.classList.add('hidden');
+      els.btnToggleMore.setAttribute('aria-expanded', 'false');
+      renderStorePicker();
+      setTimeout(() => els.inputStoreSearch.focus(), 60);
+    }
+  });
+
+  els.inputStoreSearch.addEventListener('input', () => renderStorePicker());
+
+  els.storePickerList.addEventListener('click', (e) => {
+    const pinBtn = e.target.closest('[data-pin-favorite-store]');
+    if (pinBtn) {
+      e.stopPropagation();
+      const storeId = pinBtn.dataset.pinFavoriteStore;
+      const isNowFav = toggleFavoriteStore(storeId);
+      const store = getStoreById(storeId);
+      renderStorePicker();
+      renderSettingsFavoriteStores();
+      showToast(isNowFav
+        ? `„${store?.name || 'Geschäft'}“ zu Favoriten hinzugefügt`
+        : `„${store?.name || 'Geschäft'}“ aus Favoriten entfernt`);
+      return;
+    }
+
+    const addBtn = e.target.closest('[data-add-store]');
+    if (addBtn) {
+      const created = addCustomStore(addBtn.dataset.addStore);
+      if (created) {
+        selectStoreInSheet(created.id);
+        renderSettingsFavoriteStores();
+        showToast(`„${created.name}“ gespeichert`);
+      }
+      return;
+    }
+
+    const optBtn = e.target.closest('[data-select-store]');
+    if (optBtn) selectStoreInSheet(optBtn.dataset.selectStore);
+  });
+
+  els.btnToggleFavorite.addEventListener('click', () => {
+    const storeId = els.entryStoreId.value;
+    if (!storeId) return;
+    const isCurrentlyFav = els.btnToggleFavorite.getAttribute('aria-pressed') === 'true';
+    state.setStoreAsFavorite = !isCurrentlyFav;
+    els.btnToggleFavorite.setAttribute('aria-pressed', String(state.setStoreAsFavorite));
+    const store = getStoreById(storeId);
+    if (state.setStoreAsFavorite) {
+      burstRing(els.btnToggleFavorite, 'var(--warn)', getMotionSetting());
+      showToast(`${store?.name || 'Geschäft'} wird als Favorit gespeichert`);
+    } else {
+      showToast('Nur für diesen Einkauf gewählt');
+    }
+  });
+
+  // Progressive Disclosure: Category & Date
+  els.btnToggleMore.addEventListener('click', () => {
+    const willOpen = els.entryMoreOptions.classList.contains('hidden');
+    els.entryMoreOptions.classList.toggle('hidden', !willOpen);
+    els.btnToggleMore.setAttribute('aria-expanded', String(willOpen));
+    if (willOpen) {
+      els.storePickerDrawer.classList.add('hidden');
+      els.btnPickStore.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  els.entryName.addEventListener('input', () => {
+    if (state.userPickedCategory) return;
+    const detected = detectCategory({ name: els.entryName.value });
+    if (detected.matched) {
+      els.entryCategory.value = detected.categoryId;
+      updateCategoryOriginBadge(detected.categoryId);
+      if (!els.entryImageUrl.value) setThumb('', detected.categoryId);
+      updateMoreSummaryPill();
+    }
+  });
+
+  els.entryCategory.addEventListener('change', () => {
+    state.userPickedCategory = true;
+    updateCategoryOriginBadge(els.entryCategory.value);
+    if (!els.entryImageUrl.value) setThumb('', els.entryCategory.value);
+    updateMoreSummaryPill();
+  });
+
+  els.entryDate.addEventListener('change', () => updateMoreSummaryPill());
+
+  // Quantity Stepper
+  els.btnQtyMinus.addEventListener('click', () => {
+    const cur = parseInt(els.entryQty.value, 10) || 1;
+    els.entryQty.value = String(Math.max(1, cur - 1));
+    recalculate({ source: 'qty', pulse: true });
+  });
+
+  els.btnQtyPlus.addEventListener('click', () => {
+    const cur = parseInt(els.entryQty.value, 10) || 1;
+    els.entryQty.value = String(Math.min(99, cur + 1));
+    recalculate({ source: 'qty', pulse: true });
+  });
+
+  els.entryQty.addEventListener('input', () => recalculate({ source: 'qty' }));
+
+  // Bidirectional Calculator
+  els.entryNormalPrice.addEventListener('input', () => {
+    recalculate({ source: 'normal' });
+    els.savedPriceHint.classList.add('hidden');
+  });
+  els.entryDiscountPct.addEventListener('input', () => recalculate({ source: 'percent' }));
+  els.entryFinalPrice.addEventListener('input', () => recalculate({ source: 'final' }));
+
+  els.btnAdoptNormalPrice.addEventListener('click', () => {
+    const finalVal = parseDecimal(els.entryFinalPrice.value);
+    if (finalVal !== null) {
+      els.entryNormalPrice.value = formatInputMoney(finalVal);
+      els.entryDiscountPct.value = '';
+      recalculate({ source: 'percent' });
+      showToast('Normalpreis aktualisiert');
+    }
+  });
+
+  // Save Entry OR Product
+  els.formEntry.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const isProductMode = els.entryMode.value === 'product';
+    const name = els.entryName.value.trim();
+    const normalVal = parseDecimal(els.entryNormalPrice.value);
+    const storeId = els.entryStoreId.value;
+    const barcode = els.entryBarcode.value.trim();
+
+    if (!name) {
+      showToast('Bitte gib einen Produktnamen ein.');
+      els.entryName.focus();
+      return;
+    }
+
+    if (isProductMode) {
+      if (normalVal !== null && normalVal <= 0) {
+        showToast('Bitte gib einen gültigen Preis ein.');
+        els.entryNormalPrice.focus();
+        return;
+      }
+      upsertProduct({
+        barcode,
+        name,
+        categoryId: els.entryCategory.value,
+        normalPrice: normalVal,
+        storeId,
+        setAsFavorite: state.setStoreAsFavorite || !storeId,
+        imageUrl: els.entryImageUrl.value
+      });
+      await closeModal(els.modalEntry);
+      renderAll({ animate: true });
+      showToast('Produkt gespeichert');
+      return;
+    }
+
+    if (normalVal === null || normalVal <= 0) {
+      showToast('Bitte gib einen Normalpreis ein.');
+      els.entryNormalPrice.focus();
+      return;
+    }
+
+    const finalValInput = parseDecimal(els.entryFinalPrice.value);
+    const qty = Math.max(1, Math.min(99, parseInt(els.entryQty.value, 10) || 1));
+    const calc = state.calcLastEdited === 'final' && finalValInput !== null
+      ? calcFromFinalPrice(normalVal, finalValInput, qty)
+      : calcFromPercent(normalVal, parseDecimal(els.entryDiscountPct.value) ?? 0, qty);
+
+    const isEdit = Boolean(els.entryId.value);
+    const saved = saveEntry({
+      id: els.entryId.value || undefined,
+      barcode,
+      name,
+      categoryId: els.entryCategory.value,
+      storeId,
+      imageUrl: els.entryImageUrl.value,
+      quantity: calc.quantity,
+      unitNormalPrice: calc.unitNormalPrice,
+      unitFinalPrice: calc.unitFinalPrice,
+      discountPercent: calc.discountPercent,
+      totalNormalPrice: calc.totalNormalPrice,
+      totalFinalPrice: calc.totalFinalPrice,
+      totalSavings: calc.totalSavings,
+      date: els.entryDate.value || toISODate(new Date())
+    }, { setAsFavorite: state.setStoreAsFavorite });
+
+    state.openCategories.add(saved.categoryId);
+    await closeModal(els.modalEntry);
+    renderAll({ animate: true });
+
+    if (saved.totalSavings > 0) {
+      showToast(isEdit
+        ? 'Änderungen gesichert'
+        : `Gesichert – ${formatEuro(saved.totalSavings)} gespart`);
+    } else {
+      showToast(isEdit ? 'Änderungen gesichert' : 'Ausgabe gesichert');
+    }
+
+    if (!isEdit) {
+      maybeTriggerPeriodicSupportPopup({ reason: 'save' });
+    }
+  });
+
+  // Delete Entry or Product (mit direktem Rückgängig-Knopf!)
+  function deleteProductWithUndo(barcode) {
+    const removed = deleteProduct(barcode);
+    if (!removed) return;
+    renderAll({ animate: false });
+    showToast(`„${removed.name}“ gelöscht`, {
+      actionLabel: 'Rückgängig',
+      onAction: () => {
+        restoreProduct(removed);
+        renderAll({ animate: false });
+        showToast(`„${removed.name}“ wiederhergestellt`);
+      }
+    });
+  }
+
+  els.btnDeleteEntry.addEventListener('click', async () => {
+    if (els.entryMode.value === 'product') {
+      const code = els.entryBarcode.value.trim();
+      if (!code) return;
+      await closeModal(els.modalEntry);
+      deleteProductWithUndo(code);
+      return;
+    }
+    const id = els.entryId.value;
+    if (!id) return;
+    const removedEntry = getEntryById(id);
+    deleteEntry(id);
+    await closeModal(els.modalEntry);
+    renderAll({ animate: false });
+    showToast('Eintrag gelöscht', removedEntry ? {
+      actionLabel: 'Rückgängig',
+      onAction: () => {
+        saveEntry(removedEntry);
+        renderAll({ animate: false });
+        showToast('Eintrag wiederhergestellt');
+      }
+    } : {});
+  });
+
+  // Budget Modal
+  els.formBudget.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const amount = parseDecimal(els.inputBudgetAmount.value);
+    if (amount === null || amount <= 0) {
+      showToast('Bitte gib ein gültiges Monatsbudget ein.');
+      return;
+    }
+    saveSettings({ monthlyBudget: roundMoney(amount) });
+    await closeModal(els.modalBudget);
+    renderAll();
+    pulsePop(document.getElementById('budget-panel'), getMotionSetting());
+    showToast(`Monatsbudget auf ${formatEuro(amount)} gesetzt`);
+  });
+
+  // Products Tab -> Origin-Morph directly from clicked card or button!
+  els.productsSearch.addEventListener('input', () => {
+    state.productSearch = els.productsSearch.value;
+    renderProductsTab();
+  });
+
+  // --- Products Tab: Swipe (Links = Löschen mit Rückgängig, Rechts = Bearbeiten) + Inline Mengen-Rebuy ---
+  let openSwipeRow = null;
+  let suppressNextProductClick = false;
+
+  function setSwipeOffset(row, px) {
+    const surface = row?.querySelector('[data-swipe-surface]');
+    if (!surface) return;
+    surface.style.transform = px === 0 ? '' : `translate3d(${px}px, 0, 0)`;
+    row.dataset.swipeOffset = String(px);
+  }
+
+  function closeOpenSwipeRow(exceptRow = null) {
+    if (openSwipeRow && openSwipeRow !== exceptRow) {
+      setSwipeOffset(openSwipeRow, 0);
+      openSwipeRow = null;
+    }
+  }
+
+  let dragState = null;
+
+  els.productsList.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    if (e.target.closest('.quick-qty-bar, .swipe-action-btn, .btn-instant-rebuy')) return;
+    const row = e.target.closest('.product-swipe-row');
+    if (!row) return;
+    dragState = {
+      row,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      baseOffset: Number(row.dataset.swipeOffset) || 0,
+      currentOffset: Number(row.dataset.swipeOffset) || 0,
+      locked: false,
+      cancelled: false
+    };
+  });
+
+  els.productsList.addEventListener('pointermove', (e) => {
+    if (!dragState || e.pointerId !== dragState.pointerId || dragState.cancelled) return;
+    const dx = e.clientX - dragState.startX;
+    const dy = e.clientY - dragState.startY;
+
+    if (!dragState.locked) {
+      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) {
+        dragState.cancelled = true;
+        return;
+      }
+      if (Math.abs(dx) > 10) {
+        dragState.locked = true;
+        closeOpenSwipeRow(dragState.row);
+        dragState.row.classList.add('is-dragging');
+      } else {
+        return;
+      }
+    }
+
+    const next = Math.max(-180, Math.min(180, dragState.baseOffset + dx));
+    dragState.currentOffset = next;
+    setSwipeOffset(dragState.row, next);
+  });
+
+  function finishSwipeDrag(e) {
+    if (!dragState || e.pointerId !== dragState.pointerId) return;
+    const { row, locked, currentOffset } = dragState;
+    dragState = null;
+    row.classList.remove('is-dragging');
+
+    if (!locked) return;
+    suppressNextProductClick = true;
+    setTimeout(() => { suppressNextProductClick = false; }, 160);
+
+    const barcode = row.dataset.swipeBarcode;
+    // Weit nach links gewischt -> direkt löschen (mit Rückgängig!)
+    if (currentOffset <= -135) {
+      setSwipeOffset(row, 0);
+      openSwipeRow = null;
+      deleteProductWithUndo(barcode);
+      return;
+    }
+    // Weit nach rechts gewischt -> direkt bearbeiten
+    if (currentOffset >= 135) {
+      setSwipeOffset(row, 0);
+      openSwipeRow = null;
+      openProductEditForm(barcode, row.querySelector('[data-swipe-surface]') || row);
+      return;
+    }
+    // Halb nach links -> Löschen-Knopf offen halten
+    if (currentOffset <= -48) {
+      setSwipeOffset(row, -112);
+      openSwipeRow = row;
+      return;
+    }
+    // Halb nach rechts -> Bearbeiten-Knopf offen halten
+    if (currentOffset >= 48) {
+      setSwipeOffset(row, 112);
+      openSwipeRow = row;
+      return;
+    }
+    setSwipeOffset(row, 0);
+    if (openSwipeRow === row) openSwipeRow = null;
+  }
+
+  els.productsList.addEventListener('pointerup', finishSwipeDrag);
+  els.productsList.addEventListener('pointercancel', finishSwipeDrag);
+
+  function closeAllQuickQtyBars(exceptBar = null) {
+    els.productsList.querySelectorAll('.quick-qty-bar.open').forEach((bar) => {
+      if (bar === exceptBar) return;
+      bar.classList.remove('open');
+      bar.setAttribute('aria-hidden', 'true');
+      const card = bar.closest('.product-db-card');
+      card?.querySelector('[data-open-qty-rebuy]')?.setAttribute('aria-expanded', 'false');
+    });
+  }
+
+  function updateQuickQtyBar(bar, nextQty) {
+    const qty = Math.max(1, Math.min(99, nextQty));
+    const unitPrice = Number(bar.dataset.unitPrice) || 0;
+    bar.dataset.qty = String(qty);
+    const valEl = bar.querySelector('.quick-qty-val');
+    const confirmBtn = bar.querySelector('.quick-qty-confirm');
+    if (valEl) valEl.textContent = `${qty}×`;
+    if (confirmBtn) confirmBtn.textContent = `Erfassen · ${formatEuro(roundMoney(unitPrice * qty))}`;
+  }
+
+  els.productsList.addEventListener('click', (e) => {
+    if (suppressNextProductClick) return;
+
+    // Swipe-Buttons (Löschen / Bearbeiten)
+    const swipeDel = e.target.closest('[data-swipe-delete]');
+    if (swipeDel) {
+      closeOpenSwipeRow();
+      deleteProductWithUndo(swipeDel.dataset.swipeDelete);
+      return;
+    }
+    const swipeEdit = e.target.closest('[data-swipe-edit]');
+    if (swipeEdit) {
+      const row = swipeEdit.closest('.product-swipe-row');
+      closeOpenSwipeRow();
+      openProductEditForm(swipeEdit.dataset.swipeEdit, row?.querySelector('[data-swipe-surface]') || swipeEdit);
+      return;
+    }
+
+    // Inline Mengen-Stepper (− / +)
+    const qtyStep = e.target.closest('[data-qty-delta]');
+    if (qtyStep) {
+      const bar = qtyStep.closest('.quick-qty-bar');
+      if (bar) updateQuickQtyBar(bar, (Number(bar.dataset.qty) || 1) + Number(qtyStep.dataset.qtyDelta));
+      return;
+    }
+
+    // Inline Menge abbrechen
+    const cancelRebuy = e.target.closest('[data-cancel-rebuy]');
+    if (cancelRebuy) {
+      closeAllQuickQtyBars();
+      return;
+    }
+
+    // Inline Menge bestätigen & sofort buchen
+    const confirmRebuy = e.target.closest('[data-confirm-rebuy]');
+    if (confirmRebuy) {
+      const bar = confirmRebuy.closest('.quick-qty-bar');
+      const qty = Math.max(1, Number(bar?.dataset.qty) || 1);
+      const plusBtn = confirmRebuy.closest('.product-db-card')?.querySelector('[data-open-qty-rebuy]');
+      closeAllQuickQtyBars();
+      handleInstantRebuy(confirmRebuy.dataset.confirmRebuy, plusBtn, qty);
+      return;
+    }
+
+    // + Knopf auf Produktkarte -> Mengen-Leiste öffnen (oder Formular falls noch kein Preis)
+    const openQtyBtn = e.target.closest('[data-open-qty-rebuy]');
+    if (openQtyBtn) {
+      closeOpenSwipeRow();
+      const barcode = openQtyBtn.dataset.openQtyRebuy;
+      const card = openQtyBtn.closest('.product-db-card');
+      const bar = card?.querySelector('.quick-qty-bar');
+      if (!bar) {
+        handleBarcodeFound(barcode, openQtyBtn);
+        return;
+      }
+      const willOpen = !bar.classList.contains('open');
+      closeAllQuickQtyBars(willOpen ? bar : null);
+      if (willOpen) {
+        updateQuickQtyBar(bar, 1);
+        bar.classList.add('open');
+        bar.setAttribute('aria-hidden', 'false');
+        openQtyBtn.setAttribute('aria-expanded', 'true');
+      } else {
+        bar.classList.remove('open');
+        bar.setAttribute('aria-hidden', 'true');
+        openQtyBtn.setAttribute('aria-expanded', 'false');
+      }
+      return;
+    }
+
+    const editBtn = e.target.closest('[data-edit-product]');
+    if (editBtn) {
+      const row = editBtn.closest('.product-swipe-row');
+      if (row && Number(row.dataset.swipeOffset)) {
+        closeOpenSwipeRow();
+        return;
+      }
+      openProductEditForm(editBtn.dataset.editProduct, editBtn.closest('.product-db-card') || editBtn);
+    }
+  });
+
+  function handleInstantRebuy(barcode, triggerBtn, quantity = 1) {
+    const product = getProductByBarcode(barcode);
+    if (!product) return;
+    const preferred = getProductPreferredDefaults(product);
+
+    if (preferred.normalPrice == null || preferred.normalPrice <= 0) {
+      handleBarcodeFound(barcode, triggerBtn);
+      return;
+    }
+
+    const qty = Math.max(1, Math.min(99, Number(quantity) || 1));
+    const unitPrice = roundMoney(preferred.normalPrice);
+    const totalPrice = roundMoney(unitPrice * qty);
+    const saved = saveEntry({
+      barcode: product.barcode,
+      name: product.name,
+      categoryId: product.categoryId || 'sonstiges',
+      storeId: preferred.storeId || '',
+      date: toISODate(new Date()),
+      quantity: qty,
+      unitNormalPrice: unitPrice,
+      unitFinalPrice: unitPrice,
+      discountPercent: 0,
+      totalNormalPrice: totalPrice,
+      totalFinalPrice: totalPrice,
+      totalSavings: 0,
+      imageUrl: product.imageUrl || ''
+    });
+
+    const motion = getMotionSetting();
+    if (triggerBtn) {
+      triggerBtn.classList.add('is-confirmed');
+      triggerBtn.innerHTML = renderIcon('check', { size: 19 });
+      pulsePop(triggerBtn, motion);
+      burstRing(triggerBtn, 'var(--accent)', motion);
+      setTimeout(() => {
+        if (!triggerBtn.isConnected) return;
+        triggerBtn.classList.remove('is-confirmed');
+        triggerBtn.innerHTML =
+          '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+      }, 900);
+    }
+
+    state.openCategories.add(saved.categoryId);
+    renderDashboard();
+
+    showToast(`+${qty}× ${product.name} (${formatEuro(totalPrice)})`, {
+      actionLabel: 'Rückgängig',
+      onAction: () => {
+        deleteEntry(saved.id);
+        renderDashboard();
+        showToast('Rückgängig gemacht');
+      }
+    });
+
+    maybeTriggerPeriodicSupportPopup({ reason: 'save' });
+  }
+
+  // Aufklappbare Backup-Erklärung
+  if (els.btnToggleBackupGuide && els.backupGuidePanel) {
+    els.btnToggleBackupGuide.addEventListener('click', () => {
+      const willOpen = !els.backupGuidePanel.classList.contains('open');
+      els.backupGuidePanel.classList.toggle('open', willOpen);
+      els.btnToggleBackupGuide.setAttribute('aria-expanded', String(willOpen));
+      els.backupGuidePanel.setAttribute('aria-hidden', String(!willOpen));
+    });
+  }
+
+  // --- Produktlisten-Builder (frei benennbar, Suche, Geschäftsfilter, keine Duplikate, inkl. Bilder) ---
+  const packSelection = new Set();
+
+  function getFilteredBuilderProducts() {
+    const q = (els.packBuilderSearch?.value || '').trim().toLowerCase();
+    const storeFilter = els.packBuilderStore?.value || '';
+    const all = getProductsList().filter((p) => Boolean(p?.barcode));
+
+    return all.filter((p) => {
+      if (storeFilter) {
+        const matchesStore = p.favoriteStoreId === storeFilter || p.pricesByStore?.[storeFilter] != null;
+        if (!matchesStore) return false;
+      }
+      if (!q) return true;
+      const favStore = p.favoriteStoreId ? getStoreById(p.favoriteStoreId) : null;
+      return (
+        (p.name || '').toLowerCase().includes(q) ||
+        (p.barcode || '').toLowerCase().includes(q) ||
+        getCategory(p.categoryId).label.toLowerCase().includes(q) ||
+        (favStore && favStore.name.toLowerCase().includes(q))
+      );
+    });
+  }
+
+  function renderPackBuilderList() {
+    if (!els.packBuilderList) return;
+    const filtered = getFilteredBuilderProducts();
+
+    if (!filtered.length) {
+      els.packBuilderList.innerHTML = '<p class="help-panel-copy" style="padding:12px 4px;">Keine passenden Produkte gefunden.</p>';
+    } else {
+      els.packBuilderList.innerHTML = filtered.map((p) => {
+        const selected = packSelection.has(p.barcode);
+        const cat = getCategory(p.categoryId);
+        const pref = getProductPreferredDefaults(p);
+        const st = pref.storeId ? getStoreById(pref.storeId) : null;
+        const thumb = p.imageUrl
+          ? `<div class="pack-pick-thumb"><img src="${escapeHtml(p.imageUrl)}" alt="" /></div>`
+          : `<div class="pack-pick-thumb" style="background: color-mix(in srgb, ${cat.color} 15%, transparent); color: ${cat.color};">${renderIcon(cat.icon, { size: 18 })}</div>`;
+        const metaParts = [st ? st.name : cat.label];
+        if (pref.normalPrice != null) metaParts.push(formatEuro(pref.normalPrice));
+
+        return `
+          <label class="pack-pick-item ${selected ? 'is-selected' : ''}">
+            <input type="checkbox" data-pack-pick="${escapeHtml(p.barcode)}" ${selected ? 'checked' : ''} />
+            ${thumb}
+            <div class="pack-pick-info">
+              <div class="pack-pick-name">${escapeHtml(p.name)}</div>
+              <div class="pack-pick-meta">${escapeHtml(metaParts.join(' · '))}</div>
+            </div>
+          </label>
+        `;
+      }).join('');
+    }
+
+    // Zusammenfassung (dedupliziert)
+    const allMap = new Map(getProductsList().map((p) => [p.barcode, p]));
+    let imgCount = 0;
+    packSelection.forEach((code) => {
+      if (allMap.get(code)?.imageUrl) imgCount += 1;
+    });
+    const n = packSelection.size;
+    const imgTxt = imgCount > 0 ? ` (${imgCount} mit Bild)` : '';
+    if (els.packBuilderSummary) {
+      els.packBuilderSummary.textContent = n === 1
+        ? `1 Produkt gewählt${imgTxt}`
+        : `${n} Produkte gewählt${imgTxt}`;
+    }
+    if (els.btnPackBuilderExport) {
+      els.btnPackBuilderExport.disabled = n === 0;
+    }
+  }
+
+  function openPackBuilderModal(triggerEl = null) {
+    const products = getProductsList().filter((p) => Boolean(p?.barcode));
+    if (!products.length) {
+      showToast('Scanne zuerst ein paar Produkte, bevor du eine Liste erstellst.');
+      return;
+    }
+
+    packSelection.clear();
+    if (els.packBuilderName) els.packBuilderName.value = '';
+    if (els.packBuilderSearch) els.packBuilderSearch.value = '';
+
+    // Geschäftsfilter füllen (Lieblings-Geschäfte stehen automatisch oben)
+    if (els.packBuilderStore) {
+      const stores = getAllStores();
+      els.packBuilderStore.innerHTML =
+        '<option value="">Alle Geschäfte</option>' +
+        stores.map((s) => `<option value="${escapeHtml(s.id)}">${s.isFavorite ? '★ ' : ''}${escapeHtml(s.name)}</option>`).join('');
+      els.packBuilderStore.value = '';
+    }
+
+    renderPackBuilderList();
+    openModal(els.modalPackBuilder, triggerEl);
+  }
+
+  els.btnOpenPackBuilder?.addEventListener('click', (e) => openPackBuilderModal(e.currentTarget));
+  els.packBuilderSearch?.addEventListener('input', renderPackBuilderList);
+  els.packBuilderStore?.addEventListener('change', renderPackBuilderList);
+
+  els.packBuilderList?.addEventListener('change', (e) => {
+    const cb = e.target.closest('[data-pack-pick]');
+    if (!cb) return;
+    const code = cb.dataset.packPick;
+    if (cb.checked) packSelection.add(code);
+    else packSelection.delete(code);
+    renderPackBuilderList();
+  });
+
+  els.btnPackSelectVisible?.addEventListener('click', () => {
+    getFilteredBuilderProducts().forEach((p) => packSelection.add(p.barcode));
+    renderPackBuilderList();
+  });
+
+  els.btnPackClearSelection?.addEventListener('click', () => {
+    packSelection.clear();
+    renderPackBuilderList();
+  });
+
+  els.btnPackBuilderExport?.addEventListener('click', async () => {
+    const listName = els.packBuilderName?.value.trim() || '';
+    if (!listName) {
+      showToast('Bitte gib der Liste zuerst einen Namen.');
+      els.packBuilderName?.focus();
+      return;
+    }
+    try {
+      const pack = exportProductListJSON({ name: listName, barcodes: Array.from(packSelection) });
+      downloadFile(pack.json, pack.filename, 'application/json');
+      await closeModal(els.modalPackBuilder);
+      const imgInfo = pack.imageCount > 0 ? ` (${pack.imageCount} mit Bild)` : '';
+      showToast(`Liste „${pack.listName}“ gespeichert: ${pack.itemCount} Produkte${imgInfo}`);
+    } catch (err) {
+      showToast(err.message || 'Liste konnte nicht erstellt werden.');
+    }
+  });
+
+  els.inputImportPack?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const res = importStorePackJSON(text);
+      renderAll({ animate: true });
+      const total = res.addedProducts + res.updatedProducts;
+      const imgInfo = res.withImagesCount > 0 ? `, ${res.withImagesCount} Bilder` : '';
+      showToast(`Liste „${res.listName}“ importiert: ${total} Produkte${imgInfo}`);
+    } catch (err) {
+      showToast(err.message || 'Datei hat kein gültiges Skontio-Format.');
+    }
+  });
+
+  // Backup Export & Smart Import
+  els.btnExportJson.addEventListener('click', () => {
+    downloadFile(exportBackupJSON(), `skontio-backup-${toISODate(new Date())}.json`, 'application/json');
+    showToast('Backup gespeichert');
+  });
+
+  els.inputImportJson.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const stats = importBackupJSON(text);
+      renderAll({ animate: true });
+      showToast(`Übertragen: ${stats.importedProducts} Produkte, ${stats.importedEntries} Einträge`);
+    } catch (err) {
+      showToast(err.message || 'Backup konnte nicht gelesen werden.');
+    }
+  });
+
+  els.btnLoadDemo.addEventListener('click', () => {
+    loadDemoData();
+    state.anchorDate = new Date();
+    state.openCategories.add('milch-kaese');
+    renderAll({ animate: true });
+    showToast('Beispieldaten geladen');
+  });
+
+  els.btnClearEntries.addEventListener('click', () => {
+    if (window.confirm('Wirklich alle gespeicherten Ausgaben löschen? (Deine Produkte, Fotos und Geschäfte bleiben erhalten.)')) {
+      clearAllEntries();
+      state.openCategories.clear();
+      renderAll();
+      showToast('Alle Ausgaben gelöscht');
+    }
+  });
+}
+
+// --- Bootstrap ---
+function init() {
+  initErrorCapture();
+  applyPreferences();
+  refreshCategoryControls();
+  initEvents();
+  renderAll();
+  requestAnimationFrame(() => syncStretchIndicators());
+  playLaunchScreen();
+  maybeTriggerPeriodicSupportPopup({ reason: 'launch' });
+
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+}
+
+init();
