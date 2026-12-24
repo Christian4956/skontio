@@ -14,11 +14,10 @@ export const APP_CONFIG = {
   // Ko-fi-Link für Kaffeespenden:
   coffeeUrl: 'https://ko-fi.com/christians3ddruck',
 
-  // Getrennte Zeitpläne (Kaffee & Feedback erscheinen NIE gemeinsam):
-  coffeeCooldownDays: 7,       // Kaffeespende: regelmäßig 1× pro Woche
-  feedbackEveryNSaves: 6,      // Feedback-Fenster: nach jedem 6. Einkauf
-  feedbackCooldownDays: 10,    // Feedback-Fenster: frühestens alle 10 Tage
-  minGapBetweenPopupsDays: 3   // Mindestens 3 Tage Abstand zwischen beiden Fenstern
+  // Fester Wochen-Zeitplan (lokale Gerätezeit, erscheinen NIE gemeinsam):
+  // Wochentage: 0 = So, 1 = Mo, 2 = Di, 3 = Mi, 4 = Do, 5 = Fr, 6 = Sa
+  coffeeSchedule: { dayOfWeek: 3, hour: 12 },    // jeden Mittwoch ab 12:00 Uhr
+  feedbackSchedule: { dayOfWeek: 6, hour: 12 }   // jeden Samstag ab 12:00 Uhr
 };
 
 export function isPlaceholderUrl(url) {

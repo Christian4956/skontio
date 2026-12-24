@@ -470,8 +470,6 @@ function showToast(message, { actionLabel = '', onAction = null, duration = 2600
 }
 
 // --- Origin-Morph Modal Helpers ---
-let previewPopupChainPending = false;
-
 function openModal(modalEl, triggerEl = null) {
   openModalWithOrigin(modalEl, triggerEl, getMotionSetting());
 }
@@ -481,15 +479,6 @@ async function closeModal(modalEl) {
     await stopScanner();
   }
   await closeModalToOrigin(modalEl, getMotionSetting());
-
-  if (modalEl === els.modalCoffee && previewPopupChainPending) {
-    previewPopupChainPending = false;
-    setTimeout(() => {
-      if (!document.querySelector('.modal-overlay:not(.hidden)')) {
-        openFeedbackModal(null);
-      }
-    }, 420);
-  }
 }
 
 // --- Render Dashboard, Products & Settings ---
@@ -1120,64 +1109,65 @@ function openFeedbackModal(triggerEl = null) {
 }
 
 /**
- * Steuert Kaffee-Popup (1x pro Woche) und Feedback-Popup strikt getrennt,
- * sodass beide niemals gemeinsam oder kurz hintereinander erscheinen.
+ * Berechnet den jüngsten vergangenen Wochen-Zeitpunkt (lokale Zeit),
+ * z. B. letzter Mittwoch 12:00 Uhr (dayOfWeek = 3, hour = 12) <= now.
  */
-function maybeTriggerPeriodicSupportPopup({ reason = 'save' } = {}) {
+function getLatestWeeklySlot(nowMs, dayOfWeek, hour = 12) {
+  const now = new Date(nowMs);
+  const slot = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, 0, 0, 0);
+  const diffDays = (now.getDay() - dayOfWeek + 7) % 7;
+  slot.setDate(slot.getDate() - diffDays);
+  if (slot.getTime() > nowMs) {
+    slot.setDate(slot.getDate() - 7);
+  }
+  return slot.getTime();
+}
+
+/**
+ * Steuert Kaffee-Popup (jeden Mittwoch ab 12:00 Uhr) und Feedback-Popup
+ * (jeden Samstag ab 12:00 Uhr) beim App-Start – immer höchstens eins pro Start.
+ */
+function maybeTriggerPeriodicSupportPopup({ reason = 'launch' } = {}) {
+  if (reason !== 'launch') return;
+
   const settings = getSettings();
   const now = Date.now();
-  const DAY = 24 * 60 * 60 * 1000;
 
-  const coffeeCooldownMs = (APP_CONFIG.coffeeCooldownDays || 7) * DAY;
-  const feedbackCooldownMs = (APP_CONFIG.feedbackCooldownDays || 10) * DAY;
-  const minGapMs = (APP_CONFIG.minGapBetweenPopupsDays || 3) * DAY;
-  const feedbackEveryN = APP_CONFIG.feedbackEveryNSaves || 6;
-
-  // Beim allerersten App-Start Startzeitpunkt merken, damit Kaffee nach 1 Woche erscheint
-  let lastCoffee = Number(settings.lastCoffeePromptAt) || 0;
+  const lastCoffee = Number(settings.lastCoffeePromptAt) || 0;
   const lastFeedback = Number(settings.lastFeedbackPromptAt) || 0;
-  if (!lastCoffee && reason === 'launch') {
-    saveSettings({ lastCoffeePromptAt: now });
+
+  // Beim allerersten App-Start Startzeit merken -> erstes Popup kommt ab dem nächsten Mittwoch/Samstag 12 Uhr
+  if (!lastCoffee && !lastFeedback) {
+    saveSettings({ lastCoffeePromptAt: now, lastFeedbackPromptAt: now });
     return;
   }
 
-  const lastAny = Math.max(lastCoffee, lastFeedback);
-  const gapOk = lastAny === 0 || (now - lastAny) >= minGapMs;
-  const coffeeDue = lastCoffee > 0 && (now - lastCoffee) >= coffeeCooldownMs;
-  const feedbackCooldownOk = lastFeedback === 0 || (now - lastFeedback) >= feedbackCooldownMs;
+  const coffeeCfg = APP_CONFIG.coffeeSchedule || { dayOfWeek: 3, hour: 12 };
+  const feedbackCfg = APP_CONFIG.feedbackSchedule || { dayOfWeek: 6, hour: 12 };
 
-  if (reason === 'save') {
-    const count = (Number(settings.savesSinceFeedbackPrompt) || 0) + 1;
-    if (gapOk && count >= feedbackEveryN && feedbackCooldownOk) {
-      setTimeout(() => {
-        if (!document.querySelector('.modal-overlay:not(.hidden)')) openFeedbackModal(null);
-      }, 550);
-      return;
-    }
-    saveSettings({ savesSinceFeedbackPrompt: count });
+  const latestCoffeeSlot = getLatestWeeklySlot(now, coffeeCfg.dayOfWeek, coffeeCfg.hour);
+  const latestFeedbackSlot = getLatestWeeklySlot(now, feedbackCfg.dayOfWeek, feedbackCfg.hour);
 
-    if (gapOk && coffeeDue) {
-      setTimeout(() => {
-        if (!document.querySelector('.modal-overlay:not(.hidden)')) openCoffeeModal(null);
-      }, 550);
-    }
-    return;
+  const coffeeDue = lastCoffee < latestCoffeeSlot;
+  const feedbackDue = lastFeedback < latestFeedbackSlot;
+
+  if (!coffeeDue && !feedbackDue) return;
+
+  // Immer höchstens EIN Popup pro Öffnen – bei beiden fällig gewinnt der jüngere Termin
+  let which = null;
+  if (coffeeDue && feedbackDue) {
+    which = latestCoffeeSlot >= latestFeedbackSlot ? 'coffee' : 'feedback';
+  } else if (coffeeDue) {
+    which = 'coffee';
+  } else {
+    which = 'feedback';
   }
 
-  if (reason === 'launch') {
-    if (!gapOk) return;
-    if (coffeeDue) {
-      setTimeout(() => {
-        if (!document.querySelector('.modal-overlay:not(.hidden)')) openCoffeeModal(null);
-      }, 1500);
-      return;
-    }
-    if (getEntries().length >= 3 && feedbackCooldownOk && (now - lastCoffee) >= minGapMs) {
-      setTimeout(() => {
-        if (!document.querySelector('.modal-overlay:not(.hidden)')) openFeedbackModal(null);
-      }, 1500);
-    }
-  }
+  setTimeout(() => {
+    if (document.querySelector('.modal-overlay:not(.hidden)')) return;
+    if (which === 'coffee') openCoffeeModal(null);
+    else openFeedbackModal(null);
+  }, 1500);
 }
 
 // --- Budget Modal (Origin-Morph from clicked Budget Button/Row!) ---
@@ -2473,20 +2463,7 @@ function init() {
   renderAll();
   requestAnimationFrame(() => syncStretchIndicators());
   playLaunchScreen();
-
-  // Einmalige Vorschau beim Öffnen: erst Kaffee-Popup, nach dem Schließen direkt Feedback-Popup
-  const PREVIEW_KEY = 'skontio_popup_preview_v29';
-  if (localStorage.getItem(PREVIEW_KEY) !== 'done') {
-    localStorage.setItem(PREVIEW_KEY, 'done');
-    previewPopupChainPending = true;
-    setTimeout(() => {
-      if (!document.querySelector('.modal-overlay:not(.hidden)')) {
-        openCoffeeModal(null);
-      }
-    }, 1500);
-  } else {
-    maybeTriggerPeriodicSupportPopup({ reason: 'launch' });
-  }
+  maybeTriggerPeriodicSupportPopup({ reason: 'launch' });
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
