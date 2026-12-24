@@ -22,8 +22,8 @@ export const APP_CONFIG = {
   // Rechtliche Angaben für Impressum & Datenschutzerklärung (einmalig hier eintragen):
   legal: {
     fullName: 'Christian Lehr',
-    street: '[Deine Straße und Hausnummer]',
-    city: '[PLZ und Ort]',
+    street: 'Schlesierstraße 11',
+    city: '67360 Lingenfeld',
     email: '151christian151@gmail.com'
   }
 };
