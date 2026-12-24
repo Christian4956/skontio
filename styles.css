@@ -1701,6 +1701,7 @@ button {
 }
 
 .collapsible-inner {
+  min-height: 0;
   overflow: hidden;
   padding: 0 8px;
 }

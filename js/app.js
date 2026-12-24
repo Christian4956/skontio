@@ -2241,20 +2241,17 @@ function initEvents() {
     maybeTriggerPeriodicSupportPopup({ reason: 'save' });
   }
 
-  // Aufklappbare Hilfe-Links in Einstellungen (Produktlisten, Backup, Fehlerbericht)
-  function wireInlineGuide(btnEl, panelEl) {
-    if (!btnEl || !panelEl) return;
-    btnEl.addEventListener('click', () => {
-      const willOpen = !panelEl.classList.contains('open');
-      panelEl.classList.toggle('open', willOpen);
-      btnEl.setAttribute('aria-expanded', String(willOpen));
-      panelEl.setAttribute('aria-hidden', String(!willOpen));
-    });
-  }
-
-  wireInlineGuide(els.btnTogglePackGuide, els.packGuidePanel);
-  wireInlineGuide(els.btnToggleBackupGuide, els.backupGuidePanel);
-  wireInlineGuide(els.btnToggleFeedbackGuide, els.feedbackGuidePanel);
+  // Aufklappbare Hilfe-Links in Einstellungen (delegiert für 100 % Zuverlässigkeit)
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-toggle-guide]');
+    if (!btn) return;
+    const panel = document.getElementById(btn.dataset.toggleGuide);
+    if (!panel) return;
+    const willOpen = !panel.classList.contains('open');
+    panel.classList.toggle('open', willOpen);
+    btn.setAttribute('aria-expanded', String(willOpen));
+    panel.setAttribute('aria-hidden', String(!willOpen));
+  });
 
   // Echte Buttons für Datei-Importe (identische Optik auf iOS & Mac)
   els.btnTriggerImportPack?.addEventListener('click', () => els.inputImportPack?.click());
@@ -2336,7 +2333,7 @@ function initEvents() {
   function openPackBuilderModal(triggerEl = null) {
     const products = getProductsList().filter((p) => Boolean(p?.barcode));
     if (!products.length) {
-      showToast('Scanne zuerst ein paar Produkte, bevor du eine Liste erstellst.');
+      showToast('Scanne zuerst ein paar Produkte, bevor du ein Produktpaket erstellst.');
       return;
     }
 
@@ -2383,7 +2380,7 @@ function initEvents() {
   els.btnPackBuilderExport?.addEventListener('click', async () => {
     const listName = els.packBuilderName?.value.trim() || '';
     if (!listName) {
-      showToast('Bitte gib der Liste zuerst einen Namen.');
+      showToast('Bitte gib dem Produktpaket zuerst einen Namen.');
       els.packBuilderName?.focus();
       return;
     }
@@ -2392,9 +2389,9 @@ function initEvents() {
       downloadFile(pack.json, pack.filename, 'application/json');
       await closeModal(els.modalPackBuilder);
       const imgInfo = pack.imageCount > 0 ? ` (${pack.imageCount} mit Bild)` : '';
-      showToast(`Liste „${pack.listName}“ gespeichert: ${pack.itemCount} Produkte${imgInfo}`);
+      showToast(`Produktpaket „${pack.listName}“ gespeichert: ${pack.itemCount} Produkte${imgInfo}`);
     } catch (err) {
-      showToast(err.message || 'Liste konnte nicht erstellt werden.');
+      showToast(err.message || 'Produktpaket konnte nicht erstellt werden.');
     }
   });
 
@@ -2408,7 +2405,7 @@ function initEvents() {
       renderAll({ animate: true });
       const total = res.addedProducts + res.updatedProducts;
       const imgInfo = res.withImagesCount > 0 ? `, ${res.withImagesCount} Bilder` : '';
-      showToast(`Liste „${res.listName}“ importiert: ${total} Produkte${imgInfo}`);
+      showToast(`Produktpaket „${res.listName}“ importiert: ${total} Produkte${imgInfo}`);
     } catch (err) {
       showToast(err.message || 'Datei hat kein gültiges Skontio-Format.');
     }

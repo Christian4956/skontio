@@ -1,4 +1,4 @@
-const CACHE_NAME = 'skontio-v26';
+const CACHE_NAME = 'skontio-v27';
 const ASSETS = [
   './',
   './index.html',
@@ -41,7 +41,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   event.respondWith(
-    fetch(request)
+    fetch(request, { cache: 'no-cache' })
       .then((res) => {
         if (res && res.status === 200 && new URL(request.url).origin === self.location.origin) {
           const copy = res.clone();

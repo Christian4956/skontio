@@ -477,7 +477,7 @@ export function getStoresWithProductCounts() {
  * mit ausgewählten Barcodes (keine Duplikate), Preisen, Geschäften & Bildern.
  */
 export function exportProductListJSON({ name = '', barcodes = [] } = {}) {
-  const listName = String(name || '').trim() || 'Meine Produktliste';
+  const listName = String(name || '').trim() || 'Mein Produktpaket';
   const uniqueCodes = Array.from(new Set(barcodes.map((c) => String(c || '').trim()).filter(Boolean)));
   if (!uniqueCodes.length) {
     throw new Error('Bitte wähle mindestens ein Produkt aus.');
@@ -547,7 +547,7 @@ export function exportProductListJSON({ name = '', barcodes = [] } = {}) {
     .toLowerCase()
     .replace(/[^a-z0-9äöüß]+/gi, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 40) || 'produktliste';
+    .slice(0, 40) || 'produktpaket';
 
   return {
     json: JSON.stringify(pack, null, 2),
@@ -578,7 +578,7 @@ export function importStorePackJSON(rawText) {
   try {
     data = JSON.parse(rawText);
   } catch {
-    throw new Error('Ungültige Datei. Bitte wähle eine echte Skontio-Liste (.skontio-pack.json).');
+    throw new Error('Ungültige Datei. Bitte wähle ein echtes Skontio-Produktpaket (.skontio-pack.json).');
   }
 
   if (
@@ -587,11 +587,11 @@ export function importStorePackJSON(rawText) {
     data.format !== STORE_PACK_FORMAT ||
     (data.schemaVersion !== 1 && data.schemaVersion !== 2)
   ) {
-    throw new Error('Falsches Format. Es werden nur offizielle Skontio-Produktlisten akzeptiert.');
+    throw new Error('Falsches Format. Es werden nur offizielle Skontio-Produktpakete akzeptiert.');
   }
 
   if (!Array.isArray(data.items) || data.items.length === 0) {
-    throw new Error('Die Liste enthält keine Produkte.');
+    throw new Error('Das Produktpaket enthält keine Produkte.');
   }
 
   // Geschäfte-Mapping aufbauen (v1 einzelnes store-Objekt oder v2 stores-Array)
@@ -693,7 +693,7 @@ export function importStorePackJSON(rawText) {
   }
 
   writeJSON(KEYS.PRODUCTS, map);
-  const label = (typeof data.listName === 'string' && data.listName.trim()) || v1Store?.name || 'Produktliste';
+  const label = (typeof data.listName === 'string' && data.listName.trim()) || v1Store?.name || 'Produktpaket';
   return {
     listName: label,
     storeName: label,

@@ -13,7 +13,7 @@
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png" />
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=27" />
   <!-- Fallback-Bibliothek für ältere Browser ohne WASM/BarcodeDetector -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
 </head>
@@ -409,22 +409,22 @@
             <!-- RECHTE SPALTE: Produktlisten, Datensicherung & Feedback -->
             <div class="settings-column">
               <div class="settings-group">
-                <h2 class="settings-group-title">Produktlisten teilen</h2>
+                <h2 class="settings-group-title">Produktpaket teilen</h2>
                 <div class="settings-surface">
                   <div class="settings-block settings-block--tight">
                     <div class="settings-dual-actions">
-                      <button type="button" id="btn-open-pack-builder" class="btn btn--prominent settings-dual-btn">Neue Liste erstellen</button>
-                      <button type="button" id="btn-trigger-import-pack" class="btn btn--tinted settings-dual-btn">Liste importieren</button>
+                      <button type="button" id="btn-open-pack-builder" class="btn btn--prominent settings-dual-btn">Neues Paket erstellen</button>
+                      <button type="button" id="btn-trigger-import-pack" class="btn btn--tinted settings-dual-btn">Paket importieren</button>
                       <input type="file" id="input-import-pack" accept=".skontio-pack.json,.json,application/json" hidden />
                     </div>
                     <div class="settings-help-inline">
-                      <button type="button" id="btn-toggle-pack-guide" class="inline-help-link" aria-expanded="false" aria-controls="pack-guide-panel">
-                        <span>Wie funktionieren Produktlisten?</span>
+                      <button type="button" id="btn-toggle-pack-guide" class="inline-help-link" data-toggle-guide="pack-guide-panel" aria-expanded="false" aria-controls="pack-guide-panel">
+                        <span>Wie funktionieren Produktpakete?</span>
                         <svg class="inline-help-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
                       </button>
                       <div id="pack-guide-panel" class="collapsible-panel" aria-hidden="true">
                         <div class="collapsible-inner">
-                          <p class="help-panel-copy">Stelle eigene Listen aus deinen gescannten Barcodes, Normalpreisen und Produktbildern zusammen (frei benennbar, ohne deine privaten Ausgaben). Du kannst die Datei teilen – andere importieren sie hier direkt in Skontio.</p>
+                          <p class="help-panel-copy">Stelle eigene Produktpakete aus deinen gescannten Barcodes, Normalpreisen und Produktbildern zusammen (frei benennbar, ohne deine privaten Ausgaben). Du kannst die Datei teilen – andere importieren sie hier direkt in Skontio.</p>
                         </div>
                       </div>
                     </div>
@@ -442,7 +442,7 @@
                       <input type="file" id="input-import-json" accept="application/json,.json" hidden />
                     </div>
                     <div class="settings-help-inline">
-                      <button type="button" id="btn-toggle-backup-guide" class="inline-help-link" aria-expanded="false" aria-controls="backup-guide-panel">
+                      <button type="button" id="btn-toggle-backup-guide" class="inline-help-link" data-toggle-guide="backup-guide-panel" aria-expanded="false" aria-controls="backup-guide-panel">
                         <span>Wann brauche ich ein Backup?</span>
                         <svg class="inline-help-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
                       </button>
@@ -465,7 +465,7 @@
                       <button type="button" id="btn-copy-diag" class="btn btn--tinted settings-dual-btn">Fehlerbericht kopieren</button>
                     </div>
                     <div class="settings-help-inline">
-                      <button type="button" id="btn-toggle-feedback-guide" class="inline-help-link" aria-expanded="false" aria-controls="feedback-guide-panel">
+                      <button type="button" id="btn-toggle-feedback-guide" class="inline-help-link" data-toggle-guide="feedback-guide-panel" aria-expanded="false" aria-controls="feedback-guide-panel">
                         <span>Wofür ist der Fehlerbericht?</span>
                         <svg class="inline-help-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
                       </button>
@@ -911,19 +911,19 @@
     </div>
   </div>
 
-  <!-- MODAL 6: FLEXIBLE PRODUKTLISTE ERSTELLEN (frei benennbar, Suche, Geschäftsfilter, ohne Duplikate) -->
+  <!-- MODAL 6: FLEXIBLES PRODUKTPAKET ERSTELLEN (frei benennbar, Suche, Geschäftsfilter, ohne Duplikate) -->
   <div id="modal-pack-builder" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pack-builder-title">
     <div class="sheet sheet-pack-builder">
       <div class="sheet-grabber" aria-hidden="true"></div>
       <div class="sheet-nav">
         <button type="button" class="btn btn--plain btn--compact" data-close-modal="modal-pack-builder">Abbrechen</button>
-        <h2 id="pack-builder-title" class="sheet-nav-title">Neue Produktliste</h2>
+        <h2 id="pack-builder-title" class="sheet-nav-title">Neues Produktpaket</h2>
         <span class="sheet-nav-spacer" aria-hidden="true"></span>
       </div>
 
       <div class="pack-builder-body">
         <label class="field-group">
-          <span class="field-label">Name der Liste</span>
+          <span class="field-label">Name des Produktpakets</span>
           <input type="text" id="pack-builder-name" placeholder="z. B. Mein Wocheneinkauf oder Lidl Basics" maxlength="60" autocomplete="off" />
         </label>
 
@@ -946,7 +946,7 @@
 
         <div class="pack-builder-footer">
           <span id="pack-builder-summary" class="t-secondary settings-hint-sm">0 Produkte gewählt</span>
-          <button type="button" id="btn-pack-builder-export" class="btn btn--prominent btn--block">Liste speichern &amp; teilen</button>
+          <button type="button" id="btn-pack-builder-export" class="btn btn--prominent btn--block">Produktpaket speichern &amp; teilen</button>
         </div>
       </div>
     </div>
@@ -955,6 +955,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js"></script>
+  <script type="module" src="./js/app.js?v=27"></script>
 </body>
 </html>
