@@ -470,6 +470,8 @@ function showToast(message, { actionLabel = '', onAction = null, duration = 2600
 }
 
 // --- Origin-Morph Modal Helpers ---
+let previewPopupChainPending = false;
+
 function openModal(modalEl, triggerEl = null) {
   openModalWithOrigin(modalEl, triggerEl, getMotionSetting());
 }
@@ -479,6 +481,15 @@ async function closeModal(modalEl) {
     await stopScanner();
   }
   await closeModalToOrigin(modalEl, getMotionSetting());
+
+  if (modalEl === els.modalCoffee && previewPopupChainPending) {
+    previewPopupChainPending = false;
+    setTimeout(() => {
+      if (!document.querySelector('.modal-overlay:not(.hidden)')) {
+        openFeedbackModal(null);
+      }
+    }, 420);
+  }
 }
 
 // --- Render Dashboard, Products & Settings ---
@@ -2458,7 +2469,20 @@ function init() {
   renderAll();
   requestAnimationFrame(() => syncStretchIndicators());
   playLaunchScreen();
-  maybeTriggerPeriodicSupportPopup({ reason: 'launch' });
+
+  // Einmalige Vorschau beim Öffnen: erst Kaffee-Popup, nach dem Schließen direkt Feedback-Popup
+  const PREVIEW_KEY = 'skontio_popup_preview_v28';
+  if (localStorage.getItem(PREVIEW_KEY) !== 'done') {
+    localStorage.setItem(PREVIEW_KEY, 'done');
+    previewPopupChainPending = true;
+    setTimeout(() => {
+      if (!document.querySelector('.modal-overlay:not(.hidden)')) {
+        openCoffeeModal(null);
+      }
+    }, 1500);
+  } else {
+    maybeTriggerPeriodicSupportPopup({ reason: 'launch' });
+  }
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
