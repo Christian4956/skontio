@@ -743,12 +743,13 @@ button {
 }
 
 .btn--tinted {
-  background: var(--fill-2);
+  background: var(--accent-tint);
   color: var(--accent-text);
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
 }
 
 .btn--tinted:hover {
-  background: var(--fill);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 .btn--plain {
@@ -1313,10 +1314,11 @@ button {
   align-items: center;
   justify-content: center;
   gap: 5px;
-  min-height: 36px;
-  padding: 0 14px;
+  min-height: 38px;
+  padding: 0 15px;
   border-radius: var(--radius-pill);
-  background: var(--fill-2);
+  background: var(--accent-tint);
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
   color: var(--accent-text);
   font-size: var(--text-footnote);
   font-weight: 600;
@@ -1326,7 +1328,7 @@ button {
 }
 
 .settings-pill-btn:hover {
-  background: var(--accent-tint);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 .settings-pill-btn:active {
@@ -1463,6 +1465,31 @@ button {
 @keyframes kofi-sheen {
   0%, 72% { transform: translateX(-120%); }
   100% { transform: translateX(120%); }
+}
+
+.kofi-featured-card--banner {
+  margin-top: var(--space-5);
+}
+
+@media (min-width: 700px) {
+  .kofi-featured-card--banner {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-5);
+    padding: 22px 24px;
+  }
+
+  .kofi-featured-card--banner .kofi-featured-btn {
+    width: auto;
+    min-width: 220px;
+    padding: 0 22px;
+    flex-shrink: 0;
+  }
+}
+
+.danger-disclosure--footer {
+  margin-top: var(--space-4);
 }
 
 .kofi-strip {

@@ -406,49 +406,27 @@
               </div>
             </div>
 
-            <!-- RECHTE SPALTE: Hervorgehobene Ko-fi-Karte, Listen, Datensicherung & Feedback -->
+            <!-- RECHTE SPALTE: Produktlisten, Datensicherung & Feedback -->
             <div class="settings-column">
-              <!-- Hervorgehobene Ko-fi Signatur-Karte (originale Ko-fi Farben & Logo) -->
-              <div class="kofi-featured-card" id="settings-coffee-card">
-                <div class="kofi-featured-top">
-                  <div class="kofi-featured-badge" aria-hidden="true">
-                    <svg class="kofi-logo-svg" viewBox="0 0 36 28" width="32" height="25" fill="none">
-                      <path d="M4 5.5C4 4.12 5.12 3 6.5 3h17.8c3.98 0 7.2 3.22 7.2 7.2 0 3.74-2.85 6.82-6.5 7.17V18c0 4.42-3.58 8-8 8h-5c-4.42 0-8-3.58-8-8V5.5Z" fill="#FFFFFF"/>
-                      <path d="M25.2 7.2h-.9v6.2h.9a3.1 3.1 0 1 0 0-6.2Z" fill="#FF6433"/>
-                      <path class="kofi-heart" d="M14.5 19.6c-.28 0-.55-.1-.76-.29-2.85-2.54-4.74-4.47-4.74-6.71 0-1.83 1.43-3.2 3.2-3.2 1.03 0 1.98.5 2.3 1.28.32-.78 1.27-1.28 2.3-1.28 1.77 0 3.2 1.37 3.2 3.2 0 2.24-1.89 4.17-4.74 6.71-.21.19-.48.29-.76.29Z" fill="#FF5E5B"/>
-                    </svg>
-                  </div>
-                  <div class="kofi-featured-copy">
-                    <div class="kofi-featured-head">
-                      <h2 class="kofi-featured-title">Kaffee spendieren</h2>
-                      <span class="kofi-tag">Ko-fi</span>
-                    </div>
-                    <p class="kofi-featured-text">Skontio ist kostenlos und ohne Werbung. Wenn dir die App im Alltag hilft, freue ich mich riesig über einen kleinen Kaffee.</p>
-                  </div>
-                </div>
-                <button type="button" id="btn-settings-coffee" class="btn btn--coffee kofi-featured-btn">
-                  <svg class="kofi-logo-svg" viewBox="0 0 36 28" width="24" height="19" fill="none" aria-hidden="true">
-                    <path d="M4 5.5C4 4.12 5.12 3 6.5 3h17.8c3.98 0 7.2 3.22 7.2 7.2 0 3.74-2.85 6.82-6.5 7.17V18c0 4.42-3.58 8-8 8h-5c-4.42 0-8-3.58-8-8V5.5Z" fill="#FFFFFF"/>
-                    <path d="M25.2 7.2h-.9v6.2h.9a3.1 3.1 0 1 0 0-6.2Z" fill="#FF6433"/>
-                    <path class="kofi-heart" d="M14.5 19.6c-.28 0-.55-.1-.76-.29-2.85-2.54-4.74-4.47-4.74-6.71 0-1.83 1.43-3.2 3.2-3.2 1.03 0 1.98.5 2.3 1.28.32-.78 1.27-1.28 2.3-1.28 1.77 0 3.2 1.37 3.2 3.2 0 2.24-1.89 4.17-4.74 6.71-.21.19-.48.29-.76.29Z" fill="#FF5E5B"/>
-                  </svg>
-                  <span>Einen Kaffee auf Ko-fi spendieren</span>
-                </button>
-              </div>
-
               <div class="settings-group">
                 <h2 class="settings-group-title">Produktlisten teilen</h2>
                 <div class="settings-surface">
                   <div class="settings-block settings-block--tight">
-                    <p class="settings-note-copy">
-                      Stelle eigene Listen aus gescannten Barcodes, Preisen und Produktbildern zusammen (ohne private Ausgaben) oder importiere Listen von anderen.
-                    </p>
                     <div class="settings-dual-actions">
                       <button type="button" id="btn-open-pack-builder" class="btn btn--prominent settings-dual-btn">Neue Liste erstellen</button>
-                      <label class="btn btn--tinted settings-dual-btn settings-file-btn">
-                        <span>Liste importieren</span>
-                        <input type="file" id="input-import-pack" accept=".skontio-pack.json,.json,application/json" hidden />
-                      </label>
+                      <button type="button" id="btn-trigger-import-pack" class="btn btn--tinted settings-dual-btn">Liste importieren</button>
+                      <input type="file" id="input-import-pack" accept=".skontio-pack.json,.json,application/json" hidden />
+                    </div>
+                    <div class="settings-help-inline">
+                      <button type="button" id="btn-toggle-pack-guide" class="inline-help-link" aria-expanded="false" aria-controls="pack-guide-panel">
+                        <span>Wie funktionieren Produktlisten?</span>
+                        <svg class="inline-help-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                      </button>
+                      <div id="pack-guide-panel" class="collapsible-panel" aria-hidden="true">
+                        <div class="collapsible-inner">
+                          <p class="help-panel-copy">Stelle eigene Listen aus deinen gescannten Barcodes, Normalpreisen und Produktbildern zusammen (frei benennbar, ohne deine privaten Ausgaben). Du kannst die Datei teilen – andere importieren sie hier direkt in Skontio.</p>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -460,10 +438,8 @@
                   <div class="settings-block settings-block--tight">
                     <div class="settings-dual-actions">
                       <button type="button" id="btn-export-json" class="btn btn--prominent settings-dual-btn">Backup erstellen</button>
-                      <label class="btn btn--tinted settings-dual-btn settings-file-btn">
-                        <span>Backup laden</span>
-                        <input type="file" id="input-import-json" accept="application/json,.json" hidden />
-                      </label>
+                      <button type="button" id="btn-trigger-import-json" class="btn btn--tinted settings-dual-btn">Backup laden</button>
+                      <input type="file" id="input-import-json" accept="application/json,.json" hidden />
                     </div>
                     <div class="settings-help-inline">
                       <button type="button" id="btn-toggle-backup-guide" class="inline-help-link" aria-expanded="false" aria-controls="backup-guide-panel">
@@ -483,51 +459,79 @@
               <div class="settings-group">
                 <h2 class="settings-group-title">Feedback &amp; Fehler</h2>
                 <div class="settings-surface">
-                  <div class="settings-item-row">
-                    <div class="settings-row-main">
-                      <span class="settings-label">Feedback oder Fehler melden</span>
-                      <span class="settings-sub">Öffnet direkt das kurze Formular</span>
+                  <div class="settings-block settings-block--tight">
+                    <div class="settings-dual-actions">
+                      <button type="button" id="btn-settings-feedback" class="btn btn--prominent settings-dual-btn">Formular öffnen</button>
+                      <button type="button" id="btn-copy-diag" class="btn btn--tinted settings-dual-btn">Fehlerbericht kopieren</button>
                     </div>
-                    <button type="button" id="btn-settings-feedback" class="settings-pill-btn settings-pill-btn--primary">Öffnen</button>
-                  </div>
-
-                  <div class="settings-divider"></div>
-
-                  <div class="settings-item-row">
-                    <div class="settings-row-main">
-                      <span class="settings-label">Fehlerbericht kopieren</span>
-                      <span class="settings-sub">Für das letzte Feld im Formular</span>
+                    <div class="settings-help-inline">
+                      <button type="button" id="btn-toggle-feedback-guide" class="inline-help-link" aria-expanded="false" aria-controls="feedback-guide-panel">
+                        <span>Wofür ist der Fehlerbericht?</span>
+                        <svg class="inline-help-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                      </button>
+                      <div id="feedback-guide-panel" class="collapsible-panel" aria-hidden="true">
+                        <div class="collapsible-inner">
+                          <p class="help-panel-copy">Wenn etwas nicht klappt, tippe auf <strong>Fehlerbericht kopieren</strong> und füge ihn ins letzte Feld im Formular ein. Enthält nur App-Version, Browser und Fehlermeldungen – keine privaten Einkäufe.</p>
+                        </div>
+                      </div>
                     </div>
-                    <button type="button" id="btn-copy-diag" class="settings-pill-btn">Kopieren</button>
                   </div>
                 </div>
               </div>
-
-              <details class="danger-disclosure">
-                <summary class="danger-disclosure-summary">
-                  <span>Zurücksetzen</span>
-                  <svg class="danger-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-                </summary>
-                <div class="settings-surface danger-disclosure-list">
-                  <div class="settings-item-row">
-                    <div class="settings-row-main">
-                      <span class="settings-label">Beispieldaten laden</span>
-                      <span class="settings-sub">Füllt die App kurz zum Ausprobieren</span>
-                    </div>
-                    <button type="button" id="btn-load-demo" class="settings-pill-btn">Laden</button>
-                  </div>
-                  <div class="settings-divider"></div>
-                  <div class="settings-item-row">
-                    <div class="settings-row-main">
-                      <span class="settings-label">Alle Ausgaben löschen</span>
-                      <span class="settings-sub">Produkte, Fotos &amp; Geschäfte bleiben erhalten</span>
-                    </div>
-                    <button type="button" id="btn-clear-entries" class="settings-pill-btn settings-pill-btn--danger">Löschen</button>
-                  </div>
-                </div>
-              </details>
             </div>
           </div>
+
+          <!-- Sauber platzierte, hervorgehobene Ko-fi Signatur-Karte am Abschluss der Einstellungen -->
+          <div class="kofi-featured-card kofi-featured-card--banner" id="settings-coffee-card">
+            <div class="kofi-featured-top">
+              <div class="kofi-featured-badge" aria-hidden="true">
+                <svg class="kofi-logo-svg" viewBox="0 0 36 28" width="32" height="25" fill="none">
+                  <path d="M4 5.5C4 4.12 5.12 3 6.5 3h17.8c3.98 0 7.2 3.22 7.2 7.2 0 3.74-2.85 6.82-6.5 7.17V18c0 4.42-3.58 8-8 8h-5c-4.42 0-8-3.58-8-8V5.5Z" fill="#FFFFFF"/>
+                  <path d="M25.2 7.2h-.9v6.2h.9a3.1 3.1 0 1 0 0-6.2Z" fill="#FF6433"/>
+                  <path class="kofi-heart" d="M14.5 19.6c-.28 0-.55-.1-.76-.29-2.85-2.54-4.74-4.47-4.74-6.71 0-1.83 1.43-3.2 3.2-3.2 1.03 0 1.98.5 2.3 1.28.32-.78 1.27-1.28 2.3-1.28 1.77 0 3.2 1.37 3.2 3.2 0 2.24-1.89 4.17-4.74 6.71-.21.19-.48.29-.76.29Z" fill="#FF5E5B"/>
+                </svg>
+              </div>
+              <div class="kofi-featured-copy">
+                <div class="kofi-featured-head">
+                  <h2 class="kofi-featured-title">Kaffee spendieren</h2>
+                  <span class="kofi-tag">Ko-fi</span>
+                </div>
+                <p class="kofi-featured-text">Skontio ist kostenlos und ohne Werbung. Wenn dir die App gefällt, kannst du mir gerne einen Kaffee spendieren.</p>
+              </div>
+            </div>
+            <button type="button" id="btn-settings-coffee" class="btn btn--coffee kofi-featured-btn">
+              <svg class="kofi-logo-svg" viewBox="0 0 36 28" width="24" height="19" fill="none" aria-hidden="true">
+                <path d="M4 5.5C4 4.12 5.12 3 6.5 3h17.8c3.98 0 7.2 3.22 7.2 7.2 0 3.74-2.85 6.82-6.5 7.17V18c0 4.42-3.58 8-8 8h-5c-4.42 0-8-3.58-8-8V5.5Z" fill="#FFFFFF"/>
+                <path d="M25.2 7.2h-.9v6.2h.9a3.1 3.1 0 1 0 0-6.2Z" fill="#FF6433"/>
+                <path class="kofi-heart" d="M14.5 19.6c-.28 0-.55-.1-.76-.29-2.85-2.54-4.74-4.47-4.74-6.71 0-1.83 1.43-3.2 3.2-3.2 1.03 0 1.98.5 2.3 1.28.32-.78 1.27-1.28 2.3-1.28 1.77 0 3.2 1.37 3.2 3.2 0 2.24-1.89 4.17-4.74 6.71-.21.19-.48.29-.76.29Z" fill="#FF5E5B"/>
+              </svg>
+              <span>Kaffee spendieren</span>
+            </button>
+          </div>
+
+          <details class="danger-disclosure danger-disclosure--footer">
+            <summary class="danger-disclosure-summary">
+              <span>Zurücksetzen</span>
+              <svg class="danger-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+            </summary>
+            <div class="settings-surface danger-disclosure-list">
+              <div class="settings-item-row">
+                <div class="settings-row-main">
+                  <span class="settings-label">Beispieldaten laden</span>
+                  <span class="settings-sub">Füllt die App kurz zum Ausprobieren</span>
+                </div>
+                <button type="button" id="btn-load-demo" class="settings-pill-btn">Laden</button>
+              </div>
+              <div class="settings-divider"></div>
+              <div class="settings-item-row">
+                <div class="settings-row-main">
+                  <span class="settings-label">Alle Ausgaben löschen</span>
+                  <span class="settings-sub">Produkte, Fotos &amp; Geschäfte bleiben erhalten</span>
+                </div>
+                <button type="button" id="btn-clear-entries" class="settings-pill-btn settings-pill-btn--danger">Löschen</button>
+              </div>
+            </div>
+          </details>
         </section>
       </main>
     </div>

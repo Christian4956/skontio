@@ -206,10 +206,16 @@ const els = {
   settingsBudgetVal: document.getElementById('settings-budget-val'),
   btnSettingsBudget: document.getElementById('btn-settings-budget'),
   btnOpenPackBuilder: document.getElementById('btn-open-pack-builder'),
+  btnTriggerImportPack: document.getElementById('btn-trigger-import-pack'),
   inputImportPack: document.getElementById('input-import-pack'),
+  btnTogglePackGuide: document.getElementById('btn-toggle-pack-guide'),
+  packGuidePanel: document.getElementById('pack-guide-panel'),
   btnToggleBackupGuide: document.getElementById('btn-toggle-backup-guide'),
   backupGuidePanel: document.getElementById('backup-guide-panel'),
+  btnToggleFeedbackGuide: document.getElementById('btn-toggle-feedback-guide'),
+  feedbackGuidePanel: document.getElementById('feedback-guide-panel'),
   btnExportJson: document.getElementById('btn-export-json'),
+  btnTriggerImportJson: document.getElementById('btn-trigger-import-json'),
   inputImportJson: document.getElementById('input-import-json'),
   btnLoadDemo: document.getElementById('btn-load-demo'),
   btnClearEntries: document.getElementById('btn-clear-entries'),
@@ -1599,9 +1605,9 @@ function initEvents() {
   els.btnCopyDiag?.addEventListener('click', async () => {
     await copyDiagnosticsToClipboard();
     if (els.btnCopyDiag) {
-      els.btnCopyDiag.textContent = 'Kopiert';
+      els.btnCopyDiag.textContent = 'Kopiert ✓';
       setTimeout(() => {
-        if (els.btnCopyDiag) els.btnCopyDiag.textContent = 'Kopieren';
+        if (els.btnCopyDiag) els.btnCopyDiag.textContent = 'Fehlerbericht kopieren';
       }, 1600);
     }
   });
@@ -2235,15 +2241,24 @@ function initEvents() {
     maybeTriggerPeriodicSupportPopup({ reason: 'save' });
   }
 
-  // Aufklappbare Backup-Erklärung
-  if (els.btnToggleBackupGuide && els.backupGuidePanel) {
-    els.btnToggleBackupGuide.addEventListener('click', () => {
-      const willOpen = !els.backupGuidePanel.classList.contains('open');
-      els.backupGuidePanel.classList.toggle('open', willOpen);
-      els.btnToggleBackupGuide.setAttribute('aria-expanded', String(willOpen));
-      els.backupGuidePanel.setAttribute('aria-hidden', String(!willOpen));
+  // Aufklappbare Hilfe-Links in Einstellungen (Produktlisten, Backup, Fehlerbericht)
+  function wireInlineGuide(btnEl, panelEl) {
+    if (!btnEl || !panelEl) return;
+    btnEl.addEventListener('click', () => {
+      const willOpen = !panelEl.classList.contains('open');
+      panelEl.classList.toggle('open', willOpen);
+      btnEl.setAttribute('aria-expanded', String(willOpen));
+      panelEl.setAttribute('aria-hidden', String(!willOpen));
     });
   }
+
+  wireInlineGuide(els.btnTogglePackGuide, els.packGuidePanel);
+  wireInlineGuide(els.btnToggleBackupGuide, els.backupGuidePanel);
+  wireInlineGuide(els.btnToggleFeedbackGuide, els.feedbackGuidePanel);
+
+  // Echte Buttons für Datei-Importe (identische Optik auf iOS & Mac)
+  els.btnTriggerImportPack?.addEventListener('click', () => els.inputImportPack?.click());
+  els.btnTriggerImportJson?.addEventListener('click', () => els.inputImportJson?.click());
 
   // --- Produktlisten-Builder (frei benennbar, Suche, Geschäftsfilter, keine Duplikate, inkl. Bilder) ---
   const packSelection = new Set();
