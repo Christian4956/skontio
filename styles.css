@@ -657,6 +657,7 @@ button {
 }
 
 .toolbar {
+  display: none;
   position: sticky;
   top: 0;
   z-index: 20;
@@ -684,7 +685,9 @@ button {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex: 1 1 auto;
   min-width: 0;
+  overflow: hidden;
 }
 
 .brand-icon {
@@ -705,12 +708,16 @@ button {
   font-size: var(--text-headline);
   font-weight: 700;
   letter-spacing: -0.015em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .toolbar-actions {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  flex-shrink: 0;
 }
 
 #btn-header-scan { display: none; }
@@ -720,7 +727,7 @@ button {
   width: 100%;
   max-width: 760px;
   margin: 0 auto;
-  padding: var(--space-4) clamp(16px, 4vw, 24px) calc(114px + var(--safe-bottom));
+  padding: calc(var(--safe-top) + 10px) clamp(16px, 4vw, 24px) calc(96px + var(--safe-bottom));
 }
 
 .view { display: none; }
@@ -1446,6 +1453,7 @@ button {
 
 .settings-pill-btn--danger {
   background: rgba(209, 44, 36, 0.12);
+  border-color: rgba(209, 44, 36, 0.28);
   color: var(--red-text);
 }
 
@@ -1724,7 +1732,7 @@ button {
   min-height: 44px;
 }
 
-@media (max-width: 420px) {
+@media (max-width: 340px) {
   .settings-dual-actions {
     grid-template-columns: 1fr;
   }
@@ -1768,7 +1776,7 @@ button {
 .swatch-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
+  gap: 6px;
 }
 
 .swatch-tile {
@@ -1822,11 +1830,16 @@ button {
 }
 
 .swatch-name {
-  font-size: var(--text-caption-2);
+  font-size: 0.65rem;
   font-weight: 600;
   color: var(--label-2);
   line-height: 1.1;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
+  text-align: center;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .swatch-tile.active .swatch-name {
@@ -1884,6 +1897,10 @@ button {
   min-height: 0;
   overflow: hidden;
   padding: 0 8px;
+}
+
+.collapsible-panel:not(.open) .collapsible-inner {
+  visibility: hidden;
 }
 
 .collapsible-panel.open .collapsible-inner {
@@ -2040,8 +2057,8 @@ button {
   transition: opacity 0.16s ease, visibility 0.16s ease;
 }
 
-.product-swipe-row.is-dragging .swipe-actions,
-.product-swipe-row[data-swipe-offset]:not([data-swipe-offset="0"]) .swipe-actions {
+.product-swipe-row[data-swipe-dir="right"] .swipe-actions--left,
+.product-swipe-row[data-swipe-dir="left"] .swipe-actions--right {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
@@ -3382,13 +3399,13 @@ button.list-row:hover, label.list-row:hover { background: var(--fill-2); }
 .floating-dock {
   position: fixed;
   left: 50%;
-  bottom: calc(var(--safe-bottom) + 12px);
+  bottom: calc(max(var(--safe-bottom), 8px) + 2px);
   transform: translateX(-50%);
   z-index: 30;
   display: flex;
   align-items: center;
   gap: 10px;
-  width: min(94vw, 392px);
+  width: min(calc(100vw - 24px), 392px);
 }
 
 .tabbar {
@@ -3418,6 +3435,7 @@ button.list-row:hover, label.list-row:hover { background: var(--fill-2); }
   z-index: 1;
   min-height: 48px;
   min-width: 44px;
+  padding: 0 4px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3428,6 +3446,7 @@ button.list-row:hover, label.list-row:hover { background: var(--fill-2); }
   font-size: var(--text-caption-2);
   line-height: 1;
   font-weight: 500;
+  white-space: nowrap;
   transition: color 0.2s ease, transform var(--dur-ui) var(--ease-spring);
 }
 
@@ -4508,6 +4527,7 @@ button.list-row:hover, label.list-row:hover { background: var(--fill-2); }
     font-weight: 600;
   }
 
+  .toolbar { display: block; }
   .toolbar-brand-icon { display: none; }
   #btn-header-scan { display: inline-flex; }
   .floating-dock { display: none; }
@@ -4586,4 +4606,107 @@ button.list-row:hover, label.list-row:hover { background: var(--fill-2); }
 }
 :root[data-theme="dark"] {
   --high-contrast-ready: 1;
+}
+
+/* =========================================================
+   MOBILE ERGONOMIK: KEIN iOS AUTO-ZOOM (>= 16px) & ENGES GRID
+   ========================================================= */
+@media (max-width: 899px) {
+  .field-sm,
+  .pack-store-select,
+  .fav-store-add-row input,
+  .picker-search-wrap input,
+  .receipt-raw-textarea,
+  #pack-builder-name {
+    font-size: 1rem;
+  }
+
+  .settings-layout,
+  .settings-column {
+    gap: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .more-options-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* =========================================================
+   PLATTFORM-ADAPTIVES DESIGN: ANDROID (MATERIAL 3)
+   ========================================================= */
+:root[data-platform="android"] {
+  --font-display: "Roboto", "Noto Sans", system-ui, -apple-system, sans-serif;
+  --font: "Roboto", "Noto Sans", system-ui, -apple-system, sans-serif;
+  --radius-lg: 16px;
+  --radius-md: 12px;
+}
+
+@media (max-width: 899px) {
+  :root[data-platform="android"] .screen {
+    padding: calc(var(--safe-top) + 14px) 16px calc(148px + var(--safe-bottom));
+  }
+
+  /* Android Material 3: Vollbreite docked Navigation Bar unten */
+  :root[data-platform="android"] .floating-dock {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    transform: none;
+    gap: 0;
+    padding: 0;
+  }
+
+  :root[data-platform="android"] .tabbar {
+    width: 100%;
+    border-radius: 0;
+    padding: 8px 8px calc(max(var(--safe-bottom), 8px) + 6px);
+    background: var(--bg-cell);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border: 0;
+    border-top: 1px solid var(--separator);
+    box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.06);
+  }
+
+  :root[data-platform="android"] .tabbar-indicator {
+    top: 8px;
+    height: 32px;
+    border-radius: 16px;
+  }
+
+  :root[data-platform="android"] .tab {
+    min-height: 52px;
+    gap: 5px;
+    border-radius: 16px;
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+
+  /* Android Material 3: Squircle Floating Action Button (FAB) rechts über der Nav-Bar */
+  :root[data-platform="android"] .dock-scan-btn {
+    position: fixed;
+    right: 16px;
+    bottom: calc(max(var(--safe-bottom), 8px) + 82px);
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22), 0 1px 3px rgba(0, 0, 0, 0.14);
+  }
+
+  :root[data-platform="android"] .sheet {
+    border-radius: 28px 28px 0 0;
+  }
+
+  :root[data-platform="android"] .sheet-grabber::after {
+    width: 32px;
+    height: 4px;
+  }
+
+  :root[data-platform="android"] .toast {
+    bottom: calc(max(var(--safe-bottom), 8px) + 82px);
+    border-radius: 12px;
+  }
 }

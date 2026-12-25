@@ -846,9 +846,15 @@ export async function closeModalToOrigin(modalEl, settingLevel = 'strong') {
   }
 
   const sheetRect = sheet.getBoundingClientRect();
+  const triggerEl = modalTriggers.get(modalEl);
+  const validTrigger = triggerEl && triggerEl.isConnected ? triggerEl : null;
+  const triggerRect = validTrigger ? validTrigger.getBoundingClientRect() : null;
+  const hasVisibleTrigger = Boolean(
+    triggerRect && triggerRect.width > 0 && triggerRect.height > 0 && sheetRect.width > 0
+  );
 
-  // Wurde per Wischen nach unten ausgelöst -> nahtlos von aktueller Position ausgleiten
-  if (swipeState) {
+  // Wurde per Wischen nach unten ausgelöst und es gibt KEINEN Ursprungs-Button -> weich ausgleiten
+  if (swipeState && !hasVisibleTrigger) {
     const startY = swipeState.dy || 0;
     const startOpacity = typeof swipeState.opacity === 'number' ? swipeState.opacity : 1;
     const endY = Math.max(sheetRect.height + 48, 360);
@@ -883,26 +889,28 @@ export async function closeModalToOrigin(modalEl, settingLevel = 'strong') {
     return;
   }
 
-  const triggerEl = modalTriggers.get(modalEl);
-  const validTrigger = triggerEl && triggerEl.isConnected ? triggerEl : null;
   const sheetCS = getComputedStyle(sheet);
   const sheetBg = sheetCS.backgroundColor || '#ffffff';
   const sheetRadius = sheetCS.borderRadius || '22px';
-
-  const triggerRect = validTrigger ? validTrigger.getBoundingClientRect() : null;
   const triggerCS = validTrigger ? getComputedStyle(validTrigger) : null;
 
-  const dur = isStrong ? 460 : 320;
+  const startBackdropOpacity = swipeState && typeof swipeState.opacity === 'number' ? swipeState.opacity : 1;
+  const dur = swipeState ? 340 : (isStrong ? 460 : 320);
+
+  if (swipeState) {
+    sheet.style.transform = '';
+    modalEl.style.opacity = '';
+  }
 
   trackAnim(
     modalEl,
     modalEl.animate(
-      [{ opacity: 1 }, { opacity: 0 }],
+      [{ opacity: startBackdropOpacity }, { opacity: 0 }],
       { duration: dur, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' }
     )
   );
 
-  if (triggerRect && triggerRect.width > 0 && triggerRect.height > 0 && sheetRect.width > 0) {
+  if (hasVisibleTrigger) {
     const triggerBg = parseColorOrFallback(triggerCS?.backgroundColor, sheetBg);
     const triggerRadius = triggerCS?.borderRadius || '24px';
 

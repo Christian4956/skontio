@@ -1586,7 +1586,16 @@ function openExternalSupportUrl(url, label) {
     showToast(`Trage deinen ${label}-Link in js/config.js ein.`);
     return;
   }
-  window.open(url, '_blank', 'noopener,noreferrer');
+  const win = window.open(url, '_blank', 'noopener,noreferrer');
+  if (!win) {
+    const a = document.createElement('a');
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
 }
 
 async function copyDiagnosticsToClipboard() {
@@ -1711,8 +1720,28 @@ function shiftAnchorDate(delta) {
   directionalSlide(els.breakdownContainer, delta, getMotionSetting());
 }
 
-function downloadFile(content, filename, mime) {
+async function downloadFile(content, filename, mime) {
   const blob = new Blob([content], { type: mime });
+  const platform = document.documentElement.dataset.platform || 'web';
+  const isCapacitorNative = Boolean(window.Capacitor?.isNativePlatform?.());
+  const preferShare = isCapacitorNative || platform === 'ios' || platform === 'android';
+
+  if (preferShare && typeof navigator.share === 'function' && typeof File === 'function') {
+    try {
+      const file = new File([blob], filename, { type: mime });
+      if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: filename });
+        return 'shared';
+      }
+    } catch (err) {
+      if (err?.name === 'AbortError') return 'cancelled';
+    }
+  }
+
+  if (isCapacitorNative && platform === 'ios') {
+    return 'failed';
+  }
+
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -1720,7 +1749,8 @@ function downloadFile(content, filename, mime) {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  return 'downloaded';
 }
 
 function syncSegmentedIndicators() {
@@ -1954,7 +1984,10 @@ function initEvents() {
 
   // Top & Floating Actions -> EVERY trigger morphs its window cleanly out of itself!
   els.btnOpenReceipt?.addEventListener('click', (e) => openReceiptModal(e.currentTarget));
-  els.btnScannerOpenReceipt?.addEventListener('click', (e) => openReceiptModal(e.currentTarget));
+  els.btnScannerOpenReceipt?.addEventListener('click', (e) => {
+    const origin = els.btnOpenScanner?.offsetParent ? els.btnOpenScanner : e.currentTarget;
+    openReceiptModal(origin);
+  });
   els.btnQuickManual.addEventListener('click', (e) => openEntryForm({ triggerEl: e.currentTarget }));
   els.btnHeaderScan?.addEventListener('click', (e) => openScannerModal(e.currentTarget));
   els.btnOpenScanner.addEventListener('click', (e) => openScannerModal(e.currentTarget));
@@ -2550,9 +2583,11 @@ function initEvents() {
   });
 
   els.btnSwitchToManual.addEventListener('click', async (e) => {
-    const trigger = e.currentTarget;
+    const trigger = els.btnOpenScanner?.offsetParent
+      ? els.btnOpenScanner
+      : (els.btnQuickManual?.offsetParent ? els.btnQuickManual : e.currentTarget);
     await closeModal(els.modalScanner);
-    openEntryForm({ triggerEl: els.btnQuickManual || trigger });
+    openEntryForm({ triggerEl: trigger });
   });
 
   els.formManualBarcode.addEventListener('submit', (e) => {
@@ -2894,6 +2929,7 @@ function initEvents() {
     if (!surface) return;
     surface.style.transform = px === 0 ? '' : `translate3d(${px}px, 0, 0)`;
     row.dataset.swipeOffset = String(px);
+    row.dataset.swipeDir = px > 0 ? 'right' : (px < 0 ? 'left' : '');
   }
 
   function closeOpenSwipeRow(exceptRow = null) {
@@ -3299,7 +3335,12 @@ function initEvents() {
     }
     try {
       const pack = exportProductListJSON({ name: listName, barcodes: Array.from(packSelection) });
-      downloadFile(pack.json, pack.filename, 'application/json');
+      const res = await downloadFile(pack.json, pack.filename, 'application/json');
+      if (res === 'cancelled') return;
+      if (res === 'failed') {
+        showToast('Teilen auf diesem Gerät nicht unterstützt.');
+        return;
+      }
       await closeModal(els.modalPackBuilder);
       const imgInfo = pack.imageCount > 0 ? ` (${pack.imageCount} mit Bild)` : '';
       showToast(`Produktpaket „${pack.listName}“ gespeichert: ${pack.itemCount} Produkte${imgInfo}`);
@@ -3325,9 +3366,14 @@ function initEvents() {
   });
 
   // Backup Export & Smart Import
-  els.btnExportJson.addEventListener('click', () => {
-    downloadFile(exportBackupJSON(), `skontio-backup-${toISODate(new Date())}.json`, 'application/json');
-    showToast('Backup gespeichert');
+  els.btnExportJson.addEventListener('click', async () => {
+    const res = await downloadFile(exportBackupJSON(), `skontio-backup-${toISODate(new Date())}.json`, 'application/json');
+    if (res === 'cancelled') return;
+    if (res === 'failed') {
+      showToast('Teilen auf diesem Gerät nicht unterstützt.');
+      return;
+    }
+    showToast(res === 'shared' ? 'Backup bereitgestellt' : 'Backup gespeichert');
   });
 
   els.inputImportJson.addEventListener('change', async (e) => {
@@ -3362,8 +3408,52 @@ function initEvents() {
   });
 }
 
+function detectPlatform() {
+  const capPlatform = window.Capacitor?.getPlatform?.();
+  if (capPlatform === 'ios' || capPlatform === 'android') return capPlatform;
+  const ua = navigator.userAgent || '';
+  if (/Android/i.test(ua)) return 'android';
+  if (/iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+    return 'ios';
+  }
+  return 'web';
+}
+
+function initPlatformAdaptation() {
+  const platform = detectPlatform();
+  document.documentElement.dataset.platform = platform;
+
+  // Android Hardware-Zurück-Geste schließt zuerst offene Modals, sonst zurück zu Übersicht
+  if (platform === 'android' && window.Capacitor?.Plugins?.App?.addListener) {
+    window.Capacitor.Plugins.App.addListener('backButton', async () => {
+      const openModals = Array.from(document.querySelectorAll('.modal-overlay:not(.hidden)'));
+      const topModal = openModals[openModals.length - 1];
+      if (topModal) {
+        if (topModal === els.modalScanner) await stopScanner();
+        await closeModal(topModal);
+        return;
+      }
+      if (state.tab !== 'dashboard') {
+        switchTab('dashboard');
+      }
+    });
+  }
+
+  // Toast bleibt bei geöffneter iOS/Android-Tastatur sichtbar
+  if (window.visualViewport && els.toast) {
+    const syncToastKeyboardOffset = () => {
+      const vv = window.visualViewport;
+      const kbHeight = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      els.toast.style.bottom = kbHeight > 80 ? `${Math.round(kbHeight + 16)}px` : '';
+    };
+    window.visualViewport.addEventListener('resize', syncToastKeyboardOffset);
+    window.visualViewport.addEventListener('scroll', syncToastKeyboardOffset);
+  }
+}
+
 // --- Bootstrap ---
 function init() {
+  initPlatformAdaptation();
   initErrorCapture();
   applyPreferences();
   refreshCategoryControls();

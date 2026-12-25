@@ -13,7 +13,7 @@
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=36" />
+  <link rel="stylesheet" href="./styles.css?v=37" />
   <!-- Fallback-Bibliothek für ältere Browser ohne WASM/BarcodeDetector -->
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
 </head>
@@ -580,9 +580,10 @@
         </section>
       </main>
     </div>
+  </div>
 
-    <!-- COMPACT FLOATING LIQUID GLASS TAB BAR (with sliding pill!) + DETACHED SCAN ACTION (< 900px) -->
-    <div class="floating-dock" aria-label="Mobile Navigation">
+  <!-- COMPACT FLOATING LIQUID GLASS TAB BAR (iOS) / MATERIAL 3 NAV BAR (Android) (< 900px) -->
+  <div class="floating-dock" aria-label="Mobile Navigation">
       <nav id="mobile-tabbar" class="tabbar glass" data-active-tab="0" aria-label="Bereiche">
         <span class="tabbar-indicator" aria-hidden="true"></span>
         <button type="button" class="tab active" data-tab="dashboard" data-tab-index="0" aria-current="page">
@@ -607,11 +608,11 @@
             <circle cx="12" cy="12" r="3"/>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
           </svg>
-          <span>Optionen</span>
+          <span>Einstellungen</span>
         </button>
       </nav>
 
-      <button type="button" id="btn-open-scanner" class="dock-scan-btn" aria-label="Barcode scannen">
+      <button type="button" id="btn-open-scanner" class="dock-scan-btn" aria-label="Erfassen: Barcode, Bon oder ohne Code">
         <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M3 7V5a2 2 0 0 1 2-2h2"/>
           <path d="M17 3h2a2 2 0 0 1 2 2v2"/>
@@ -621,15 +622,14 @@
         </svg>
       </button>
     </div>
-  </div>
 
-  <!-- MODAL 1: BARCODE SCANNER SHEET -->
+  <!-- MODAL 1: ERFASSEN-CENTER (BARCODE, BON & OHNE CODE) -->
   <div id="modal-scanner" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="scanner-title">
     <div class="sheet sheet-scanner">
       <button type="button" class="sheet-grabber" data-sheet-grabber aria-label="Fenster nach unten wischen zum Schließen"></button>
       <div class="sheet-nav">
         <button type="button" class="btn btn--plain btn--compact" data-close-modal="modal-scanner">Schließen</button>
-        <h2 id="scanner-title" class="t-headline sheet-nav-title">Barcode scannen</h2>
+        <h2 id="scanner-title" class="t-headline sheet-nav-title">Erfassen</h2>
         <span class="sheet-nav-spacer" aria-hidden="true"></span>
       </div>
 
@@ -988,14 +988,14 @@
       <button type="button" class="sheet-grabber" data-sheet-grabber aria-label="Fenster nach unten wischen zum Schließen"></button>
       <div class="sheet-nav">
         <button type="button" class="btn btn--plain btn--compact" data-close-modal="modal-pack-builder">Abbrechen</button>
-        <h2 id="pack-builder-title" class="sheet-nav-title">Neues Produktpaket</h2>
+        <h2 id="pack-builder-title" class="t-headline sheet-nav-title">Neues Produktpaket</h2>
         <span class="sheet-nav-spacer" aria-hidden="true"></span>
       </div>
 
       <div class="pack-builder-body">
         <label class="field-group">
           <span class="field-label">Name des Produktpakets</span>
-          <input type="text" id="pack-builder-name" placeholder="z. B. Mein Einkauf, Drogerie oder Technik-Basics" maxlength="60" autocomplete="off" />
+          <input type="text" id="pack-builder-name" class="field" placeholder="z. B. Mein Einkauf, Drogerie oder Technik-Basics" maxlength="60" autocomplete="off" />
         </label>
 
         <div class="pack-builder-filters">
@@ -1215,6 +1215,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=36"></script>
+  <script type="module" src="./js/app.js?v=37"></script>
 </body>
 </html>

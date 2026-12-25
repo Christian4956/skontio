@@ -74,13 +74,26 @@ function readJSON(key, fallback) {
     if (isPlainObject(fallback) && !isPlainObject(parsed)) return fallback;
     return parsed ?? fallback;
   } catch {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw && !localStorage.getItem(`${key}_corrupt_backup`)) {
+        localStorage.setItem(`${key}_corrupt_backup`, raw);
+      }
+    } catch { /* noop */ }
     return fallback;
   }
 }
 
 function writeJSON(key, value) {
   if (typeof localStorage === 'undefined') return;
-  localStorage.setItem(key, JSON.stringify(value));
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (err) {
+    if (err?.name === 'QuotaExceededError' || err?.code === 22) {
+      throw new Error('Gerätespeicher voll – bitte erstelle ein Backup oder entferne alte Produktfotos.');
+    }
+    throw err;
+  }
 }
 
 function createUniqueSuffix() {
@@ -377,10 +390,15 @@ export function saveEntry(entry, { setAsFavorite = false } = {}) {
     updatedAt: Date.now()
   };
 
+  // Bei Barcode-Produkten kein redundantes Base64-Foto in jeden Kauf-Eintrag kopieren (spart Speicher)
+  const entryToStore = record.barcode && typeof record.imageUrl === 'string' && record.imageUrl.startsWith('data:')
+    ? { ...record, imageUrl: '' }
+    : record;
+
   if (idx >= 0) {
-    entries[idx] = record;
+    entries[idx] = entryToStore;
   } else {
-    entries.unshift(record);
+    entries.unshift(entryToStore);
   }
   writeJSON(KEYS.ENTRIES, entries);
 
