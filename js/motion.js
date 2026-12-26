@@ -711,7 +711,7 @@ export function openModalWithOrigin(modalEl, triggerEl, settingLevel = 'strong')
     // 3. Innere Elemente im Fenster gleiten ruhig herein
     if (isStrong) {
       const innerItems = sheet.querySelectorAll(
-        '.sheet-nav, .product-compact-head, .price-box, .form-actions, .scanner-viewport-wrap, .scanner-tools, .demo-barcodes, .budget-form > *, .receipt-hero-card, .receipt-upload-actions'
+        '.sheet-nav, .product-compact-head, .price-box, .form-actions, .scanner-viewport-wrap, .barcode-typing, .budget-form > *'
       );
       Array.from(innerItems).forEach((el, idx) => {
         el.animate(

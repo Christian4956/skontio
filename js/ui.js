@@ -250,7 +250,7 @@ function renderEntryRowHtml(entry, { groupBy = 'category' } = {}) {
   if (groupBy === 'category' && sub) {
     badgeHtml = `<span class="entry-subcat-pill">${escapeHtml(sub.label)}</span>`;
   } else if (groupBy === 'store') {
-    const catText = sub ? `${main.label} · ${sub.label}` : main.label;
+    const catText = sub ? sub.label : main.label;
     badgeHtml = `<span class="entry-subcat-pill">${escapeHtml(catText)}</span>`;
   }
 
@@ -285,11 +285,10 @@ export function renderBreakdown({ container, entries, openCategories, totalSpent
       <div class="empty-state">
         <div class="empty-icon-wrap" aria-hidden="true">${renderIcon('receipt', { size: 28 })}</div>
         <h3 class="empty-title">Noch keine Ausgaben in diesem Zeitraum</h3>
-        <p class="empty-text">Scanne einen Barcode oder Kassenbon – oder erfasse einen Einkauf ohne Code.</p>
+        <p class="empty-text">Halte einen Barcode oder deinen Kassenbon vor die Kamera.</p>
         <div class="empty-actions">
-          <button type="button" class="btn btn--prominent" data-empty-action="scan">Barcode scannen</button>
-          <button type="button" class="btn btn--tinted" data-empty-action="receipt" data-open-receipt="true">Bon scannen</button>
-          <button type="button" class="btn btn--tinted" data-empty-action="manual">Ohne Barcode</button>
+          <button type="button" class="btn btn--prominent" data-empty-action="scan">Scannen</button>
+          <button type="button" class="btn btn--tinted" data-empty-action="manual">Von Hand eintragen</button>
         </div>
       </div>
     `;
@@ -309,9 +308,6 @@ export function renderBreakdown({ container, entries, openCategories, totalSpent
           label: store ? store.name : 'Ohne Geschäft',
           icon: 'store',
           color: store ? 'var(--accent)' : '#636366',
-          originTag: store?.custom
-            ? '<span class="cat-origin-tag cat-origin-tag--custom">Eigenes</span>'
-            : '',
           items: [],
           spent: 0,
           saved: 0,
@@ -334,9 +330,6 @@ export function renderBreakdown({ container, entries, openCategories, totalSpent
           label: main.label,
           icon: main.icon,
           color: main.color,
-          originTag: main.custom
-            ? '<span class="cat-origin-tag cat-origin-tag--custom">Eigene</span>'
-            : '<span class="cat-origin-tag">Auto</span>',
           items: [],
           spent: 0,
           saved: 0,
@@ -371,7 +364,6 @@ export function renderBreakdown({ container, entries, openCategories, totalSpent
             <div class="cat-name-row">
               <span class="cat-name-wrap">
                 <span class="cat-name">${escapeHtml(g.label)}</span>
-                ${g.originTag}
               </span>
               <span class="cat-total">${formatEuro(g.spent)}</span>
             </div>
@@ -502,7 +494,7 @@ export function renderProductsList({
         <h3 class="empty-title">${hasFilter ? 'Kein Produkt gefunden' : 'Noch keine Produkte gespeichert'}</h3>
         <p class="empty-text">${hasFilter
           ? 'Versuche einen anderen Suchbegriff oder setze den Filter zurück.'
-          : 'Sobald du einen Barcode scannst und sicherst, merkt sich Skontio dein Foto, dein Favoriten-Geschäft und den Normalpreis.'}</p>
+          : 'Scanne einen Barcode und speichere ihn, dann steht das Produkt hier.'}</p>
       </div>
     `;
     return;
@@ -512,10 +504,7 @@ export function renderProductsList({
     const { main, sub } = resolveCategoryHierarchy(p.categoryId, p.subcategoryId);
     const preferred = getProductPreferredDefaults(p);
     const favStore = preferred.storeId ? getStoreById(preferred.storeId) : null;
-    const catOrigin = main.custom ? ' (Eigene)' : '';
-    const catDisplay = sub
-      ? `${main.label}${catOrigin} · ${sub.label}`
-      : `${main.label}${catOrigin}`;
+    const catDisplay = sub ? sub.label : main.label;
 
     const thumbHtml = p.imageUrl
       ? `<div class="product-db-thumb"><img src="${escapeHtml(p.imageUrl)}" alt="" /></div>`
@@ -576,7 +565,7 @@ export function renderProductsList({
                 <button type="button" class="quick-qty-step" data-qty-delta="1" aria-label="Mehr">+</button>
               </div>
               <button type="button" class="btn btn--prominent quick-qty-confirm" data-confirm-rebuy="${escapeHtml(p.barcode)}">
-                Erfassen · ${formatEuro(preferred.normalPrice)}
+                Eintragen für ${formatEuro(preferred.normalPrice)}
               </button>
               <button type="button" class="quick-qty-cancel" data-cancel-rebuy="${escapeHtml(p.barcode)}" aria-label="Abbrechen">×</button>
             </div>
@@ -655,8 +644,8 @@ export function renderReceiptReviewList({ container, items = [] }) {
     container.innerHTML = `
       <div class="empty-state receipt-empty-state">
         <div class="empty-icon-wrap" aria-hidden="true">${renderIcon('receipt', { size: 26 })}</div>
-        <h3 class="empty-title">Keine Positionen erkannt</h3>
-        <p class="empty-text">Füge manuell eine Position hinzu oder wähle ein schärferes Foto vom Kassenbon.</p>
+        <h3 class="empty-title">Keine Artikel erkannt</h3>
+        <p class="empty-text">Ergänze einen Artikel oder scanne den Bon nochmal.</p>
       </div>
     `;
     return;
@@ -683,7 +672,7 @@ export function renderReceiptReviewList({ container, items = [] }) {
     } else if (renamed) {
       aliasHintHtml = `<span class="receipt-alias-hint receipt-alias-hint--learn" data-receipt-alias-hint="${idx}">Kürzel „${escapeHtml(rawName)}“ wird beim Speichern gemerkt</span>`;
     } else if (rawName) {
-      aliasHintHtml = `<span class="receipt-alias-hint" data-receipt-alias-hint="${idx}">Bon-Kürzel: „${escapeHtml(rawName)}“ · Umbenennen merkt es lokal</span>`;
+      aliasHintHtml = `<span class="receipt-alias-hint" data-receipt-alias-hint="${idx}">So steht es auf dem Bon</span>`;
     }
 
     const catOptions = buildCategoryOptionsHtml({ selectedId: main.id });
@@ -693,11 +682,26 @@ export function renderReceiptReviewList({ container, items = [] }) {
     });
 
     return `
-      <div class="receipt-item-card${included ? '' : ' is-excluded'}" data-receipt-idx="${idx}">
+      <div class="receipt-item-card${included ? '' : ' is-excluded'}${item._open ? ' is-open' : ''}" data-receipt-idx="${idx}">
         <div class="receipt-item-top">
-          <label class="receipt-check-wrap" aria-label="Position ${idx + 1} übernehmen">
+          <label class="receipt-check-wrap" aria-label="Artikel ${idx + 1} übernehmen">
             <input type="checkbox" class="receipt-item-check" data-receipt-field="included"${included ? ' checked' : ''} />
           </label>
+          <button type="button" class="receipt-item-summary" data-receipt-toggle aria-expanded="${Boolean(item._open)}">
+            <span class="receipt-item-title" data-receipt-title>${escapeHtml(cleanName || 'Neuer Artikel')}</span>
+            <span class="receipt-item-price tabular" data-receipt-price>${formatEuro(totalFinal)}</span>
+            ${renderIcon('chevronDown', { size: 17, className: 'receipt-item-chevron' })}
+          </button>
+        </div>
+
+        ${savings > 0.004 ? `
+        <div class="receipt-item-discount-row">
+          <span class="receipt-discount-badge">−${formatPercent(discountPct)} %, ${formatEuro(savings)} gespart</span>
+          ${item.discountNote ? `<span class="receipt-discount-note">${escapeHtml(item.discountNote)}</span>` : ''}
+        </div>
+        ` : ''}
+
+        <div class="receipt-item-details">
           <div class="receipt-item-name-col">
             <input
               type="text"
@@ -710,7 +714,6 @@ export function renderReceiptReviewList({ container, items = [] }) {
             />
             ${aliasHintHtml}
           </div>
-        </div>
 
         <div class="receipt-item-prices">
           <label class="receipt-mini-field receipt-mini-field--qty">
@@ -749,13 +752,6 @@ export function renderReceiptReviewList({ container, items = [] }) {
           </label>
         </div>
 
-        ${savings > 0.004 ? `
-        <div class="receipt-item-discount-row">
-          <span class="receipt-discount-badge">−${formatPercent(discountPct)} % · ${formatEuro(savings)} gespart</span>
-          ${item.discountNote ? `<span class="receipt-discount-note">${escapeHtml(item.discountNote)}</span>` : ''}
-        </div>
-        ` : ''}
-
         <div class="receipt-item-cats">
           <select class="field field-select field-sm receipt-item-cat" data-receipt-field="categoryId" aria-label="Hauptkategorie">
             ${catOptions}
@@ -763,6 +759,7 @@ export function renderReceiptReviewList({ container, items = [] }) {
           <select class="field field-select field-sm receipt-item-subcat" data-receipt-field="subcategoryId" aria-label="Unterkategorie">
             ${subOptions}
           </select>
+        </div>
         </div>
       </div>
     `;

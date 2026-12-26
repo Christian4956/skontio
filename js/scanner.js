@@ -9,8 +9,11 @@
  * genauso zuverlässig erkennen wie quer.
  */
 
+import { isProductCode, looksLikeReceipt } from './recognize.js';
+
 const BARCODE_FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'];
-const PONYFILL_URL = 'https://cdn.jsdelivr.net/npm/barcode-detector@3/dist/es/ponyfill.min.js';
+const PONYFILL_URL = new URL('../vendor/barcode/ponyfill.min.js', import.meta.url).href;
+const ZXING_WASM_URL = new URL('../vendor/barcode/zxing_reader.wasm', import.meta.url).href;
 
 let activeStream = null;
 let activeTrack = null;
@@ -20,6 +23,10 @@ let isRunning = false;
 let torchEnabled = false;
 let scanSessionId = 0;
 let cachedDetectorPromise = null;
+
+// Kassenbon muss so oft hintereinander ruhig im Bild sein, bevor die App selbst auslöst
+const RECEIPT_HOLD_CHECKS = 5;
+const RECEIPT_CHECK_MS = 260;
 
 function stopStreamTracks(stream) {
   if (!stream) return;
@@ -62,7 +69,7 @@ function playScanFeedback() {
 /**
  * Lädt einmalig den besten verfügbaren Barcode-Detector:
  * 1. zxing-cpp WASM (erkennt 0°, 90°, 180°, 270° & schräge Barcodes auf allen Browsern)
- * 2. Native Browser BarcodeDetector API (Fallback, z. B. komplett offline)
+ * 2. Native Browser BarcodeDetector API (Fallback)
  */
 async function getDetector() {
   if (cachedDetectorPromise) return cachedDetectorPromise;
@@ -71,13 +78,17 @@ async function getDetector() {
     try {
       const mod = await import(PONYFILL_URL);
       if (mod && mod.BarcodeDetector) {
+        // WASM-Datei aus der App laden statt aus dem Internet
+        mod.setZXingModuleOverrides({
+          locateFile: (path, prefix) => (path.endsWith('.wasm') ? ZXING_WASM_URL : prefix + path)
+        });
         return {
           engine: 'zxing-wasm',
           detector: new mod.BarcodeDetector({ formats: BARCODE_FORMATS })
         };
       }
     } catch {
-      // Offline oder CDN blockiert -> Fallback auf native API
+      // WASM nicht ladbar -> Fallback auf native API
     }
 
     if ('BarcodeDetector' in window) {
@@ -103,8 +114,7 @@ async function getDetector() {
  * Zeichnet eine Quelle (Video oder Bild) auf ein Canvas – optional um 90° gedreht.
  * Dadurch werden hochkant gehaltene Barcodes zuverlässig wie querliegende dekodiert.
  */
-function drawFrameToCanvas(source, srcWidth, srcHeight, canvas, rotate90 = false) {
-  const maxDim = 960;
+function drawFrameToCanvas(source, srcWidth, srcHeight, canvas, rotate90 = false, maxDim = 960) {
   const scale = Math.min(1, maxDim / Math.max(srcWidth, srcHeight));
   const w = Math.max(1, Math.round(srcWidth * scale));
   const h = Math.max(1, Math.round(srcHeight * scale));
@@ -127,13 +137,42 @@ function drawFrameToCanvas(source, srcWidth, srcHeight, canvas, rotate90 = false
   return canvas;
 }
 
-function extractValidBarcode(results) {
+/**
+ * Nimmt nur Codes, die auf Produkten stehen. Code 128 steht auch auf Kassenbons
+ * und zählt deshalb nur, wenn das Bild nicht nach einem Bon aussieht.
+ */
+function pickProductBarcode(results, isReceipt) {
   if (!Array.isArray(results)) return null;
-  for (const r of results) {
-    const val = String(r?.rawValue || '').trim();
-    if (val.length >= 6) return val;
+  const codes = results.map((r) => ({ value: String(r?.rawValue || '').trim(), format: r?.format || '' }));
+  const product = codes.find((c) => isProductCode(c.value) || c.format === 'upc_e');
+  if (product) return product.value;
+  const other = codes.find((c) => c.value.length >= 6);
+  return other && !isReceipt() ? other.value : null;
+}
+
+let receiptCanvas = null;
+function readSmallFrame(source, width, height) {
+  receiptCanvas ||= document.createElement('canvas');
+  drawFrameToCanvas(source, width, height, receiptCanvas, false, 480);
+  return receiptCanvas
+    .getContext('2d', { willReadFrequently: true })
+    .getImageData(0, 0, receiptCanvas.width, receiptCanvas.height);
+}
+
+function frameLooksLikeReceipt(source, width, height) {
+  return looksLikeReceipt(readSmallFrame(source, width, height));
+}
+
+/** Mittlere Helligkeitsänderung zwischen zwei Bildern: klein = Handy wird ruhig gehalten. */
+function frameMotion(prev, next) {
+  if (!prev || prev.data.length !== next.data.length) return Infinity;
+  let sum = 0;
+  let n = 0;
+  for (let i = 1; i < next.data.length; i += 4 * 37) {
+    sum += Math.abs(next.data[i] - prev.data[i]);
+    n += 1;
   }
-  return null;
+  return sum / n;
 }
 
 function canvasToBlob(canvas) {
@@ -221,7 +260,25 @@ export async function toggleTorch() {
   }
 }
 
-export async function startScanner({ elementId, onDetected, onStatusChange, onTorchSupport }) {
+/** Aktuelles Kamerabild in voller Auflösung (für den Auslöser und den Kassenbon). */
+export function captureFrame() {
+  const video = activeVideoEl;
+  if (!video?.videoWidth) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+  return canvas;
+}
+
+export async function startScanner({
+  elementId,
+  onDetected,
+  onStatusChange,
+  onTorchSupport,
+  onReceiptProgress,
+  onReceipt
+}) {
   await stopScanner();
   const sessionId = ++scanSessionId;
   isRunning = true;
@@ -230,7 +287,7 @@ export async function startScanner({ elementId, onDetected, onStatusChange, onTo
 
   const hasMedia = Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
   if (!hasMedia) {
-    onStatusChange?.('Kamera im aktuellen Browser-Kontext nicht verfügbar. Nutze „Foto scannen“ oder tippe den EAN-Code unten ein.', false);
+    onStatusChange?.('Hier gibt es keine Kamera. Wähle unten links ein Foto aus.', false);
     isRunning = false;
     return;
   }
@@ -243,8 +300,8 @@ export async function startScanner({ elementId, onDetected, onStatusChange, onTo
     stream = await navigator.mediaDevices.getUserMedia({
       video: {
         facingMode: { ideal: 'environment' },
-        width: { ideal: 1280 },
-        height: { ideal: 720 }
+        width: { ideal: 1920 },
+        height: { ideal: 1080 }
       },
       audio: false
     });
@@ -252,9 +309,9 @@ export async function startScanner({ elementId, onDetected, onStatusChange, onTo
     if (sessionId !== scanSessionId) return;
     const msg = String(err || '').toLowerCase();
     if (msg.includes('permission') || msg.includes('notallowed')) {
-      onStatusChange?.('Kamerazugriff wurde verweigert. Erlaube die Kamera in den Browser-Einstellungen oder nutze Foto / EAN-Eingabe.', false);
+      onStatusChange?.('Skontio darf die Kamera nicht benutzen. Erlaube sie in den Einstellungen deines Geräts oder wähle unten links ein Foto aus.', false);
     } else {
-      onStatusChange?.('Kamera konnte nicht gestartet werden. Scanne ein Foto oder gib den Barcode unten manuell ein.', false);
+      onStatusChange?.('Die Kamera startet nicht. Wähle unten links ein Foto aus.', false);
     }
     isRunning = false;
     return;
@@ -298,7 +355,7 @@ export async function startScanner({ elementId, onDetected, onStatusChange, onTo
     await video.play();
   } catch {
     if (sessionId === scanSessionId) {
-      onStatusChange?.('Kamera-Vorschau konnte nicht gestartet werden. Bitte nutze Foto oder EAN-Eingabe.', false);
+      onStatusChange?.('Die Kamera startet nicht. Wähle unten links ein Foto aus.', false);
       await stopScanner();
     }
     return;
@@ -321,6 +378,22 @@ export async function startScanner({ elementId, onDetected, onStatusChange, onTo
   let frameIndex = 0;
   let busy = false;
   let handled = false;
+  let receiptHold = 0;
+  let lastReceiptCheck = 0;
+  let lastSmallFrame = null;
+
+  // Läuft neben der Barcode-Suche: Ein Barcode gewinnt immer, solange der Bon noch nicht ausgelöst hat
+  const checkForReceipt = () => {
+    if (!onReceipt || performance.now() - lastReceiptCheck < RECEIPT_CHECK_MS) return null;
+    lastReceiptCheck = performance.now();
+    const small = readSmallFrame(video, video.videoWidth, video.videoHeight);
+    const steady = frameMotion(lastSmallFrame, small) < 12;
+    lastSmallFrame = small;
+    if (!looksLikeReceipt(small)) receiptHold = 0;
+    else if (steady) receiptHold += 1;
+    onReceiptProgress?.(Math.min(1, receiptHold / RECEIPT_HOLD_CHECKS));
+    return receiptHold >= RECEIPT_HOLD_CHECKS ? captureFrame() : null;
+  };
 
   const scanLoop = async () => {
     if (sessionId !== scanSessionId || !isRunning || handled) return;
@@ -339,7 +412,7 @@ export async function startScanner({ elementId, onDetected, onStatusChange, onTo
         let code = null;
         if (engineObj?.detector) {
           const detected = await engineObj.detector.detect(canvas);
-          code = extractValidBarcode(detected);
+          code = pickProductBarcode(detected, () => frameLooksLikeReceipt(video, video.videoWidth, video.videoHeight));
         } else {
           code = await detectWithHtml5Fallback(canvas, elementId);
         }
@@ -350,6 +423,17 @@ export async function startScanner({ elementId, onDetected, onStatusChange, onTo
           await stopScanner();
           onDetected(code);
           return;
+        }
+
+        if (sessionId === scanSessionId && isRunning && !handled) {
+          const still = checkForReceipt();
+          if (still) {
+            handled = true;
+            playScanFeedback();
+            await stopScanner();
+            onReceipt(still);
+            return;
+          }
         }
       } catch {
         // Einzelnen Frame überspringen
@@ -391,45 +475,38 @@ export async function stopScanner() {
   activeTrack = null;
 }
 
-/**
- * Scannt einen Barcode aus einer Foto-Datei – prüft automatisch 0° UND 90° gedreht!
- */
-export async function scanBarcodeFromFile(file, elementId) {
-  if (!file) throw new Error('Keine Datei gewählt');
-
+/** Lädt ein Foto als Canvas, damit Barcode-Suche und Bon-Erkennung dasselbe Bild nutzen. */
+export async function photoToCanvas(file) {
   const loaded = await loadImageFileForScan(file);
+  try {
+    const canvas = document.createElement('canvas');
+    return drawFrameToCanvas(loaded.source, loaded.width, loaded.height, canvas, false, 2400);
+  } finally {
+    loaded.cleanup();
+  }
+}
+
+/** Sucht einen Produkt-Barcode in einem Standbild. Liefert null, wenn keiner da ist. */
+export async function findBarcodeInCanvas(source, elementId) {
   const canvas = document.createElement('canvas');
   const engineObj = await getDetector();
 
-  try {
-    // 1. Original-Ausrichtung (0°), 2. Hochkant/Quer gedreht (90°)
+  for (const maxDim of [960, 1800]) {
     for (const rotate90 of [false, true]) {
-      drawFrameToCanvas(loaded.source, loaded.width, loaded.height, canvas, rotate90);
-
-      if (engineObj?.detector) {
-        try {
-          const detected = await engineObj.detector.detect(canvas);
-          const code = extractValidBarcode(detected);
-          if (code) {
-            playScanFeedback();
-            return code;
-          }
-        } catch {
-          // Weiter mit nächstem Winkel
-        }
-      } else {
-        const code = await detectWithHtml5Fallback(canvas, elementId);
-        if (code) {
-          playScanFeedback();
-          return code;
-        }
+      drawFrameToCanvas(source, source.width, source.height, canvas, rotate90, maxDim);
+      let code = null;
+      try {
+        code = engineObj?.detector
+          ? pickProductBarcode(await engineObj.detector.detect(canvas), () => frameLooksLikeReceipt(source, source.width, source.height))
+          : await detectWithHtml5Fallback(canvas, elementId);
+      } catch {
+        // Weiter mit dem nächsten Winkel
+      }
+      if (code) {
+        playScanFeedback();
+        return code;
       }
     }
-  } finally {
-    loaded.cleanup();
-    canvas.width = 0;
-    canvas.height = 0;
   }
-
-  throw new Error('Kein Barcode im Bild erkannt. Achte auf scharfes Licht oder gib den Code manuell ein.');
+  return null;
 }

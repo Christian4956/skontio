@@ -1,4 +1,4 @@
-const CACHE_NAME = 'skontio-v37';
+const CACHE_NAME = 'skontio-v39';
 const ASSETS = [
   './',
   './index.html',
@@ -19,7 +19,16 @@ const ASSETS = [
   './js/openfoodfacts.js',
   './js/receipt.js',
   './js/scanner.js',
-  './js/ui.js'
+  './js/recognize.js',
+  './js/ui.js',
+  './vendor/html5-qrcode.min.js',
+  './vendor/barcode/ponyfill.min.js',
+  './vendor/barcode/zxing_reader.wasm',
+  './vendor/tesseract/tesseract.esm.min.js',
+  './vendor/tesseract/worker.min.js',
+  './vendor/tesseract/tesseract-core-lstm.wasm.js',
+  './vendor/tesseract/tesseract-core-simd-lstm.wasm.js',
+  './vendor/tesseract/deu.traineddata.gz'
 ];
 
 self.addEventListener('install', (event) => {

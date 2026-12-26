@@ -13,9 +13,9 @@
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=37" />
+  <link rel="stylesheet" href="./styles.css?v=39" />
   <!-- Fallback-Bibliothek für ältere Browser ohne WASM/BarcodeDetector -->
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+  <script src="./vendor/html5-qrcode.min.js" defer></script>
 </head>
 <body>
   <!-- CINEMATIC INTERRUPTIBLE LAUNCH SCREEN -->
@@ -90,27 +90,14 @@
           </div>
 
           <div class="toolbar-actions">
-            <button type="button" id="btn-open-receipt" class="btn btn--tinted btn--toolbar" data-open-receipt="true" aria-label="Kassenbon scannen">
-              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M4 7V5.5A1.5 1.5 0 0 1 5.5 4H7"/>
-                <path d="M17 4h1.5A1.5 1.5 0 0 1 20 5.5V7"/>
-                <path d="M20 17v1.5a1.5 1.5 0 0 1-1.5 1.5H17"/>
-                <path d="M7 20H5.5A1.5 1.5 0 0 1 4 18.5V17"/>
-                <path d="M8 7.5h8v9l-1.3-1-1.3 1-1.4-1-1.4 1-1.3-1-1.3 1v-9Z"/>
-                <path d="M10.2 10.5h3.6"/>
-                <path d="M10.2 13h2.4"/>
-              </svg>
-              <span>Bon scannen</span>
-            </button>
-
-            <button type="button" id="btn-quick-manual" class="btn btn--tinted btn--toolbar" aria-label="Ohne Barcode erfassen">
+            <button type="button" id="btn-quick-manual" class="btn btn--tinted btn--toolbar" aria-label="Von Hand eintragen">
               <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M12 5v14M5 12h14"/>
               </svg>
-              <span>Ohne Code</span>
+              <span>Eintragen</span>
             </button>
 
-            <button type="button" id="btn-header-scan" class="btn btn--prominent btn--toolbar" aria-label="Barcode scannen">
+            <button type="button" id="btn-header-scan" class="btn btn--prominent btn--toolbar" aria-label="Barcode oder Kassenbon scannen">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M3 7V5a2 2 0 0 1 2-2h2"/>
                 <path d="M17 3h2a2 2 0 0 1 2 2v2"/>
@@ -158,49 +145,36 @@
           <div class="dashboard-layout">
             <!-- Left / Top Summary Column -->
             <div class="dashboard-overview">
-              <!-- Ausgegeben vs Gespart Card -->
-              <div class="card summary-card anim-card">
-                <div class="summary-grid">
-                  <div class="summary-col">
-                    <span class="summary-label">Ausgegeben</span>
-                    <strong id="stat-spent" class="summary-amount">0,00 €</strong>
-                    <span id="stat-items-count" class="summary-sub">0 Artikel</span>
+              <!-- Ausgaben, Ersparnis und Budget auf einem Bon -->
+              <div class="slip anim-card">
+                <dl class="slip-lines">
+                  <div id="stat-regular-note" class="slip-line hidden">
+                    <dt>Normalpreis</dt>
+                    <dd id="stat-regular-total">0,00 €</dd>
                   </div>
-                  <div class="summary-divider" aria-hidden="true"></div>
-                  <div class="summary-col summary-col-saved">
-                    <span class="summary-label">Gespart</span>
-                    <strong id="stat-saved" class="summary-amount amount-saved">0,00 €</strong>
-                    <span id="stat-saved-pct" class="savings-rate-badge">0 % Rabatt</span>
+                  <div class="slip-line slip-line--saved">
+                    <dt>Gespart <span id="stat-saved-pct"></span></dt>
+                    <dd id="stat-saved">0,00 €</dd>
                   </div>
-                </div>
+                  <div class="slip-line slip-line--total">
+                    <dt>Ausgegeben <span id="stat-items-count">0 Artikel</span></dt>
+                    <dd id="stat-spent">0,00 €</dd>
+                  </div>
+                </dl>
 
-                <div id="stat-regular-note" class="savings-ratio-wrap hidden">
-                  <div class="savings-ratio-track" aria-hidden="true">
-                    <div id="savings-ratio-fill" class="savings-ratio-fill" style="width: 0%"></div>
-                  </div>
-                  <div class="summary-regular-note">
-                    <span>Normalpreis ohne Rabatt</span>
-                    <span id="stat-regular-total" class="tabular">0,00 €</span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Monatsbudget Card -->
-              <div class="card budget-card anim-card" id="budget-panel">
-                <div class="budget-header">
-                  <div>
-                    <span class="budget-title" id="budget-title">Monatsbudget</span>
-                    <span class="budget-numbers tabular" id="budget-numbers">0,00 € von 350,00 €</span>
-                  </div>
-                  <button type="button" id="btn-edit-budget" class="btn btn--plain btn--compact">Anpassen</button>
-                </div>
-                <div class="budget-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="budget-progressbar">
-                  <div class="budget-fill" id="budget-fill" style="width: 0%"></div>
-                </div>
-                <div class="budget-footer">
-                  <span id="budget-remaining" class="budget-remaining">Noch 350,00 € übrig</span>
-                  <span id="budget-percent" class="budget-percent tabular">0 %</span>
-                </div>
+                <button type="button" id="btn-edit-budget" class="slip-budget" aria-label="Monatsbudget ändern">
+                  <span class="slip-budget-row">
+                    <span id="budget-title">Monatsbudget</span>
+                    <span class="slip-budget-edit">Ändern</span>
+                  </span>
+                  <span class="budget-track" role="progressbar" aria-label="Verbrauchtes Budget" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="budget-progressbar">
+                    <span class="budget-fill" id="budget-fill" style="width: 0%"></span>
+                  </span>
+                  <span class="slip-budget-row slip-budget-row--sub">
+                    <span id="budget-remaining" class="budget-remaining">Noch 350,00 € übrig</span>
+                    <span id="budget-numbers">von 350,00 €</span>
+                  </span>
+                </button>
               </div>
             </div>
 
@@ -224,7 +198,6 @@
         <section id="view-products" class="view" aria-label="Produktdatenbank">
           <div class="page-head">
             <h1 class="t-large-title page-large-title">Produkte</h1>
-            <p class="page-subtitle">Tippe auf ein Produkt, um Foto, Normalpreis oder dein Favoriten-Geschäft anzupassen.</p>
           </div>
 
           <div class="products-search-row">
@@ -232,7 +205,7 @@
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <circle cx="11" cy="11" r="7.5"/><path d="M21 21l-4.35-4.35"/>
               </svg>
-              <input type="search" id="products-search" placeholder="Produkt, Geschäft oder Barcode suchen" autocomplete="off" />
+              <input type="search" id="products-search" placeholder="Produkt suchen" aria-label="Produkt, Geschäft oder Barcode suchen" autocomplete="off" />
             </div>
             <button type="button" id="btn-toggle-products-filter" class="btn-filter-toggle" aria-expanded="false" aria-controls="products-filter-panel">
               <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -267,7 +240,6 @@
         <section id="view-settings" class="view" aria-label="Einstellungen">
           <div class="page-head settings-head">
             <h1 class="t-large-title page-large-title">Einstellungen</h1>
-            <p class="page-subtitle">Aussehen, Einkauf, Daten und Unterstützung an einem ruhigen Ort.</p>
           </div>
 
           <div class="settings-layout">
@@ -278,8 +250,7 @@
                 <div class="settings-surface">
                   <div class="settings-block">
                     <div class="settings-block-head">
-                      <span class="settings-label">Modus</span>
-                      <span class="settings-meta" id="appearance-label">System</span>
+                      <span class="settings-label">Hell oder dunkel</span>
                     </div>
                     <div id="appearance-segmented" class="segmented segmented--full" data-active-index="0" role="group" aria-label="Erscheinungsbild wählen">
                       <span class="segmented-indicator" aria-hidden="true"></span>
@@ -293,39 +264,33 @@
 
                   <div class="settings-block">
                     <div class="settings-block-head">
-                      <span class="settings-label">Akzentfarbe</span>
-                      <span class="settings-meta" id="accent-label">Nachtblau</span>
+                      <span class="settings-label">Farbe</span>
                     </div>
                     <div class="swatch-grid" role="group" aria-label="Akzentfarbe wählen">
                       <button type="button" class="swatch-tile active" data-set-accent="midnight" data-label="Nachtblau" aria-label="Nachtblau" aria-pressed="true">
                         <span class="swatch-orb" style="--dot:#274c77">
                           <svg class="swatch-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
                         </span>
-                        <span class="swatch-name">Nachtblau</span>
                       </button>
                       <button type="button" class="swatch-tile" data-set-accent="slate" data-label="Schiefer" aria-label="Schiefer" aria-pressed="false">
                         <span class="swatch-orb" style="--dot:#334155">
                           <svg class="swatch-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
                         </span>
-                        <span class="swatch-name">Schiefer</span>
                       </button>
                       <button type="button" class="swatch-tile" data-set-accent="plum" data-label="Pflaume" aria-label="Pflaume" aria-pressed="false">
                         <span class="swatch-orb" style="--dot:#6b3f69">
                           <svg class="swatch-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
                         </span>
-                        <span class="swatch-name">Pflaume</span>
                       </button>
                       <button type="button" class="swatch-tile" data-set-accent="terracotta" data-label="Terrakotta" aria-label="Terrakotta" aria-pressed="false">
                         <span class="swatch-orb" style="--dot:#9e4431">
                           <svg class="swatch-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
                         </span>
-                        <span class="swatch-name">Terrakotta</span>
                       </button>
                       <button type="button" class="swatch-tile" data-set-accent="fjord" data-label="Fjord" aria-label="Fjord" aria-pressed="false">
                         <span class="swatch-orb" style="--dot:#255d6b">
                           <svg class="swatch-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
                         </span>
-                        <span class="swatch-name">Fjord</span>
                       </button>
                     </div>
                   </div>
@@ -335,14 +300,12 @@
                   <div class="settings-block">
                     <div class="settings-block-head">
                       <span class="settings-label">Animationen</span>
-                      <span class="settings-meta" id="motion-label">An</span>
                     </div>
                     <div id="motion-segmented" class="segmented segmented--two segmented--full" data-active-index="1" role="group" aria-label="Animationen einstellen">
                       <span class="segmented-indicator" aria-hidden="true"></span>
                       <button type="button" data-set-motion="off" aria-pressed="false">Aus</button>
                       <button type="button" data-set-motion="normal" aria-pressed="true">An</button>
                     </div>
-                    <span id="motion-desc" class="settings-desc-note">Ruhige, flüssige Übergänge für Fenster, Navigation und Icons.</span>
                   </div>
                 </div>
               </div>
@@ -351,22 +314,12 @@
               <div class="settings-group">
                 <h2 class="settings-group-title">Einkauf</h2>
                 <div class="settings-surface">
-                  <div class="settings-item-row">
-                    <div class="settings-row-main">
-                      <span class="settings-label">Monatsbudget</span>
-                      <span class="settings-sub">Aktuell <strong id="settings-budget-val" class="tabular">350,00 €</strong> pro Monat</span>
-                    </div>
-                    <button type="button" id="btn-settings-budget" class="settings-pill-btn">Ändern</button>
-                  </div>
-
-                  <div class="settings-divider"></div>
-
                   <!-- Aufklappbare Lieblings-Geschäfte -->
                   <div class="settings-accordion">
                     <div class="settings-item-row">
                       <div class="settings-row-main">
                         <span class="settings-label">Lieblings-Geschäfte</span>
-                        <span class="settings-sub" id="settings-fav-stores-summary">Keine gewählt · stehen beim Scannen oben</span>
+                        <span class="settings-sub" id="settings-fav-stores-summary">Stehen beim Scannen ganz oben</span>
                       </div>
                       <button type="button" id="btn-toggle-fav-stores" class="settings-pill-btn settings-pill-btn--toggle" aria-expanded="false" aria-controls="panel-fav-stores">
                         <span>Auswählen</span>
@@ -391,7 +344,7 @@
                     <div class="settings-item-row">
                       <div class="settings-row-main">
                         <span class="settings-label">Kategorien</span>
-                        <span class="settings-sub" id="settings-custom-cat-count">0 eigene · 8 automatisch</span>
+                        <span class="settings-sub" id="settings-custom-cat-count">8 Kategorien</span>
                       </div>
                       <button type="button" id="btn-toggle-categories" class="settings-pill-btn settings-pill-btn--toggle" aria-expanded="false" aria-controls="panel-categories">
                         <span>Verwalten</span>
@@ -448,104 +401,51 @@
             <!-- RECHTE SPALTE: Produktlisten, Datensicherung & Feedback -->
             <div class="settings-column">
               <div class="settings-group">
-                <h2 class="settings-group-title">Produktpaket teilen</h2>
+                <h2 class="settings-group-title">Produkte teilen</h2>
                 <div class="settings-surface">
                   <div class="settings-block settings-block--tight">
                     <div class="settings-dual-actions">
-                      <button type="button" id="btn-open-pack-builder" class="btn btn--prominent settings-dual-btn">Neues Paket erstellen</button>
-                      <button type="button" id="btn-trigger-import-pack" class="btn btn--tinted settings-dual-btn">Paket importieren</button>
+                      <button type="button" id="btn-open-pack-builder" class="btn btn--prominent settings-dual-btn">Produkte teilen</button>
+                      <button type="button" id="btn-trigger-import-pack" class="btn btn--tinted settings-dual-btn">Produkte laden</button>
                       <input type="file" id="input-import-pack" accept=".skontio-pack.json,.json,application/json" hidden />
                     </div>
-                    <div class="settings-help-inline">
-                      <button type="button" id="btn-toggle-pack-guide" class="inline-help-link" data-toggle-guide="pack-guide-panel" aria-expanded="false" aria-controls="pack-guide-panel">
-                        <span>Wie funktionieren Produktpakete?</span>
-                        <svg class="inline-help-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-                      </button>
-                      <div id="pack-guide-panel" class="collapsible-panel" aria-hidden="true">
-                        <div class="collapsible-inner">
-                          <p class="help-panel-copy">Stelle eigene Produktpakete aus deinen gescannten Barcodes, Normalpreisen und Produktbildern zusammen (frei benennbar, ohne deine privaten Ausgaben). Du kannst die Datei teilen – andere importieren sie hier direkt in Skontio.</p>
-                        </div>
-                      </div>
-                    </div>
+                    <p class="settings-note">Gib deine gespeicherten Produkte an andere weiter. Deine Ausgaben sind nicht dabei.</p>
                   </div>
                 </div>
               </div>
 
               <div class="settings-group">
-                <h2 class="settings-group-title">Datensicherung</h2>
+                <h2 class="settings-group-title">Daten sichern</h2>
                 <div class="settings-surface">
                   <div class="settings-block settings-block--tight">
                     <div class="settings-dual-actions">
-                      <button type="button" id="btn-export-json" class="btn btn--prominent settings-dual-btn">Backup erstellen</button>
-                      <button type="button" id="btn-trigger-import-json" class="btn btn--tinted settings-dual-btn">Backup laden</button>
+                      <button type="button" id="btn-export-json" class="btn btn--prominent settings-dual-btn">Sichern</button>
+                      <button type="button" id="btn-trigger-import-json" class="btn btn--tinted settings-dual-btn">Wiederherstellen</button>
                       <input type="file" id="input-import-json" accept="application/json,.json" hidden />
                     </div>
-                    <div class="settings-help-inline">
-                      <button type="button" id="btn-toggle-backup-guide" class="inline-help-link" data-toggle-guide="backup-guide-panel" aria-expanded="false" aria-controls="backup-guide-panel">
-                        <span>Wann brauche ich ein Backup?</span>
-                        <svg class="inline-help-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-                      </button>
-                      <div id="backup-guide-panel" class="collapsible-panel" aria-hidden="true">
-                        <div class="collapsible-inner">
-                          <p class="help-panel-copy">Da Skontio deine Daten nur lokal speichert, brauchst du ein Backup beim <strong>Handywechsel</strong> oder vor einem Zurücksetzen. Einfach die Datei sichern (z. B. in iCloud, Google Drive oder per Mail) und auf dem neuen Gerät über <strong>Backup laden</strong> einspielen.</p>
-                        </div>
-                      </div>
-                    </div>
+                    <p class="settings-note">Skontio speichert alles nur auf diesem Gerät. Sichere deine Daten, bevor du das Handy wechselst.</p>
                   </div>
                 </div>
               </div>
 
               <div class="settings-group">
-                <h2 class="settings-group-title">Feedback &amp; Fehler</h2>
+                <h2 class="settings-group-title">Feedback</h2>
                 <div class="settings-surface">
                   <div class="settings-block settings-block--tight">
                     <div class="settings-dual-actions">
-                      <button type="button" id="btn-settings-feedback" class="btn btn--prominent settings-dual-btn">Formular öffnen</button>
+                      <button type="button" id="btn-settings-feedback" class="btn btn--prominent settings-dual-btn">Feedback geben</button>
                       <button type="button" id="btn-copy-diag" class="btn btn--tinted settings-dual-btn">Fehlerbericht kopieren</button>
                     </div>
-                    <div class="settings-help-inline">
-                      <button type="button" id="btn-toggle-feedback-guide" class="inline-help-link" data-toggle-guide="feedback-guide-panel" aria-expanded="false" aria-controls="feedback-guide-panel">
-                        <span>Wofür ist der Fehlerbericht?</span>
-                        <svg class="inline-help-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-                      </button>
-                      <div id="feedback-guide-panel" class="collapsible-panel" aria-hidden="true">
-                        <div class="collapsible-inner">
-                          <p class="help-panel-copy">Wenn etwas nicht klappt, tippe auf <strong>Fehlerbericht kopieren</strong> und füge ihn ins letzte Feld im Formular ein. Enthält nur App-Version, Browser und Fehlermeldungen – keine privaten Einkäufe.</p>
-                        </div>
-                      </div>
-                    </div>
+                    <p class="settings-note">Klappt etwas nicht? Kopiere den Fehlerbericht und füge ihn ins Formular ein. Deine Einkäufe stehen nicht drin.</p>
                   </div>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- Sauber platzierte, hervorgehobene Ko-fi Signatur-Karte am Abschluss der Einstellungen -->
-          <div class="kofi-featured-card kofi-featured-card--banner" id="settings-coffee-card">
-            <div class="kofi-featured-top">
-              <div class="kofi-featured-badge" aria-hidden="true">
-                <svg class="kofi-logo-svg" viewBox="0 0 36 28" width="32" height="25" fill="none">
-                  <path d="M4 5.5C4 4.12 5.12 3 6.5 3h17.8c3.98 0 7.2 3.22 7.2 7.2 0 3.74-2.85 6.82-6.5 7.17V18c0 4.42-3.58 8-8 8h-5c-4.42 0-8-3.58-8-8V5.5Z" fill="#FFFFFF"/>
-                  <path d="M25.2 7.2h-.9v6.2h.9a3.1 3.1 0 1 0 0-6.2Z" fill="#FF6433"/>
-                  <path class="kofi-heart" d="M14.5 19.6c-.28 0-.55-.1-.76-.29-2.85-2.54-4.74-4.47-4.74-6.71 0-1.83 1.43-3.2 3.2-3.2 1.03 0 1.98.5 2.3 1.28.32-.78 1.27-1.28 2.3-1.28 1.77 0 3.2 1.37 3.2 3.2 0 2.24-1.89 4.17-4.74 6.71-.21.19-.48.29-.76.29Z" fill="#FF5E5B"/>
-                </svg>
-              </div>
-              <div class="kofi-featured-copy">
-                <div class="kofi-featured-head">
-                  <h2 class="kofi-featured-title">Kaffee spendieren</h2>
-                  <span class="kofi-tag">Ko-fi</span>
-                </div>
-                <p class="kofi-featured-text">Skontio ist kostenlos und ohne Werbung. Wenn dir die App gefällt, kannst du mir gerne einen Kaffee spendieren.</p>
-              </div>
-            </div>
-            <button type="button" id="btn-settings-coffee" class="btn btn--coffee kofi-featured-btn">
-              <svg class="kofi-logo-svg" viewBox="0 0 36 28" width="24" height="19" fill="none" aria-hidden="true">
-                <path d="M4 5.5C4 4.12 5.12 3 6.5 3h17.8c3.98 0 7.2 3.22 7.2 7.2 0 3.74-2.85 6.82-6.5 7.17V18c0 4.42-3.58 8-8 8h-5c-4.42 0-8-3.58-8-8V5.5Z" fill="#FFFFFF"/>
-                <path d="M25.2 7.2h-.9v6.2h.9a3.1 3.1 0 1 0 0-6.2Z" fill="#FF6433"/>
-                <path class="kofi-heart" d="M14.5 19.6c-.28 0-.55-.1-.76-.29-2.85-2.54-4.74-4.47-4.74-6.71 0-1.83 1.43-3.2 3.2-3.2 1.03 0 1.98.5 2.3 1.28.32-.78 1.27-1.28 2.3-1.28 1.77 0 3.2 1.37 3.2 3.2 0 2.24-1.89 4.17-4.74 6.71-.21.19-.48.29-.76.29Z" fill="#FF5E5B"/>
-              </svg>
-              <span>Kaffee spendieren</span>
-            </button>
+          <div class="support-row" id="settings-coffee-card">
+            <p>Skontio ist kostenlos und ohne Werbung.</p>
+            <button type="button" id="btn-settings-coffee" class="btn btn--coffee">Kaffee spendieren</button>
           </div>
 
           <details class="danger-disclosure danger-disclosure--footer">
@@ -554,14 +454,6 @@
               <svg class="danger-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
             </summary>
             <div class="settings-surface danger-disclosure-list">
-              <div class="settings-item-row">
-                <div class="settings-row-main">
-                  <span class="settings-label">Beispieldaten laden</span>
-                  <span class="settings-sub">Füllt die App kurz zum Ausprobieren</span>
-                </div>
-                <button type="button" id="btn-load-demo" class="settings-pill-btn">Laden</button>
-              </div>
-              <div class="settings-divider"></div>
               <div class="settings-item-row">
                 <div class="settings-row-main">
                   <span class="settings-label">Alle Ausgaben löschen</span>
@@ -612,7 +504,7 @@
         </button>
       </nav>
 
-      <button type="button" id="btn-open-scanner" class="dock-scan-btn" aria-label="Erfassen: Barcode, Bon oder ohne Code">
+      <button type="button" id="btn-open-scanner" class="dock-scan-btn" aria-label="Barcode oder Kassenbon scannen">
         <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M3 7V5a2 2 0 0 1 2-2h2"/>
           <path d="M17 3h2a2 2 0 0 1 2 2v2"/>
@@ -620,72 +512,61 @@
           <path d="M7 21H5a2 2 0 0 1-2-2v-2"/>
           <path d="M8 8v8M12 8v8M16 8v8"/>
         </svg>
+        <span class="dock-scan-label">Scannen</span>
       </button>
     </div>
 
-  <!-- MODAL 1: ERFASSEN-CENTER (BARCODE, BON & OHNE CODE) -->
+  <!-- MODAL 1: SCANNER (erkennt Barcode und Kassenbon selbst) -->
   <div id="modal-scanner" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="scanner-title">
     <div class="sheet sheet-scanner">
       <button type="button" class="sheet-grabber" data-sheet-grabber aria-label="Fenster nach unten wischen zum Schließen"></button>
       <div class="sheet-nav">
         <button type="button" class="btn btn--plain btn--compact" data-close-modal="modal-scanner">Schließen</button>
-        <h2 id="scanner-title" class="t-headline sheet-nav-title">Erfassen</h2>
+        <h2 id="scanner-title" class="t-headline sheet-nav-title">Scannen</h2>
         <span class="sheet-nav-spacer" aria-hidden="true"></span>
       </div>
 
-      <div class="scanner-viewport-wrap">
+      <div id="scanner-viewport" class="scanner-viewport-wrap" data-scan-state="starting">
         <div id="scanner-reader" class="scanner-reader"></div>
-        <div id="scanner-overlay-frame" class="scanner-frame hidden" aria-hidden="true">
-          <div class="scanner-reticle">
-            <div class="scanner-corner tl"></div>
-            <div class="scanner-corner tr"></div>
-            <div class="scanner-corner bl"></div>
-            <div class="scanner-corner br"></div>
-            <div class="scanner-crosshair"></div>
+
+        <div class="scanner-reticle" aria-hidden="true">
+          <div class="scanner-corner tl"></div>
+          <div class="scanner-corner tr"></div>
+          <div class="scanner-corner bl"></div>
+          <div class="scanner-corner br"></div>
+        </div>
+
+        <p id="scanner-hint" class="scanner-hint" role="status" aria-live="polite">Kamera startet…</p>
+
+        <div id="scanner-reading" class="scanner-reading">
+          <span id="receipt-progress-text">Kassenbon wird gelesen…</span>
+          <div id="receipt-progress-bar" class="scanner-reading-track" role="progressbar" aria-label="Fortschritt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div id="receipt-progress-fill" class="scanner-reading-fill"></div>
           </div>
-          <span class="scanner-orient-pill">Quer oder hochkant halten</span>
         </div>
-        <button type="button" id="btn-scanner-torch" class="scanner-torch-btn hidden" aria-label="Taschenlampe umschalten" aria-pressed="false">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
-          </svg>
-        </button>
-        <div id="scanner-status" class="scanner-status">
-          <p>Kamera wird gestartet…</p>
+
+        <div class="scanner-controls">
+          <label class="scanner-side-btn" aria-label="Foto auswählen">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+            <span>Foto</span>
+            <input type="file" id="scanner-file-input" class="visually-hidden-input" accept="image/*" />
+          </label>
+          <button type="button" id="btn-shutter" class="scanner-shutter" aria-label="Aufnehmen"></button>
+          <button type="button" id="btn-scanner-torch" class="scanner-side-btn is-off" aria-label="Licht ein- oder ausschalten" aria-pressed="false">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>
+            <span>Licht</span>
+          </button>
         </div>
       </div>
 
-      <div class="scanner-tools scanner-tools--three">
-        <label class="btn btn--tinted scanner-file-btn">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
-          <span>Foto scannen</span>
-          <input type="file" id="scanner-file-input" accept="image/*" hidden />
-        </label>
-        <button type="button" id="btn-scanner-open-receipt" class="btn btn--tinted" data-open-receipt="true">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 7V5.5A1.5 1.5 0 0 1 5.5 4H7"/>
-            <path d="M17 4h1.5A1.5 1.5 0 0 1 20 5.5V7"/>
-            <path d="M20 17v1.5a1.5 1.5 0 0 1-1.5 1.5H17"/>
-            <path d="M7 20H5.5A1.5 1.5 0 0 1 4 18.5V17"/>
-            <path d="M8 7.5h8v9l-1.3-1-1.3 1-1.4-1-1.4 1-1.3-1-1.3 1v-9Z"/>
-            <path d="M10.2 10.5h3.6"/>
-            <path d="M10.2 13h2.4"/>
-          </svg>
-          <span>Bon scannen</span>
-        </button>
-        <button type="button" id="btn-switch-to-manual" class="btn btn--tinted">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-          <span>Ohne Barcode</span>
-        </button>
-      </div>
+      <button type="button" id="btn-switch-to-manual" class="btn btn--tinted btn--block">Von Hand eintragen</button>
 
-      <details class="demo-barcodes">
-        <summary>Barcode eintippen oder Beispiel testen</summary>
+      <details class="barcode-typing">
+        <summary>Barcode lässt sich nicht scannen?</summary>
         <form id="form-manual-barcode" class="barcode-manual-form">
-          <input type="text" id="input-manual-barcode" class="field" inputmode="numeric" pattern="[0-9]*" placeholder="EAN-Code (z. B. 4008400404127)" autocomplete="off" />
+          <input type="text" id="input-manual-barcode" class="field" inputmode="numeric" pattern="[0-9]*" aria-label="Zahl unter dem Barcode" placeholder="Zahl unter dem Barcode" autocomplete="off" />
           <button type="submit" class="btn btn--prominent">Suchen</button>
         </form>
-        <div class="demo-barcode-chips" id="demo-barcode-chips"></div>
       </details>
     </div>
   </div>
@@ -743,7 +624,7 @@
                   <path d="M4 10a2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 6 0"/>
                   <path d="M5.5 12v8h13v-8"/>
                 </svg>
-                <span id="store-pill-text">Geschäft wählen</span>
+                <span id="store-pill-text">Geschäft</span>
                 <span class="pill-caret" aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
                 </span>
@@ -875,7 +756,7 @@
 
         <div class="form-actions">
           <button type="button" id="btn-delete-entry" class="btn btn--destructive hidden">Löschen</button>
-          <button type="submit" id="btn-save-entry" class="btn btn--prominent btn--block">Sichern</button>
+          <button type="submit" id="btn-save-entry" class="btn btn--prominent btn--block">Speichern</button>
         </div>
       </form>
     </div>
@@ -896,7 +777,7 @@
           <input type="text" id="input-budget-amount" class="currency-input tabular" inputmode="decimal" placeholder="350,00" required />
           <span class="currency-unit">€</span>
         </div>
-        <button type="submit" class="btn btn--prominent btn--block">Budget sichern</button>
+        <button type="submit" class="btn btn--prominent btn--block">Speichern</button>
       </form>
     </div>
   </div>
@@ -1023,75 +904,22 @@
     </div>
   </div>
 
-  <!-- MODAL 7: LOKALER KASSENBON-SCANNER (100 % OFFLINE & PRÜF-CHECKLISTE) -->
+  <!-- MODAL 7: KASSENBON PRÜFEN -->
   <div id="modal-receipt" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="receipt-modal-title">
     <div class="sheet sheet-receipt">
       <button type="button" class="sheet-grabber" data-sheet-grabber aria-label="Fenster nach unten wischen zum Schließen"></button>
       <div class="sheet-nav">
         <button type="button" class="btn btn--plain btn--compact" data-close-modal="modal-receipt">Schließen</button>
         <div class="sheet-nav-center">
-          <h2 id="receipt-modal-title" class="t-headline sheet-nav-title">Kassenbon scannen</h2>
-          <span id="receipt-subtitle" class="sheet-subtitle">100 % lokal auf deinem Gerät</span>
+          <h2 id="receipt-modal-title" class="t-headline sheet-nav-title">Kassenbon prüfen</h2>
         </div>
         <span class="sheet-nav-spacer" aria-hidden="true"></span>
       </div>
 
-      <!-- Schritt 1: Foto aufnehmen / wählen oder Demo & Text einfügen -->
-      <div id="receipt-step-upload" class="receipt-step-upload">
-        <div class="receipt-hero-card">
-          <div class="receipt-hero-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 7V5.5A1.5 1.5 0 0 1 5.5 4H7"/>
-              <path d="M17 4h1.5A1.5 1.5 0 0 1 20 5.5V7"/>
-              <path d="M20 17v1.5a1.5 1.5 0 0 1-1.5 1.5H17"/>
-              <path d="M7 20H5.5A1.5 1.5 0 0 1 4 18.5V17"/>
-              <path d="M8 7.5h8v9l-1.3-1-1.3 1-1.4-1-1.4 1-1.3-1-1.3 1v-9Z"/>
-              <path d="M10.2 10.5h3.6"/>
-              <path d="M10.2 13h2.4"/>
-            </svg>
-          </div>
-          <p class="receipt-hero-copy">Fotografiere deinen Kassenbon oder wähle ein Bild aus. Positionen, Rabatte, Geschäft und Datum werden direkt auf deinem Gerät erkannt.</p>
-        </div>
-
-        <div class="receipt-upload-actions">
-          <label class="btn btn--prominent btn--block receipt-upload-btn" for="receipt-file-input">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-              <circle cx="12" cy="13" r="4"/>
-            </svg>
-            <span>Kassenbon fotografieren oder wählen</span>
-          </label>
-          <input type="file" id="receipt-file-input" accept="image/*" hidden />
-
-          <button type="button" id="btn-receipt-demo" class="btn btn--tinted btn--block">Demo-Kassenbon testen</button>
-        </div>
-
-        <details id="receipt-paste-details" class="receipt-paste-details">
-          <summary>Oder Bon-Text direkt einfügen</summary>
-          <div class="receipt-paste-body">
-            <textarea id="receipt-raw-text" class="field receipt-raw-textarea" rows="5" placeholder="z. B. REWE Markt&#10;G&amp;G H-MLC 1,5%   1,09 B&#10;AKTIONSRABATT   -0,20"></textarea>
-            <button type="button" id="btn-receipt-parse-text" class="btn btn--tinted btn--block">Text auswerten</button>
-          </div>
-        </details>
-      </div>
-
-      <!-- Fortschrittsanzeige während lokaler Texterkennung -->
-      <div id="receipt-progress" class="receipt-progress hidden" aria-live="polite">
-        <div class="receipt-progress-head">
-          <span id="receipt-progress-text" class="receipt-progress-text">Kassenbon wird vorbereitet…</span>
-          <span id="receipt-progress-pct" class="receipt-progress-pct tabular">0 %</span>
-        </div>
-        <div id="receipt-progress-bar" class="receipt-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-          <div id="receipt-progress-fill" class="receipt-progress-fill" style="width: 0%"></div>
-        </div>
-        <p class="receipt-progress-note">Dein Bild verlässt niemals dein Gerät.</p>
-      </div>
-
-      <!-- Schritt 2: Prüf-Checkliste vor dem Speichern -->
-      <div id="receipt-review" class="receipt-review hidden">
+      <div id="receipt-review" class="receipt-review">
         <div class="receipt-review-top">
           <span id="receipt-detected-hint" class="receipt-detected-hint">Erkannte Positionen prüfen</span>
-          <button type="button" id="btn-receipt-rescan" class="inline-help-link"><span>Neuen Bon wählen</span></button>
+          <button type="button" id="btn-receipt-rescan" class="inline-help-link"><span>Nochmal scannen</span></button>
         </div>
 
         <div class="receipt-meta-grid">
@@ -1108,10 +936,10 @@
         <div id="receipt-total-notice" class="receipt-total-notice hidden" role="status"></div>
 
         <div class="receipt-list-toolbar">
-          <span id="receipt-items-count" class="receipt-items-count">0 Positionen</span>
+          <span id="receipt-items-count" class="receipt-items-count">0 Artikel</span>
           <div class="receipt-list-actions">
-            <button type="button" id="btn-receipt-toggle-all" class="inline-help-link"><span>Alle an-/abwählen</span></button>
-            <button type="button" id="btn-receipt-add-item" class="inline-help-link"><span>+ Position</span></button>
+            <button type="button" id="btn-receipt-toggle-all" class="inline-help-link"><span>Alle auswählen</span></button>
+            <button type="button" id="btn-receipt-add-item" class="inline-help-link"><span>Artikel ergänzen</span></button>
           </div>
         </div>
 
@@ -1119,10 +947,10 @@
 
         <div class="receipt-review-footer">
           <div class="receipt-summary-row">
-            <span id="receipt-review-summary" class="receipt-review-summary tabular">0 Artikel gewählt · 0,00 €</span>
+            <span id="receipt-review-summary" class="receipt-review-summary tabular">0 Artikel, 0,00 €</span>
             <span id="receipt-review-savings" class="receipt-review-savings tabular hidden"></span>
           </div>
-          <button type="button" id="btn-receipt-save-all" class="btn btn--prominent btn--block">Alle markierten speichern</button>
+          <button type="button" id="btn-receipt-save-all" class="btn btn--prominent btn--block">Speichern</button>
         </div>
       </div>
     </div>
@@ -1195,7 +1023,7 @@
         <p>Beim Scannen oder Eingeben eines Barcodes sendet die App die Barcode-Nummer an die offene Produktdatenbank <strong>Open Food Facts</strong> (<code>world.openfoodfacts.org</code>), um Produktname, Kategorie und ggf. ein Produktbild abzurufen. Dabei wird technisch bedingt deine IP-Adresse an Open Food Facts übermittelt (Art. 6 Abs. 1 lit. f DSGVO – berechtigtes Interesse an der automatischen Produkterkennung). Wenn du Artikel ohne Barcode erfasst, findet kein Internetzugriff statt.</p>
 
         <h3>5. Freiwilliges Feedback &amp; Unterstützung</h3>
-        <p><strong>Feedback &amp; Fehler (Google Forms):</strong> Erst wenn du aktiv auf „Formular öffnen“ tippst, öffnet sich ein externes Google-Formular. Nur die von dir dort eingegebenen Angaben (sowie optional eingefügte Fehlerberichte ohne Einkaufsdaten) werden über Google an uns übermittelt (Art. 6 Abs. 1 lit. a und f DSGVO).</p>
+        <p><strong>Feedback &amp; Fehler (Google Forms):</strong> Erst wenn du aktiv auf „Feedback geben“ tippst, öffnet sich ein externes Google-Formular. Nur die von dir dort eingegebenen Angaben (sowie optional eingefügte Fehlerberichte ohne Einkaufsdaten) werden über Google an uns übermittelt (Art. 6 Abs. 1 lit. a und f DSGVO).</p>
         <p><strong>Freiwillige Unterstützung (Ko-fi):</strong> Erst wenn du aktiv auf „Kaffee spendieren“ tippst, verlässt du die App und gelangst zu <code>ko-fi.com</code>. Dort gelten die Datenschutzbestimmungen von Ko-fi.</p>
 
         <h3>6. Datensicherung (Backup) &amp; Produktpakete</h3>
@@ -1215,6 +1043,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=37"></script>
+  <script type="module" src="./js/app.js?v=39"></script>
 </body>
 </html>

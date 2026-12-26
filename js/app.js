@@ -44,7 +44,6 @@ import {
   importBackupJSON,
   importStorePackJSON,
   learnReceiptAlias,
-  loadDemoData,
   restoreEntry,
   restoreProduct,
   saveEntry,
@@ -67,9 +66,10 @@ import {
   staggerReveal,
   swapDateLabel
 } from './motion.js';
-import { DEMO_BARCODE_LIST, lookupBarcode } from './openfoodfacts.js';
+import { lookupBarcode } from './openfoodfacts.js';
 import { parseGermanReceiptText, scanReceiptImage } from './receipt.js';
-import { scanBarcodeFromFile, startScanner, stopScanner, toggleTorch } from './scanner.js';
+import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js';
+import { isReadableReceipt } from './recognize.js';
 import {
   computeReceiptReviewSummary,
   computeSummary,
@@ -116,23 +116,16 @@ const state = {
 
   // Receipt Scanner Sheet State
   receipt: {
-    scanning: false,
     scanToken: 0,
     detectedStoreName: '',
     items: [],
     receiptTotal: null,
     basketDiscounts: [],
-    confidence: null,
-    isDemo: false
-  }
+    confidence: null
+  },
+  scanTrigger: null
 };
 
-const MOTION_DESCRIPTIONS = {
-  off: 'Absolut keine Animationen – sofortige Wechsel, Hover nur dezent grau.',
-  normal: 'Ruhige, flüssige Übergänge für Fenster, Navigation und Icons.'
-};
-
-const APPEARANCE_LABELS = { system: 'System', light: 'Hell', dark: 'Dunkel' };
 const MOTION_LABELS = { off: 'Aus', normal: 'An' };
 const ACCENT_LABELS = {
   midnight: 'Nachtblau',
@@ -185,7 +178,6 @@ const els = {
   statSavedPct: document.getElementById('stat-saved-pct'),
   statItemsCount: document.getElementById('stat-items-count'),
   statRegularNote: document.getElementById('stat-regular-note'),
-  savingsRatioFill: document.getElementById('savings-ratio-fill'),
   statRegularTotal: document.getElementById('stat-regular-total'),
 
   budgetTitle: document.getElementById('budget-title'),
@@ -193,7 +185,6 @@ const els = {
   budgetProgressbar: document.getElementById('budget-progressbar'),
   budgetFill: document.getElementById('budget-fill'),
   budgetRemaining: document.getElementById('budget-remaining'),
-  budgetPercent: document.getElementById('budget-percent'),
   btnEditBudget: document.getElementById('btn-edit-budget'),
 
   breakdownViewSegmented: document.getElementById('breakdown-view-segmented'),
@@ -213,13 +204,9 @@ const els = {
 
   // Settings
   appearanceSegmented: document.getElementById('appearance-segmented'),
-  appearanceLabel: document.getElementById('appearance-label'),
   appearanceBtns: document.querySelectorAll('[data-set-appearance]'),
-  accentLabel: document.getElementById('accent-label'),
   swatchBtns: document.querySelectorAll('[data-set-accent]'),
   motionSegmented: document.getElementById('motion-segmented'),
-  motionLabel: document.getElementById('motion-label'),
-  motionDesc: document.getElementById('motion-desc'),
   motionBtns: document.querySelectorAll('[data-set-motion]'),
   btnToggleFavStores: document.getElementById('btn-toggle-fav-stores'),
   panelFavStores: document.getElementById('panel-fav-stores'),
@@ -239,21 +226,12 @@ const els = {
   formAddCustomCat: document.getElementById('form-add-custom-cat'),
   inputCustomCatName: document.getElementById('input-custom-cat-name'),
   settingsCatColors: document.getElementById('settings-cat-colors'),
-  settingsBudgetVal: document.getElementById('settings-budget-val'),
-  btnSettingsBudget: document.getElementById('btn-settings-budget'),
   btnOpenPackBuilder: document.getElementById('btn-open-pack-builder'),
   btnTriggerImportPack: document.getElementById('btn-trigger-import-pack'),
   inputImportPack: document.getElementById('input-import-pack'),
-  btnTogglePackGuide: document.getElementById('btn-toggle-pack-guide'),
-  packGuidePanel: document.getElementById('pack-guide-panel'),
-  btnToggleBackupGuide: document.getElementById('btn-toggle-backup-guide'),
-  backupGuidePanel: document.getElementById('backup-guide-panel'),
-  btnToggleFeedbackGuide: document.getElementById('btn-toggle-feedback-guide'),
-  feedbackGuidePanel: document.getElementById('feedback-guide-panel'),
   btnExportJson: document.getElementById('btn-export-json'),
   btnTriggerImportJson: document.getElementById('btn-trigger-import-json'),
   inputImportJson: document.getElementById('input-import-json'),
-  btnLoadDemo: document.getElementById('btn-load-demo'),
   btnClearEntries: document.getElementById('btn-clear-entries'),
 
   // Product List Builder Modal
@@ -269,15 +247,15 @@ const els = {
 
   // Scanner Modal
   modalScanner: document.getElementById('modal-scanner'),
-  scannerOverlayFrame: document.getElementById('scanner-overlay-frame'),
-  scannerStatus: document.getElementById('scanner-status'),
+  scannerViewport: document.getElementById('scanner-viewport'),
+  scannerReader: document.getElementById('scanner-reader'),
+  scannerHint: document.getElementById('scanner-hint'),
+  btnShutter: document.getElementById('btn-shutter'),
   btnScannerTorch: document.getElementById('btn-scanner-torch'),
   scannerFileInput: document.getElementById('scanner-file-input'),
-  btnScannerOpenReceipt: document.getElementById('btn-scanner-open-receipt'),
   btnSwitchToManual: document.getElementById('btn-switch-to-manual'),
   formManualBarcode: document.getElementById('form-manual-barcode'),
   inputManualBarcode: document.getElementById('input-manual-barcode'),
-  demoBarcodeChips: document.getElementById('demo-barcode-chips'),
 
   // Entry / Product Modal
   modalEntry: document.getElementById('modal-entry'),
@@ -364,18 +342,9 @@ const els = {
 
   // Receipt Scanner Modal
   modalReceipt: document.getElementById('modal-receipt'),
-  receiptStepUpload: document.getElementById('receipt-step-upload'),
-  receiptFileInput: document.getElementById('receipt-file-input'),
-  btnReceiptDemo: document.getElementById('btn-receipt-demo'),
-  receiptPasteDetails: document.getElementById('receipt-paste-details'),
-  receiptRawText: document.getElementById('receipt-raw-text'),
-  btnReceiptParseText: document.getElementById('btn-receipt-parse-text'),
-  receiptProgress: document.getElementById('receipt-progress'),
   receiptProgressText: document.getElementById('receipt-progress-text'),
-  receiptProgressPct: document.getElementById('receipt-progress-pct'),
   receiptProgressBar: document.getElementById('receipt-progress-bar'),
   receiptProgressFill: document.getElementById('receipt-progress-fill'),
-  receiptReview: document.getElementById('receipt-review'),
   receiptDetectedHint: document.getElementById('receipt-detected-hint'),
   btnReceiptRescan: document.getElementById('btn-receipt-rescan'),
   receiptStore: document.getElementById('receipt-store'),
@@ -390,7 +359,6 @@ const els = {
   btnReceiptSaveAll: document.getElementById('btn-receipt-save-all'),
 
   // Top / Global Actions
-  btnOpenReceipt: document.getElementById('btn-open-receipt'),
   btnQuickManual: document.getElementById('btn-quick-manual'),
   btnHeaderScan: document.getElementById('btn-header-scan'),
   btnOpenScanner: document.getElementById('btn-open-scanner'),
@@ -417,12 +385,10 @@ function applyPreferences(settings = getSettings()) {
   // Sync Settings UI controls
   const appIdx = { system: '0', light: '1', dark: '2' };
   if (els.appearanceSegmented) els.appearanceSegmented.dataset.activeIndex = appIdx[appearance] ?? '0';
-  if (els.appearanceLabel) els.appearanceLabel.textContent = APPEARANCE_LABELS[appearance] || 'System';
   els.appearanceBtns.forEach((btn) => {
     btn.setAttribute('aria-pressed', String(btn.dataset.setAppearance === appearance));
   });
 
-  if (els.accentLabel) els.accentLabel.textContent = ACCENT_LABELS[accent] || 'Nachtblau';
   els.swatchBtns.forEach((btn) => {
     const active = btn.dataset.setAccent === accent;
     btn.classList.toggle('active', active);
@@ -431,8 +397,6 @@ function applyPreferences(settings = getSettings()) {
 
   const motIdx = { off: '0', normal: '1' };
   if (els.motionSegmented) els.motionSegmented.dataset.activeIndex = motIdx[motion] ?? '1';
-  if (els.motionLabel) els.motionLabel.textContent = MOTION_LABELS[motion] || 'An';
-  if (els.motionDesc) els.motionDesc.textContent = MOTION_DESCRIPTIONS[motion] || MOTION_DESCRIPTIONS.normal;
   els.motionBtns.forEach((btn) => {
     btn.setAttribute('aria-pressed', String(btn.dataset.setMotion === motion));
   });
@@ -553,11 +517,8 @@ function openModal(modalEl, triggerEl = null) {
 
 async function closeModal(modalEl) {
   if (modalEl === els.modalScanner) {
-    await stopScanner();
-  }
-  if (modalEl === els.modalReceipt) {
     state.receipt.scanToken += 1;
-    state.receipt.scanning = false;
+    await stopScanner();
   }
   if (modalEl === els.modalEntry) {
     state.barcodeLookupToken += 1;
@@ -597,8 +558,8 @@ function renderDashboard({ animate = false, labelTransition = null } = {}) {
   state.displayedSaved = summary.saved;
 
   els.statSavedPct.textContent = summary.saved > 0
-    ? `${formatPercent(summary.savingsRate)} % Rabatt`
-    : '0 % Rabatt';
+    ? `${formatPercent(summary.savingsRate)} %`
+    : '';
   els.statItemsCount.textContent = summary.totalPieces === 1
     ? '1 Artikel'
     : `${summary.totalPieces} Artikel`;
@@ -606,10 +567,8 @@ function renderDashboard({ animate = false, labelTransition = null } = {}) {
   if (summary.saved > 0) {
     els.statRegularNote.classList.remove('hidden');
     els.statRegularTotal.textContent = formatEuro(summary.regular);
-    els.savingsRatioFill.style.width = `${Math.min(100, Math.max(4, summary.savingsRate))}%`;
   } else {
     els.statRegularNote.classList.add('hidden');
-    els.savingsRatioFill.style.width = '0%';
   }
 
   const monthEntries = filterEntriesByPeriod(allEntries, state.anchorDate, 'month');
@@ -624,7 +583,7 @@ function renderDashboard({ animate = false, labelTransition = null } = {}) {
   els.budgetTitle.textContent = state.period === 'month'
     ? 'Monatsbudget'
     : `Monatsbudget (${capMonth})`;
-  els.budgetNumbers.textContent = `${formatEuro(monthSummary.spent)} von ${formatEuro(budget)}`;
+  els.budgetNumbers.textContent = `von ${formatEuro(budget)}`;
   els.budgetFill.style.width = `${clampedWidth.toFixed(1)}%`;
   els.budgetFill.classList.remove('warn', 'over');
   els.budgetRemaining.classList.remove('warn', 'over');
@@ -641,7 +600,6 @@ function renderDashboard({ animate = false, labelTransition = null } = {}) {
     els.budgetRemaining.textContent = `Noch ${formatEuro(remaining)} übrig`;
   }
 
-  els.budgetPercent.textContent = `${Math.round(ratio)} %`;
   els.budgetProgressbar.setAttribute('aria-valuenow', String(Math.round(clampedWidth)));
 
   renderBreakdown({
@@ -722,8 +680,8 @@ function refreshCategoryControls() {
     const totalCustom = customCats.length + customSubs.length;
     if (els.settingsCustomCatCount) {
       els.settingsCustomCatCount.textContent = totalCustom === 1
-        ? `1 eigene · ${CATEGORIES.length} automatisch`
-        : `${totalCustom} eigene · ${CATEGORIES.length} automatisch`;
+        ? `${CATEGORIES.length} Kategorien, dazu 1 eigene`
+        : `${CATEGORIES.length} Kategorien, dazu ${totalCustom} eigene`;
     }
     if (!customCats.length) {
       els.settingsCustomCats.innerHTML = '<span class="settings-desc-note">Noch keine eigenen Hauptkategorien angelegt.</span>';
@@ -808,8 +766,8 @@ function renderSettingsFavoriteStores() {
   const favCount = stores.filter((s) => s.isFavorite).length;
   if (els.settingsFavStoresSummary) {
     els.settingsFavStoresSummary.textContent = favCount === 0
-      ? 'Keine gewählt · stehen beim Scannen oben'
-      : (favCount === 1 ? '1 Favorit · steht beim Scannen oben' : `${favCount} Favoriten · stehen beim Scannen oben`);
+      ? 'Stehen beim Scannen ganz oben'
+      : `${favCount} ausgewählt`;
   }
   els.settingsFavStores.innerHTML = stores
     .map((s) => `
@@ -828,7 +786,6 @@ function renderSettingsFavoriteStores() {
 
 function renderSettingsTab() {
   const settings = getSettings();
-  els.settingsBudgetVal.textContent = formatEuro(settings.monthlyBudget);
   applyPreferences(settings);
   renderSettingsFavoriteStores();
   refreshCategoryControls();
@@ -840,7 +797,7 @@ function updateStoreUI() {
   const barcode = els.entryBarcode.value.trim();
   const store = storeId ? getStoreById(storeId) : null;
 
-  els.storePillText.textContent = store ? store.name : 'Geschäft wählen';
+  els.storePillText.textContent = store ? store.name : 'Geschäft';
 
   const showStar = Boolean(barcode && store);
   els.btnToggleFavorite.classList.toggle('hidden', !showStar);
@@ -1096,9 +1053,7 @@ function openEntryForm({
   updateMoreSummaryPill();
 
   els.btnDeleteEntry.classList.toggle('hidden', !(id || isProductMode));
-  els.btnSaveEntry.textContent = isProductMode
-    ? 'Produkt sichern'
-    : (id ? 'Änderungen sichern' : 'Ausgabe sichern');
+  els.btnSaveEntry.textContent = 'Speichern';
 
   if (!alreadyOpen) {
     openModal(els.modalEntry, triggerEl);
@@ -1185,98 +1140,97 @@ function openProductEditForm(barcode, triggerEl = null) {
   });
 }
 
-// --- Scanner Modal (Origin-Morph from clicked Scan Button!) ---
+// --- Scanner: ein Fenster für Barcode und Kassenbon ---
+const SCAN_HINT = 'Barcode oder Kassenbon ins Bild halten';
+
+/** starting | live | receipt | reading | error */
+function setScanState(name, hint = '') {
+  els.scannerViewport.dataset.scanState = name;
+  if (els.scannerHint.textContent !== hint) els.scannerHint.textContent = hint;
+}
+
 async function openScannerModal(triggerEl = null) {
+  state.scanTrigger = triggerEl;
   els.inputManualBarcode.value = '';
-  els.scannerStatus.innerHTML = '<p>Kamera wird gestartet…</p>';
-  els.scannerStatus.classList.remove('hidden');
-  els.scannerOverlayFrame.classList.add('hidden');
-  els.btnScannerTorch?.classList.add('hidden');
-  els.btnScannerTorch?.setAttribute('aria-pressed', 'false');
   openModal(els.modalScanner, triggerEl);
+  await startCamera();
+}
+
+async function startCamera({ hint = SCAN_HINT, autoReceipt = true } = {}) {
+  els.scannerReader.innerHTML = '';
+  setScanState('starting', 'Kamera startet…');
+  els.btnScannerTorch.classList.add('is-off');
+  els.btnScannerTorch.setAttribute('aria-pressed', 'false');
 
   await startScanner({
     elementId: 'scanner-reader',
-    onDetected: (code) => handleBarcodeFound(code, triggerEl),
-    onTorchSupport: (supported) => {
-      els.btnScannerTorch?.classList.toggle('hidden', !supported);
+    onDetected: (code) => {
+      setScanState('live', 'Barcode erkannt');
+      handleBarcodeFound(code, state.scanTrigger);
     },
-    onStatusChange: (msg, active) => {
-      if (active) {
-        els.scannerStatus.classList.add('hidden');
-        els.scannerOverlayFrame.classList.remove('hidden');
-      } else {
-        els.scannerOverlayFrame.classList.add('hidden');
-        els.scannerStatus.innerHTML = `<p>${escapeHtml(msg)}</p>`;
-        els.scannerStatus.classList.remove('hidden');
-      }
-    }
+    onReceiptProgress: (progress) => {
+      if (progress > 0) setScanState('receipt', 'Kassenbon erkannt, kurz stillhalten');
+      else setScanState('live', hint);
+    },
+    onReceipt: autoReceipt ? (frame) => readReceipt(frame) : null,
+    onTorchSupport: (supported) => els.btnScannerTorch.classList.toggle('is-off', !supported),
+    onStatusChange: (msg, active) => setScanState(active ? 'live' : 'error', active ? hint : msg)
   });
 }
 
-// --- 100 % Local Receipt Scanner Modal ---
-function buildDemoReceiptText() {
-  const now = new Date();
-  const dd = String(now.getDate()).padStart(2, '0');
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const yyyy = now.getFullYear();
-  return [
-    'REWE Markt GmbH',
-    'Hauptstraße 42 · 67360 Lingenfeld',
-    `Datum: ${dd}.${mm}.${yyyy} 14:28  Bon-Nr: 4821`,
-    '--------------------------------',
-    'G&G H-MLC 1,5%              1,09 B',
-    'AKTIONSRABATT              -0,20',
-    'KERRYGOLD BUTTER 250G       3,49 B',
-    'REWE BONUS                 -1,10',
-    '2x BARILLA SPAGHETTI 500G   3,98 B',
-    'SONDERPREIS                -0,80',
-    'BIO BANANEN                 2,19 B',
-    'MEDIAMARKT USB-C KABEL 2M  12,99 A',
-    'COUPON                     -3,00',
-    '--------------------------------',
-    'SUMME EUR                  18,64',
-    'EC-KARTE                   18,64'
-  ].join('\n');
+/** Zeigt das aufgenommene Bild, solange Skontio es auswertet. */
+async function freezeFrame(canvas) {
+  await stopScanner();
+  els.scannerReader.replaceChildren(canvas);
+  setReceiptProgress({ label: 'Bild wird geprüft…', progress: 0.02 });
 }
 
-function resetReceiptUploadStep() {
-  state.receipt.scanToken += 1;
-  state.receipt.scanning = false;
-  state.receipt.items = [];
-  state.receipt.detectedStoreName = '';
-  state.receipt.receiptTotal = null;
-  state.receipt.basketDiscounts = [];
-  state.receipt.confidence = null;
-  state.receipt.isDemo = false;
+/** Auslöser und Foto: erst nach einem Barcode suchen, sonst als Kassenbon lesen. */
+async function identifyImage(canvas) {
+  const token = ++state.receipt.scanToken;
+  await freezeFrame(canvas);
+  const code = await findBarcodeInCanvas(canvas, 'scanner-reader');
+  if (state.receipt.scanToken !== token) return;
+  if (code) handleBarcodeFound(code, state.scanTrigger);
+  else await readReceipt(canvas);
+}
 
-  els.receiptStepUpload?.classList.remove('hidden');
-  els.receiptProgress?.classList.add('hidden');
-  els.receiptReview?.classList.add('hidden');
-  els.receiptTotalNotice?.classList.add('hidden');
-  if (els.receiptFileInput) els.receiptFileInput.value = '';
-  if (els.receiptRawText) els.receiptRawText.value = '';
-  if (els.receiptPasteDetails) els.receiptPasteDetails.open = false;
+async function readReceipt(canvas) {
+  const token = ++state.receipt.scanToken;
+  await freezeFrame(canvas);
+
+  let parsed = null;
+  let failure = 'Nichts erkannt. Geh näher ran und sorge für mehr Licht.';
+  try {
+    parsed = await scanReceiptImage(canvas, {
+      stores: getAllStores(),
+      onProgress: (info) => {
+        if (state.receipt.scanToken === token) setReceiptProgress(info);
+      }
+    });
+  } catch (err) {
+    failure = err?.message || failure;
+  }
+  if (state.receipt.scanToken !== token) return;
+
+  if (!isReadableReceipt(parsed)) {
+    // Danach nur noch per Auslöser, sonst löst dasselbe Bild sofort wieder aus
+    await startCamera({ autoReceipt: false, hint: failure });
+    if (state.receipt.scanToken === token && els.scannerViewport.dataset.scanState === 'error') showToast(failure, { duration: 4000 });
+    return;
+  }
+
+  await closeModal(els.modalScanner);
+  showReceiptReview(parsed);
+  openModal(els.modalReceipt, state.scanTrigger);
 }
 
 function setReceiptProgress(info = {}) {
   const pct = Math.round(Math.max(0, Math.min(1, Number(info.progress) || 0)) * 100);
-  els.receiptStepUpload?.classList.add('hidden');
-  els.receiptReview?.classList.add('hidden');
-  els.receiptProgress?.classList.remove('hidden');
-
-  if (els.receiptProgressText) {
-    els.receiptProgressText.textContent = info.label || 'Kassenbon wird gelesen…';
-  }
-  if (els.receiptProgressPct) {
-    els.receiptProgressPct.textContent = `${pct} %`;
-  }
-  if (els.receiptProgressBar) {
-    els.receiptProgressBar.setAttribute('aria-valuenow', String(pct));
-  }
-  if (els.receiptProgressFill) {
-    els.receiptProgressFill.style.width = `${pct}%`;
-  }
+  setScanState('reading');
+  els.receiptProgressText.textContent = info.label || 'Kassenbon wird gelesen…';
+  els.receiptProgressBar.setAttribute('aria-valuenow', String(pct));
+  els.receiptProgressFill.style.transform = `scaleX(${pct / 100})`;
 }
 
 function updateReceiptReviewSummary() {
@@ -1285,13 +1239,18 @@ function updateReceiptReviewSummary() {
 
   if (els.receiptItemsCount) {
     els.receiptItemsCount.textContent = items.length === 1
-      ? '1 Position'
-      : `${items.length} Positionen`;
+      ? '1 Artikel'
+      : `${items.length} Artikel`;
+  }
+
+  if (els.btnReceiptToggleAll) {
+    const all = items.length > 0 && items.every((it) => it.included !== false);
+    els.btnReceiptToggleAll.firstElementChild.textContent = all ? 'Alle abwählen' : 'Alle auswählen';
   }
 
   if (els.receiptReviewSummary) {
-    const label = summary.totalPieces === 1 ? '1 Artikel gewählt' : `${summary.totalPieces} Artikel gewählt`;
-    els.receiptReviewSummary.textContent = `${label} · ${formatEuro(summary.totalSpent)}`;
+    const label = `${summary.totalPieces} Artikel`;
+    els.receiptReviewSummary.textContent = `${label}, ${formatEuro(summary.totalSpent)}`;
   }
 
   if (els.receiptReviewSavings) {
@@ -1313,7 +1272,7 @@ function updateReceiptReviewSummary() {
     if (state.receipt.receiptTotal != null && summary.selectedCount > 0) {
       const diff = Math.abs(roundMoney(summary.totalSpent - state.receipt.receiptTotal));
       if (diff > 0.05) {
-        notices.push(`Bon-Summe (${formatEuro(state.receipt.receiptTotal)}) weicht von gewählten Positionen (${formatEuro(summary.totalSpent)}) ab – kurz prüfen.`);
+        notices.push(`Auf dem Bon stehen ${formatEuro(state.receipt.receiptTotal)}, ausgewählt sind ${formatEuro(summary.totalSpent)}. Schau kurz, ob ein Artikel fehlt.`);
       }
     }
     if (state.receipt.basketDiscounts?.length) {
@@ -1332,6 +1291,20 @@ function updateReceiptReviewSummary() {
   }
 }
 
+function toggleReceiptItem(card, open = !card.classList.contains('is-open')) {
+  card.classList.toggle('is-open', open);
+  card.querySelector('[data-receipt-toggle]').setAttribute('aria-expanded', String(open));
+  const item = state.receipt.items[Number(card.dataset.receiptIdx)];
+  if (item) item._open = open;
+}
+
+function focusReceiptField(idx, field) {
+  const card = els.receiptItemsList?.querySelector(`[data-receipt-idx="${idx}"]`);
+  if (!card) return;
+  toggleReceiptItem(card, true);
+  card.querySelector(`[data-receipt-field="${field}"]`)?.focus();
+}
+
 function updateReceiptItemCardDiscountUI(card, item) {
   if (!card || !item) return;
   const savings = Math.max(0, roundMoney((item.totalNormalPrice || 0) - (item.totalFinalPrice || 0)));
@@ -1342,7 +1315,7 @@ function updateReceiptItemCardDiscountUI(card, item) {
       ? Math.min(100, Math.max(0, roundPercent((savings / item.totalNormalPrice) * 100)))
       : 0;
     const html = `
-      <span class="receipt-discount-badge">−${formatPercent(pct)} % · ${formatEuro(savings)} gespart</span>
+      <span class="receipt-discount-badge">−${formatPercent(pct)} %, ${formatEuro(savings)} gespart</span>
       ${item.discountNote ? `<span class="receipt-discount-note">${escapeHtml(item.discountNote)}</span>` : ''}
     `;
     if (existingRow) {
@@ -1351,8 +1324,8 @@ function updateReceiptItemCardDiscountUI(card, item) {
       const row = document.createElement('div');
       row.className = 'receipt-item-discount-row';
       row.innerHTML = html;
-      const catsEl = card.querySelector('.receipt-item-cats');
-      if (catsEl) card.insertBefore(row, catsEl);
+      const detailsEl = card.querySelector('.receipt-item-details');
+      if (detailsEl) card.insertBefore(row, detailsEl);
       else card.appendChild(row);
     }
   } else if (existingRow) {
@@ -1360,18 +1333,13 @@ function updateReceiptItemCardDiscountUI(card, item) {
   }
 }
 
-function showReceiptReview(parsed, { isDemo = false } = {}) {
+function showReceiptReview(parsed) {
   const items = Array.isArray(parsed?.items) ? parsed.items.map((it) => ({ ...it })) : [];
   state.receipt.items = items;
   state.receipt.detectedStoreName = parsed?.storeName || '';
   state.receipt.receiptTotal = parsed?.receiptTotal ?? null;
   state.receipt.basketDiscounts = Array.isArray(parsed?.basketDiscounts) ? parsed.basketDiscounts : [];
   state.receipt.confidence = parsed?.confidence ?? null;
-  state.receipt.isDemo = isDemo;
-
-  els.receiptStepUpload?.classList.add('hidden');
-  els.receiptProgress?.classList.add('hidden');
-  els.receiptReview?.classList.remove('hidden');
 
   // Geschäft-Dropdown befüllen (inkl. neu erkanntem Geschäft als Vorschlag)
   const stores = getAllStores();
@@ -1393,15 +1361,9 @@ function showReceiptReview(parsed, { isDemo = false } = {}) {
   }
 
   if (els.receiptDetectedHint) {
-    if (isDemo) {
-      els.receiptDetectedHint.textContent = 'Demo-Bon geladen – prüfe, benenne Kürzel um & speichere';
-    } else if (items.length > 0) {
-      const countTxt = items.length === 1 ? '1 Position' : `${items.length} Positionen`;
-      const storeTxt = parsed?.storeName ? ` · ${parsed.storeName}` : '';
-      els.receiptDetectedHint.textContent = `${countTxt} lokal erkannt${storeTxt}`;
-    } else {
-      els.receiptDetectedHint.textContent = 'Keine Positionen erkannt – manuell ergänzen';
-    }
+    els.receiptDetectedHint.textContent = parsed?.storeName
+      ? `Stimmt alles? ${parsed.storeName}`
+      : 'Stimmt alles?';
   }
 
   renderReceiptReviewList({
@@ -1411,59 +1373,13 @@ function showReceiptReview(parsed, { isDemo = false } = {}) {
   updateReceiptReviewSummary();
 }
 
-async function openReceiptModal(triggerEl = null) {
-  if (els.modalScanner && !els.modalScanner.classList.contains('hidden')) {
-    await closeModal(els.modalScanner);
-  }
-  resetReceiptUploadStep();
-  openModal(els.modalReceipt, triggerEl);
-}
-
-async function handleReceiptFileSelected(file) {
-  if (!file) return;
-  const token = ++state.receipt.scanToken;
-  state.receipt.scanning = true;
-  setReceiptProgress({ label: 'Kassenbon wird vorbereitet…', progress: 0.04 });
-
-  try {
-    const parsed = await scanReceiptImage(file, {
-      stores: getAllStores(),
-      onProgress: (info) => {
-        if (state.receipt.scanToken !== token) return;
-        setReceiptProgress(info);
-      }
-    });
-
-    if (
-      state.receipt.scanToken !== token ||
-      els.modalReceipt?.classList.contains('hidden') ||
-      els.modalReceipt?.dataset.closing === 'true'
-    ) {
-      return;
-    }
-
-    showReceiptReview(parsed, { isDemo: false });
-    if (!parsed.items.length) {
-      showToast('Kein klarer Artikel erkannt – prüfe das Foto oder füge Positionen manuell hinzu.');
-    }
-  } catch (err) {
-    if (state.receipt.scanToken !== token) return;
-    resetReceiptUploadStep();
-    showToast(err?.message || 'Kassenbon konnte nicht ausgewertet werden.');
-  } finally {
-    if (state.receipt.scanToken === token) {
-      state.receipt.scanning = false;
-    }
-  }
-}
-
 async function saveCheckedReceiptItems() {
   const checked = (state.receipt.items || [])
     .map((item, idx) => ({ item, idx }))
     .filter(({ item }) => item && item.included !== false);
 
   if (!checked.length) {
-    showToast('Bitte markiere mindestens eine Position zum Speichern.');
+    showToast('Wähle mindestens einen Artikel aus.');
     return;
   }
 
@@ -1473,14 +1389,12 @@ async function saveCheckedReceiptItems() {
     const totalFinal = roundMoney(Number(item.totalFinalPrice ?? item.finalPrice) || 0);
     const totalNormal = roundMoney(Number(item.totalNormalPrice ?? item.normalPrice) || 0);
     if (!cleanName) {
-      const input = els.receiptItemsList?.querySelector(`[data-receipt-idx="${idx}"] [data-receipt-field="name"]`);
-      input?.focus();
-      showToast(`Bitte gib für Position ${idx + 1} einen Namen ein.`);
+      focusReceiptField(idx, 'name');
+      showToast(`Gib Artikel ${idx + 1} einen Namen.`);
       return;
     }
     if (totalFinal <= 0 && totalNormal <= 0) {
-      const input = els.receiptItemsList?.querySelector(`[data-receipt-idx="${idx}"] [data-receipt-field="finalPrice"]`);
-      input?.focus();
+      focusReceiptField(idx, 'finalPrice');
       showToast(`Bitte gib für „${cleanName}“ einen Preis ein.`);
       return;
     }
@@ -1495,7 +1409,6 @@ async function saveCheckedReceiptItems() {
 
   const date = els.receiptDate?.value || toISODate(new Date());
   const savedEntries = [];
-  let learnedAliases = 0;
 
   for (const { item } of checked) {
     const cleanName = String(item.name || '').trim();
@@ -1539,13 +1452,12 @@ async function saveCheckedReceiptItems() {
 
     // Abkürzungsgedächtnis lokal trainieren (für jede bestätigte oder umbenannte Bon-Zeile)
     if (item.rawName && String(item.rawName).trim().length >= 2) {
-      const learned = learnReceiptAlias(item.rawName, {
+      learnReceiptAlias(item.rawName, {
         name: cleanName,
         categoryId: saved.categoryId,
         subcategoryId: saved.subcategoryId,
         barcode: item.barcode || ''
       });
-      if (learned) learnedAliases += 1;
     }
   }
 
@@ -1564,11 +1476,10 @@ async function saveCheckedReceiptItems() {
   }
 
   const totalSaved = roundMoney(savedEntries.reduce((acc, e) => acc + (e.totalSavings || 0), 0));
-  const countLabel = savedEntries.length === 1 ? '1 Position' : `${savedEntries.length} Positionen`;
-  const savingsSuffix = totalSaved > 0.004 ? ` – ${formatEuro(totalSaved)} gespart` : '';
-  const aliasSuffix = learnedAliases > 0 ? ' · Kürzel gemerkt' : '';
+  const countLabel = savedEntries.length === 1 ? '1 Artikel' : `${savedEntries.length} Artikel`;
+  const savingsSuffix = totalSaved > 0.004 ? `, ${formatEuro(totalSaved)} gespart` : '';
 
-  showToast(`${countLabel} gespeichert${savingsSuffix}${aliasSuffix}`, {
+  showToast(`${countLabel} gespeichert${savingsSuffix}`, {
     actionLabel: 'Rückgängig',
     onAction: () => {
       savedEntries.forEach((e) => deleteEntry(e.id));
@@ -1967,7 +1878,7 @@ function initEvents() {
           unitFinalPrice: entry.unitFinalPrice,
           discountPercent: entry.discountPercent,
           date: entry.date,
-          sourceHint: entry.barcode ? `Barcode ${entry.barcode}` : 'Ohne Barcode',
+          sourceHint: entry.barcode ? `Barcode ${entry.barcode}` : '',
           triggerEl: editBtn
         });
       }
@@ -1977,22 +1888,15 @@ function initEvents() {
     const emptyAction = e.target.closest('[data-empty-action]');
     if (emptyAction) {
       if (emptyAction.dataset.emptyAction === 'scan') openScannerModal(emptyAction);
-      else if (emptyAction.dataset.emptyAction === 'receipt') openReceiptModal(emptyAction);
       else openEntryForm({ triggerEl: emptyAction });
     }
   });
 
   // Top & Floating Actions -> EVERY trigger morphs its window cleanly out of itself!
-  els.btnOpenReceipt?.addEventListener('click', (e) => openReceiptModal(e.currentTarget));
-  els.btnScannerOpenReceipt?.addEventListener('click', (e) => {
-    const origin = els.btnOpenScanner?.offsetParent ? els.btnOpenScanner : e.currentTarget;
-    openReceiptModal(origin);
-  });
   els.btnQuickManual.addEventListener('click', (e) => openEntryForm({ triggerEl: e.currentTarget }));
   els.btnHeaderScan?.addEventListener('click', (e) => openScannerModal(e.currentTarget));
   els.btnOpenScanner.addEventListener('click', (e) => openScannerModal(e.currentTarget));
   els.btnEditBudget.addEventListener('click', (e) => openBudgetModal(e.currentTarget));
-  els.btnSettingsBudget.addEventListener('click', (e) => openBudgetModal(e.currentTarget));
 
   // Settings Controls (Appearance, Accent, Motion, Launch Screen)
   els.appearanceBtns.forEach((btn) => {
@@ -2392,31 +2296,10 @@ function initEvents() {
     closeModal(topModal);
   });
 
-  // 100 % Local Receipt Scanner Events
-  els.receiptFileInput?.addEventListener('change', (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (file) handleReceiptFileSelected(file);
-  });
-
-  els.btnReceiptDemo?.addEventListener('click', () => {
-    const parsed = parseGermanReceiptText(buildDemoReceiptText(), { stores: getAllStores() });
-    showReceiptReview(parsed, { isDemo: true });
-  });
-
-  els.btnReceiptParseText?.addEventListener('click', () => {
-    const raw = els.receiptRawText?.value.trim() || '';
-    if (!raw) {
-      showToast('Bitte füge zuerst Bon-Text ein.');
-      els.receiptRawText?.focus();
-      return;
-    }
-    const parsed = parseGermanReceiptText(raw, { stores: getAllStores() });
-    showReceiptReview(parsed, { isDemo: false });
-  });
-
-  els.btnReceiptRescan?.addEventListener('click', () => {
-    resetReceiptUploadStep();
+  // Kassenbon prüfen
+  els.btnReceiptRescan?.addEventListener('click', async () => {
+    await closeModal(els.modalReceipt);
+    openScannerModal(state.scanTrigger);
   });
 
   els.btnReceiptToggleAll?.addEventListener('click', () => {
@@ -2453,9 +2336,12 @@ function initEvents() {
     });
     renderReceiptReviewList({ container: els.receiptItemsList, items: state.receipt.items });
     updateReceiptReviewSummary();
-    const lastIdx = state.receipt.items.length - 1;
-    const newInput = els.receiptItemsList?.querySelector(`[data-receipt-idx="${lastIdx}"] [data-receipt-field="name"]`);
-    newInput?.focus();
+    focusReceiptField(state.receipt.items.length - 1, 'name');
+  });
+
+  els.receiptItemsList?.addEventListener('click', (e) => {
+    const card = e.target.closest('[data-receipt-toggle]')?.closest('[data-receipt-idx]');
+    if (card) toggleReceiptItem(card);
   });
 
   els.receiptItemsList?.addEventListener('input', (e) => {
@@ -2470,6 +2356,7 @@ function initEvents() {
     const field = fieldEl.dataset.receiptField;
     if (field === 'name') {
       item.name = fieldEl.value;
+      card.querySelector('[data-receipt-title]').textContent = item.name.trim() || 'Neuer Artikel';
       const hintEl = card.querySelector(`[data-receipt-alias-hint="${idx}"]`);
       if (hintEl && item.rawName) {
         const renamed = item.name.trim().toLowerCase() !== item.rawName.trim().toLowerCase();
@@ -2480,7 +2367,7 @@ function initEvents() {
           hintEl.textContent = `Kürzel erkannt: „${item.rawName}“`;
           hintEl.className = 'receipt-alias-hint receipt-alias-hint--matched';
         } else {
-          hintEl.textContent = `Bon-Kürzel: „${item.rawName}“ · Umbenennen merkt es lokal`;
+          hintEl.textContent = `So steht es auf dem Bon`;
           hintEl.className = 'receipt-alias-hint';
         }
       }
@@ -2533,6 +2420,7 @@ function initEvents() {
       item.discountPercent = item.totalNormalPrice > 0 && item.totalSavings > 0
         ? Math.min(100, Math.max(0, roundPercent((item.totalSavings / item.totalNormalPrice) * 100)))
         : 0;
+      card.querySelector('[data-receipt-price]').textContent = formatEuro(item.totalFinalPrice || 0);
       updateReceiptItemCardDiscountUI(card, item);
       updateReceiptReviewSummary();
     }
@@ -2605,20 +2493,15 @@ function initEvents() {
     e.target.value = '';
     if (!file) return;
     try {
-      const code = await scanBarcodeFromFile(file, 'scanner-reader');
-      handleBarcodeFound(code, els.btnOpenScanner);
-    } catch (err) {
-      showToast(err.message || 'Kein Barcode im Foto erkannt.');
+      await identifyImage(await photoToCanvas(file));
+    } catch {
+      showToast('Dieses Bild lässt sich nicht öffnen. Wähle ein anderes.');
     }
   });
 
-  els.demoBarcodeChips.innerHTML = DEMO_BARCODE_LIST.map(
-    (item) => `<button type="button" class="demo-chip" data-demo-ean="${item.barcode}">${escapeHtml(item.name.split(' ').slice(0, 2).join(' '))}</button>`
-  ).join('');
-
-  els.demoBarcodeChips.addEventListener('click', (e) => {
-    const chip = e.target.closest('[data-demo-ean]');
-    if (chip) handleBarcodeFound(chip.dataset.demoEan, els.btnHeaderScan?.offsetParent ? els.btnHeaderScan : els.btnOpenScanner);
+  els.btnShutter.addEventListener('click', () => {
+    const frame = captureFrame();
+    if (frame) identifyImage(frame);
   });
 
   // Custom Product Photo
@@ -2910,7 +2793,7 @@ function initEvents() {
     saveSettings({ monthlyBudget: roundMoney(amount) });
     await closeModal(els.modalBudget);
     renderAll();
-    pulsePop(document.getElementById('budget-panel'), getMotionSetting());
+    pulsePop(els.btnEditBudget, getMotionSetting());
     showToast(`Monatsbudget auf ${formatEuro(amount)} gesetzt`);
   });
 
@@ -3043,7 +2926,7 @@ function initEvents() {
     const valEl = bar.querySelector('.quick-qty-val');
     const confirmBtn = bar.querySelector('.quick-qty-confirm');
     if (valEl) valEl.textContent = `${qty}×`;
-    if (confirmBtn) confirmBtn.textContent = `Erfassen · ${formatEuro(roundMoney(unitPrice * qty))}`;
+    if (confirmBtn) confirmBtn.textContent = `Eintragen für ${formatEuro(roundMoney(unitPrice * qty))}`;
   }
 
   els.productsList.addEventListener('click', (e) => {
@@ -3244,7 +3127,7 @@ function initEvents() {
         const thumb = p.imageUrl
           ? `<div class="pack-pick-thumb"><img src="${escapeHtml(p.imageUrl)}" alt="" /></div>`
           : `<div class="pack-pick-thumb" style="background: color-mix(in srgb, ${main.color} 15%, transparent); color: ${main.color};">${renderIcon(main.icon, { size: 18 })}</div>`;
-        const catMeta = sub ? `${main.label} · ${sub.label}` : main.label;
+        const catMeta = sub ? sub.label : main.label;
         const metaParts = [st ? st.name : catMeta];
         if (pref.normalPrice != null) metaParts.push(formatEuro(pref.normalPrice));
 
@@ -3254,7 +3137,7 @@ function initEvents() {
             ${thumb}
             <div class="pack-pick-info">
               <div class="pack-pick-name">${escapeHtml(p.name)}</div>
-              <div class="pack-pick-meta">${escapeHtml(metaParts.join(' · '))}</div>
+              <div class="pack-pick-meta">${escapeHtml(metaParts.join(', '))}</div>
             </div>
           </label>
         `;
@@ -3390,14 +3273,6 @@ function initEvents() {
     }
   });
 
-  els.btnLoadDemo.addEventListener('click', () => {
-    loadDemoData();
-    state.anchorDate = new Date();
-    state.openCategories.add('lebensmittel');
-    renderAll({ animate: true });
-    showToast('Beispieldaten geladen');
-  });
-
   els.btnClearEntries.addEventListener('click', () => {
     if (window.confirm('Wirklich alle gespeicherten Ausgaben löschen? (Deine Produkte, Fotos und Geschäfte bleiben erhalten.)')) {
       clearAllEntries();
@@ -3434,7 +3309,7 @@ function initPlatformAdaptation() {
         return;
       }
       if (state.tab !== 'dashboard') {
-        switchTab('dashboard');
+        setActiveTab('dashboard');
       }
     });
   }

@@ -18,8 +18,9 @@
 import { detectCategory } from './categories.js';
 import { getAllStores, findReceiptAlias, getProductByBarcode } from './db.js';
 
-const TESSERACT_ESM_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.esm.min.js';
-const TESSERACT_UMD_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+// Alle OCR-Dateien liegen in vendor/ (siehe scripts/build-vendor.mjs) – kein Internet nötig
+const TESSERACT_DIR = new URL('../vendor/tesseract', import.meta.url).href;
+const TESSERACT_ESM_URL = `${TESSERACT_DIR}/tesseract.esm.min.js`;
 const DEFAULT_MAX_DIMENSION = 1600;
 const MIN_UPSCALE_WIDTH = 700;
 
@@ -387,66 +388,16 @@ export function registerNativeOcrEngine(handler) {
   nativeOcrHandler = typeof handler === 'function' ? handler : null;
 }
 
-function loadScriptOnce(src) {
-  return new Promise((resolve, reject) => {
-    if (typeof document === 'undefined') {
-      reject(new Error('Kein Browser-DOM zum Laden von Tesseract.js verfügbar.'));
-      return;
-    }
-    const existing = document.querySelector(`script[src="${src}"]`);
-    if (existing) {
-      if (globalThis.Tesseract?.createWorker) {
-        resolve(globalThis.Tesseract);
-        return;
-      }
-      existing.addEventListener('load', () => resolve(globalThis.Tesseract), { once: true });
-      existing.addEventListener('error', () => reject(new Error('Skript konnte nicht geladen werden.')), { once: true });
-      return;
-    }
-
-    const script = document.createElement('script');
-    script.src = src;
-    script.async = true;
-    script.crossOrigin = 'anonymous';
-    script.onload = () => resolve(globalThis.Tesseract);
-    script.onerror = () => {
-      script.remove();
-      reject(new Error('Tesseract.js konnte nicht geladen werden.'));
-    };
-    document.head.appendChild(script);
-  });
-}
-
 async function loadTesseract() {
-  if (globalThis.Tesseract?.createWorker) {
-    return globalThis.Tesseract;
-  }
-  if (cachedTesseractPromise) {
-    return cachedTesseractPromise;
-  }
-
-  cachedTesseractPromise = (async () => {
-    // 1. Natives ES-Modul bevorzugen (sauber ohne globale Verschmutzung)
-    try {
-      const mod = await import(TESSERACT_ESM_URL);
+  if (!cachedTesseractPromise) {
+    cachedTesseractPromise = import(TESSERACT_ESM_URL).then((mod) => {
       const createWorker = mod?.createWorker || mod?.default?.createWorker;
-      if (typeof createWorker === 'function') {
-        return { createWorker };
+      if (typeof createWorker !== 'function') {
+        throw new Error('Texterkennung konnte nicht geladen werden.');
       }
-    } catch {
-      // Fallback auf UMD-Bundle (tesseract.min.js)
-    }
-
-    // 2. Fallback: klassisches UMD-Skript (window.Tesseract)
-    const umd = await loadScriptOnce(TESSERACT_UMD_URL);
-    if (umd && typeof umd.createWorker === 'function') {
-      return umd;
-    }
-
-    throw new Error(
-      'Texterkennung konnte nicht geladen werden. Beim ersten Kassenbon-Scan wird einmalig eine Internetverbindung für das deutsche Sprachpaket benötigt.'
-    );
-  })();
+      return { createWorker };
+    });
+  }
 
   try {
     return await cachedTesseractPromise;
@@ -538,6 +489,11 @@ export async function recognizeTextFromCanvas(canvas, options = {}) {
   let worker = null;
   try {
     worker = await tesseract.createWorker(lang, 1, {
+      workerPath: `${TESSERACT_DIR}/worker.min.js`,
+      workerBlobURL: false,
+      corePath: TESSERACT_DIR,
+      langPath: TESSERACT_DIR,
+      gzip: true,
       logger: (m) => {
         if (m && m.status) {
           emit(m.status, m.progress ?? 0);
@@ -545,21 +501,25 @@ export async function recognizeTextFromCanvas(canvas, options = {}) {
       }
     });
 
-    // PSM 4 (einspaltige Zeilen variabler Größe) ist optimal für Kassenbons
-    try {
-      await worker.setParameters({
-        tessedit_pageseg_mode: '4',
-        preserve_interword_spaces: '1'
-      });
-    } catch {
-      // Optional – nicht in allen Builds erforderlich
-    }
+    // PSM 6 hält Artikel und Preis in einer Zeile. PSM 4 verliert auf breiten Bons die Preisspalte
+    // und dient nur als zweiter Versuch, wenn kaum Preise gefunden wurden.
+    const read = async (mode) => {
+      await worker.setParameters({ tessedit_pageseg_mode: mode, preserve_interword_spaces: '1' });
+      const { data } = await worker.recognize(canvas);
+      const readText = String(data?.text || '');
+      return {
+        text: readText,
+        prices: (readText.match(/\d+[.,]\d{2}(?!\d)/g) || []).length,
+        confidence: Number.isFinite(data?.confidence) ? Math.round(data.confidence * 10) / 10 : null
+      };
+    };
 
-    const result = await worker.recognize(canvas);
-    const text = String(result?.data?.text || '');
-    const confidence = Number.isFinite(result?.data?.confidence)
-      ? Math.round(result.data.confidence * 10) / 10
-      : null;
+    let best = await read('6');
+    if (best.prices < 3) {
+      const second = await read('4');
+      if (second.prices > best.prices) best = second;
+    }
+    const { text, confidence } = best;
 
     return {
       text,
