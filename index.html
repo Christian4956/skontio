@@ -23,7 +23,7 @@
       if (paper) document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => { meta.content = paper; });
     } catch { /* unlesbare Einstellungen: es bleibt bei Hell */ }
   </script>
-  <link rel="stylesheet" href="./styles.css?v=59" />
+  <link rel="stylesheet" href="./styles.css?v=63" />
   <!-- Fallback-Bibliothek für ältere Browser ohne WASM/BarcodeDetector -->
   <script src="./vendor/html5-qrcode.min.js" defer></script>
 </head>
@@ -549,6 +549,28 @@
     <button type="button" class="postit-zu" data-close-modal="postit-loeschen" aria-label="Zettel schließen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
   </div>
 
+  <div id="postit-von-hand" class="modal-overlay postit-overlay hidden" data-postit data-ohne-tastatur="true" role="dialog" aria-modal="true" aria-labelledby="postit-von-hand-titel">
+    <div class="postit-halter">
+      <div class="sheet postit">
+        <h2 id="postit-von-hand-titel" class="postit-titel">Von Hand eintragen</h2>
+        <div class="postit-inhalt">
+          <form id="form-von-hand" class="von-hand" novalidate>
+            <input type="text" id="von-hand-name" class="field" placeholder="Was hast du gekauft?" aria-label="Was hast du gekauft?" maxlength="120" autocomplete="off" list="name-suggestions" enterkeyhint="next" />
+            <div class="von-hand-reihe">
+              <div class="currency-input-wrap">
+                <input type="text" id="von-hand-preis" class="currency-input tabular" inputmode="decimal" placeholder="Preis" aria-label="Preis" autocomplete="off" enterkeyhint="done" />
+                <span class="currency-unit">€</span>
+              </div>
+              <select id="von-hand-geschaeft" class="field field-select" aria-label="Geschäft"></select>
+            </div>
+            <button type="submit" class="btn btn--prominent btn--block">Speichern</button>
+            <button type="button" id="btn-von-hand-mehr" class="text-btn">Rabatt, Menge, Datum</button>
+          </form>
+        </div>
+      </div>
+    </div>
+    <button type="button" class="postit-zu" data-close-modal="postit-von-hand" aria-label="Zettel schließen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
   <div id="postit-neuer-zettel" class="modal-overlay postit-overlay hidden" data-postit data-ohne-tastatur="true" role="dialog" aria-modal="true" aria-labelledby="postit-neuer-zettel-titel">
     <div class="postit-halter">
       <div class="sheet postit">
@@ -1076,6 +1098,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=59"></script>
+  <script type="module" src="./js/app.js?v=63"></script>
 </body>
 </html>

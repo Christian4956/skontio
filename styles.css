@@ -3427,3 +3427,30 @@ body:has(.postit-overlay:not(.hidden)) .toast { bottom: calc(var(--safe-bottom) 
 .postit .currency-input-wrap input:not([type="file"]) { background: none; }
 /* Safari zeichnet den Schatten des Halters nur, wenn das Blatt keine eigene Ebene hat */
 .sheet.postit { will-change: auto; }
+
+/* Post-its sind mindestens quadratisch, auch wenn die Tastatur Platz wegnimmt */
+.postit-overlay { --seite: min(100vw - 44px, 372px); }
+.postit-halter { width: var(--seite); min-height: var(--seite); }
+.sheet.postit { flex: 1 1 auto; }
+.postit-inhalt { flex: 1 1 auto; }
+
+/* Offene Tastatur: Der Platz gehört dem Feld, nichts liegt darüber */
+.tastatur-offen { --safe-bottom: 0px; }
+.tastatur-offen #form-entry .form-actions { position: static; }
+.tastatur-offen .postit-overlay { --seite: min(100vw - 44px, 372px, 100dvh - var(--tastatur) - var(--safe-top) - 74px); padding-top: calc(var(--safe-top) + 6px); padding-bottom: 6px; gap: 8px; }
+
+/* Von Hand eintragen */
+.von-hand { display: flex; flex-direction: column; gap: 12px; }
+.von-hand-reihe { display: grid; grid-template-columns: 1fr 1.25fr; gap: 10px; }
+.von-hand-reihe > * { min-width: 0; }
+.von-hand .text-btn { align-self: flex-start; min-height: 44px; margin: 0; padding-top: 8px; }
+.von-hand .field-select { padding-right: 8px; }
+.tastatur-offen .von-hand { gap: 8px; }
+.tastatur-offen .postit-titel { padding-top: 12px; padding-bottom: 6px; }
+.tastatur-offen .postit-inhalt { padding-bottom: 12px; }
+/* Kleines Handy: Das X macht Platz, daneben tippen schließt weiter */
+@media (max-height: 700px) {
+  .tastatur-offen .postit-zu { display: none; }
+  .tastatur-offen .postit-overlay { --seite: min(100vw - 44px, 372px, 100dvh - var(--tastatur) - var(--safe-top) - 12px); }
+}
+.tastatur-offen .modal-overlay .sheet:not(.postit) { padding-bottom: 28px; }

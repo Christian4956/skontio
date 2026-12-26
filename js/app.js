@@ -1,6 +1,6 @@
-import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=59';
-import { initNotice } from './notice.js?v=59';
-import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=59';
+import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=63';
+import { initNotice } from './notice.js?v=63';
+import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=63';
 import {
   CATEGORIES,
   CUSTOM_CATEGORY_COLORS,
@@ -15,7 +15,7 @@ import {
   resolveCategoryHierarchy,
   restoreCustomCategory,
   restoreCustomSubcategory
-} from './categories.js?v=59';
+} from './categories.js?v=63';
 import {
   calcFromFinalPrice,
   calcFromPercent,
@@ -25,7 +25,7 @@ import {
   parseDecimal,
   roundMoney,
   roundPercent
-} from './calculator.js?v=59';
+} from './calculator.js?v=63';
 import {
   addCustomStore,
   setProductPrices,
@@ -57,13 +57,13 @@ import {
   saveSettings,
   toggleFavoriteStore,
   upsertProduct
-} from './db.js?v=59';
-import { renderIcon } from './icons.js?v=59';
-import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=59';
-import { initShopping, tickOffPurchased } from './shopping.js?v=59';
-import { chainLabel, storesForProduct } from './housebrands.js?v=59';
-import { groupStores } from './stores.js?v=59';
-import { catchUp, placeholderName, waitFor, waitingBarcodes } from './nachholen.js?v=59';
+} from './db.js?v=63';
+import { renderIcon } from './icons.js?v=63';
+import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=63';
+import { initShopping, tickOffPurchased } from './shopping.js?v=63';
+import { chainLabel, storesForProduct } from './housebrands.js?v=63';
+import { groupStores } from './stores.js?v=63';
+import { catchUp, placeholderName, waitFor, waitingBarcodes } from './nachholen.js?v=63';
 import {
   animateStretchBubble,
   closeModalToOrigin,
@@ -72,12 +72,12 @@ import {
   pulsePop,
   resolveMotionLevel,
   swapDateLabel
-} from './motion.js?v=59';
-import { closePostit, openPostit } from './postit.js?v=59';
-import { lookupBarcode } from './openfoodfacts.js?v=59';
-import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=59';
-import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=59';
-import { isReadableReceipt } from './recognize.js?v=59';
+} from './motion.js?v=63';
+import { closePostit, openPostit } from './postit.js?v=63';
+import { lookupBarcode } from './openfoodfacts.js?v=63';
+import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=63';
+import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=63';
+import { isReadableReceipt } from './recognize.js?v=63';
 import {
   computeReceiptReviewSummary,
   computeSummary,
@@ -95,7 +95,7 @@ import {
   renderReceiptReviewList,
   renderStorePickerList,
   toISODate
-} from './ui.js?v=59';
+} from './ui.js?v=63';
 
 // --- App State ---
 const state = {
@@ -1369,6 +1369,82 @@ async function catchUpWaiting() {
   }
 }
 
+// Von Hand eintragen: ein Post-it mit dem Nötigsten. Rabatt, Menge und Datum stehen im großen Fenster.
+const quick = {
+  note: document.getElementById('postit-von-hand'),
+  form: document.getElementById('form-von-hand'),
+  name: document.getElementById('von-hand-name'),
+  price: document.getElementById('von-hand-preis'),
+  store: document.getElementById('von-hand-geschaeft'),
+  more: document.getElementById('btn-von-hand-mehr')
+};
+
+function openQuickEntry(triggerEl = null) {
+  quick.form.reset();
+  quick.store.innerHTML = `<option value="">Geschäft</option>${storeOptions(getAllStores())}`;
+  fillNameSuggestions(true);
+  openModal(quick.note, triggerEl);
+  quick.name.focus({ preventScroll: true });
+}
+
+function initQuickEntry() {
+  const draft = () => {
+    const name = quick.name.value.trim();
+    const { matched, categoryId, subcategoryId } = detectCategory({ name });
+    return {
+      name,
+      categoryId: matched ? categoryId : 'sonstiges',
+      subcategoryId: (matched && subcategoryId) || '',
+      storeId: quick.store.value
+    };
+  };
+
+  quick.name.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    e.preventDefault();
+    quick.price.focus();
+  });
+
+  quick.more.addEventListener('click', async () => {
+    const values = draft();
+    const price = parseDecimal(quick.price.value);
+    await closeModal(quick.note);
+    openEntryForm({ ...values, unitNormalPrice: price > 0 ? price : null, triggerEl: els.btnOpenScanner });
+  });
+
+  quick.form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (quick.note.dataset.closing === 'true') return;
+    const values = draft();
+    const price = parseDecimal(quick.price.value);
+    if (!values.name) {
+      showToast('Bitte gib einen Produktnamen ein.');
+      quick.name.focus();
+      return;
+    }
+    if (price === null || price <= 0) {
+      showToast('Bitte gib einen Preis ein.');
+      quick.price.focus();
+      return;
+    }
+    const saved = saveEntry({ ...values, barcode: '', imageUrl: '', ...calcFromPercent(price, 0, 1), date: toISODate(new Date()) });
+    document.activeElement?.blur();
+    await finishNewEntry(saved, quick.note);
+    showToast('Gespeichert');
+    maybeTriggerPeriodicSupportPopup({ reason: 'save' });
+  });
+}
+
+/** Nach dem Speichern: Zettel abhaken, Fenster zu und den Einkauf zeigen. */
+async function finishNewEntry(saved, modal, { isNew = true } = {}) {
+  if (isNew) tickOffPurchased([saved.name], saved.storeId);
+  state.openCategories.add(saved.categoryId);
+  state.openCategories.add(saved.storeId ? `store:${saved.storeId}` : 'store:__none__');
+  await closeModal(modal);
+  showPeriodOf(saved.date);
+  renderAll({ animate: true });
+}
+
 async function handleBarcodeFound(barcode, triggerEl = null) {
   await closeModal(els.modalScanner);
   const lookupToken = ++state.barcodeLookupToken;
@@ -2129,9 +2205,10 @@ function setBreakdownMode(mode) {
 
 // --- Event Wiring ---
 function initEvents() {
+  initQuickEntry();
   document.addEventListener('click', (e) => {
     const manual = e.target.closest('[data-empty-action="manual"]');
-    if (manual) openEntryForm({ triggerEl: manual });
+    if (manual) openQuickEntry(manual);
   });
   document.getElementById('btn-skip-intro').addEventListener('click', () => {
     saveSettings({ introSkipped: true });
@@ -2210,7 +2287,7 @@ function initEvents() {
   });
 
   // Top & Floating Actions -> EVERY trigger morphs its window cleanly out of itself!
-  els.btnQuickManual.addEventListener('click', (e) => openEntryForm({ triggerEl: e.currentTarget }));
+  els.btnQuickManual.addEventListener('click', (e) => openQuickEntry(e.currentTarget));
   els.btnHeaderScan?.addEventListener('click', (e) => openScannerModal(e.currentTarget));
   els.btnOpenScanner.addEventListener('click', (e) => openScannerModal(e.currentTarget));
   els.btnEditBudget.addEventListener('click', (e) => openBudgetModal(e.currentTarget));
@@ -2781,7 +2858,7 @@ function initEvents() {
       ? els.btnOpenScanner
       : (els.btnQuickManual?.offsetParent ? els.btnQuickManual : e.currentTarget);
     await closeModal(els.modalScanner);
-    openEntryForm({ triggerEl: trigger });
+    openQuickEntry(trigger);
   });
 
   els.formManualBarcode.addEventListener('submit', (e) => {
@@ -3081,12 +3158,7 @@ function initEvents() {
     }, { setAsFavorite: state.setStoreAsFavorite });
 
     if (waits) waitFor(barcode);
-    if (!isEdit) tickOffPurchased([saved.name], saved.storeId);
-    state.openCategories.add(saved.categoryId);
-    state.openCategories.add(saved.storeId ? `store:${saved.storeId}` : 'store:__none__');
-    await closeModal(els.modalEntry);
-    showPeriodOf(saved.date);
-    renderAll({ animate: true });
+    await finishNewEntry(saved, els.modalEntry, { isNew: !isEdit });
 
     if (waits) {
       showToast('Gespeichert, der Rest kommt mit Internet');
@@ -3735,6 +3807,11 @@ function initNewDay() {
   });
 }
 
+/** innerHeight schrumpft auf dem iPhone mit, sobald die Seite verschoben ist. Die Höhe der Seite selbst bleibt. */
+function keyboardHeight() {
+  return Math.max(0, Math.round(document.documentElement.clientHeight - window.visualViewport.height));
+}
+
 function initPlatformAdaptation() {
   const platform = detectPlatform();
   document.documentElement.dataset.platform = platform;
@@ -3746,13 +3823,30 @@ function initPlatformAdaptation() {
   if (window.visualViewport) {
     const vv = window.visualViewport;
     let open = false;
+    let lastHeight = 0;
+    let settle = 0;
     const liftAboveKeyboard = () => {
-      const height = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      const height = keyboardHeight();
       const isOpen = height > 80;
+      // Das iPhone schiebt bei Feldern weiter unten die ganze Seite hoch. Hier rückt schon das Fenster, also zurück.
+      if (isOpen && (window.scrollY > 0 || vv.offsetTop > 0)) window.scrollTo(0, 0);
       document.documentElement.style.setProperty('--tastatur', `${isOpen ? height : 0}px`);
-      if (isOpen && !open) requestAnimationFrame(() => document.activeElement?.scrollIntoView({ block: 'nearest' }));
+      document.documentElement.classList.toggle('tastatur-offen', isOpen);
       open = isOpen;
+      // Die Tastatur wächst in Schritten: nach jedem nachrücken, aber nicht beim Scrollen
+      if (isOpen && height !== lastHeight) {
+        requestAnimationFrame(showField);
+        clearTimeout(settle);
+        settle = setTimeout(showField, 160);
+      }
+      lastHeight = isOpen ? height : 0;
     };
+    // Das Feld, in das man tippt, steht immer frei über der Tastatur
+    const showField = () => {
+      const field = document.activeElement;
+      if (field?.matches('input, textarea, select')) field.scrollIntoView({ block: field.closest('.modal-overlay') ? 'center' : 'nearest' });
+    };
+    document.addEventListener('focusin', () => { if (open) requestAnimationFrame(showField); });
     vv.addEventListener('resize', liftAboveKeyboard);
     vv.addEventListener('scroll', liftAboveKeyboard);
   }
@@ -3760,8 +3854,7 @@ function initPlatformAdaptation() {
   // Toast bleibt bei geöffneter iOS/Android-Tastatur sichtbar
   if (window.visualViewport && els.toast) {
     const syncToastKeyboardOffset = () => {
-      const vv = window.visualViewport;
-      const kbHeight = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      const kbHeight = keyboardHeight();
       els.toast.style.bottom = kbHeight > 80 ? `${Math.round(kbHeight + 16)}px` : '';
     };
     window.visualViewport.addEventListener('resize', syncToastKeyboardOffset);
@@ -3814,7 +3907,7 @@ function init() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) catchUpWaiting(); });
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=59').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=63').catch(() => {});
   }
 }
 
