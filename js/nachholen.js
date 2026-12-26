@@ -1,5 +1,5 @@
-import { getEntries, getProductByBarcode, replaceEntries, upsertProduct } from './db.js?v=66';
-import { lookupBarcode, lookupUrls } from './openfoodfacts.js?v=66';
+import { getEntries, getProductByBarcode, replaceEntries, upsertProduct } from './db.js?v=67';
+import { lookupBarcode, lookupUrls } from './openfoodfacts.js?v=67';
 
 /**
  * Ohne Internet gescannt: Der Einkauf ist sofort gespeichert, Name und Bild werden nachgeholt,

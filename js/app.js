@@ -1,6 +1,6 @@
-import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=66';
-import { initNotice } from './notice.js?v=66';
-import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=66';
+import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=67';
+import { initNotice } from './notice.js?v=67';
+import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=67';
 import {
   CATEGORIES,
   CUSTOM_CATEGORY_COLORS,
@@ -15,7 +15,7 @@ import {
   resolveCategoryHierarchy,
   restoreCustomCategory,
   restoreCustomSubcategory
-} from './categories.js?v=66';
+} from './categories.js?v=67';
 import {
   calcFromFinalPrice,
   calcFromPercent,
@@ -25,7 +25,7 @@ import {
   parseDecimal,
   roundMoney,
   roundPercent
-} from './calculator.js?v=66';
+} from './calculator.js?v=67';
 import {
   addCustomStore,
   setProductPrices,
@@ -57,13 +57,13 @@ import {
   saveSettings,
   toggleFavoriteStore,
   upsertProduct
-} from './db.js?v=66';
-import { renderIcon } from './icons.js?v=66';
-import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=66';
-import { initShopping, tickOffPurchased } from './shopping.js?v=66';
-import { chainLabel, storesForProduct } from './housebrands.js?v=66';
-import { groupStores } from './stores.js?v=66';
-import { catchUp, placeholderName, waitFor, waitingBarcodes } from './nachholen.js?v=66';
+} from './db.js?v=67';
+import { renderIcon } from './icons.js?v=67';
+import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=67';
+import { initShopping, tickOffPurchased } from './shopping.js?v=67';
+import { chainLabel, storesForProduct } from './housebrands.js?v=67';
+import { groupStores } from './stores.js?v=67';
+import { catchUp, placeholderName, waitFor, waitingBarcodes } from './nachholen.js?v=67';
 import {
   animateStretchBubble,
   closeModalToOrigin,
@@ -72,12 +72,12 @@ import {
   pulsePop,
   resolveMotionLevel,
   swapDateLabel
-} from './motion.js?v=66';
-import { closePostit, openPostit } from './postit.js?v=66';
-import { lookupBarcode } from './openfoodfacts.js?v=66';
-import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=66';
-import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=66';
-import { isReadableReceipt } from './recognize.js?v=66';
+} from './motion.js?v=67';
+import { closePostit, openPostit } from './postit.js?v=67';
+import { lookupBarcode } from './openfoodfacts.js?v=67';
+import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=67';
+import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=67';
+import { isReadableReceipt } from './recognize.js?v=67';
 import {
   computeReceiptReviewSummary,
   computeSummary,
@@ -95,7 +95,7 @@ import {
   renderReceiptReviewList,
   renderStorePickerList,
   toISODate
-} from './ui.js?v=66';
+} from './ui.js?v=67';
 
 // --- App State ---
 const state = {
@@ -375,7 +375,7 @@ function applyPreferences(settings = getSettings()) {
   root.dataset.theme = appearance;
   root.dataset.motion = motion;
   // Die Uhrzeit-Zeile bekommt dieselbe Papierfarbe, auch wenn hier anders gewählt ist als im Handy
-  const paperColor = { light: '#ffffff', dark: '#24221f' };
+  const paperColor = { light: '#efeeea', dark: '#161512' };
   document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
     const system = meta.media.includes('dark') ? 'dark' : 'light';
     meta.content = paperColor[appearance] || paperColor[system];
@@ -639,7 +639,11 @@ function renderDashboard({ animate = false, labelTransition = null } = {}) {
   }
   els.dateLabel.classList.toggle('is-long', nextLabel.length > 14);
   const isCurrent = isSamePeriod(state.anchorDate, new Date(), state.period);
-  els.dateTodayBtn.classList.toggle('hidden', isCurrent);
+  if (els.dateTodayBtn.classList.contains('hidden') !== isCurrent) {
+    els.dateTodayBtn.classList.toggle('hidden', isCurrent);
+    // „Heute“ nimmt dem Umschalter Platz weg: Markierung neu ausmessen
+    requestAnimationFrame(() => syncStretchIndicators());
+  }
 
   els.statSpent.classList.toggle('lange-summe', summary.spent >= 1000);
   animateEuroValue(els.statSpent, state.displayedSpent, summary.spent);
@@ -3903,20 +3907,8 @@ function preventPageZoom() {
   document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) stop(e); }, { passive: false });
 }
 
-// Papier hinter der Seite: sichtbar, wenn man über Anfang oder Ende hinauszieht. Die Linien laufen dort im selben Raster weiter.
-function initEndlessPaper() {
-  const LINE = 28;
-  const main = document.getElementById('app-main');
-  const paper = document.getElementById('papier');
-  main.addEventListener('scroll', () => {
-    const shift = ((main.scrollTop % LINE) + LINE) % LINE;
-    paper.style.transform = `translate3d(0, ${-shift}px, 0)`;
-  }, { passive: true });
-}
-
 function init() {
   preventPageZoom();
-  initEndlessPaper();
   initPlatformAdaptation();
   initErrorCapture();
   initNewDay();
@@ -3939,7 +3931,7 @@ function init() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) catchUpWaiting(); });
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=66').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=67').catch(() => {});
   }
 }
 

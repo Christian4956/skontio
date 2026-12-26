@@ -1,14 +1,14 @@
 /** Einkaufszettel: aufschreiben, abhaken, beim Scannen von selbst abhaken. */
 
-import { formatEuro, roundMoney } from './calculator.js?v=66';
-import { SUBCATEGORIES, detectCategory } from './categories.js?v=66';
+import { formatEuro, roundMoney } from './calculator.js?v=67';
+import { SUBCATEGORIES, detectCategory } from './categories.js?v=67';
 import {
   addShoppingList, generateId, getAllStores, getEntries, getProductsList, getShoppingList,
   getShoppingLists, saveShoppingList, saveShoppingLists
-} from './db.js?v=66';
-import { storesForProduct } from './housebrands.js?v=66';
-import { groupStores } from './stores.js?v=66';
-import { escapeHtml } from './ui.js?v=66';
+} from './db.js?v=67';
+import { storesForProduct } from './housebrands.js?v=67';
+import { groupStores } from './stores.js?v=67';
+import { escapeHtml } from './ui.js?v=67';
 
 const MAX_SUGGESTIONS = 5;
 const MAX_RESULTS = 20;
@@ -202,7 +202,7 @@ export function initShopping({ showToast, openNote, closeNote }) {
       return `
         <li>
           <button type="button" class="zettel-row" role="checkbox" aria-checked="${item.done}" data-tick="${escapeHtml(item.id)}">
-            <span class="haken" aria-hidden="true"><svg viewBox="0 0 28 28" width="28" height="28" fill="none" stroke-linecap="round" stroke-linejoin="round"><path class="haken-box" d="M5 6.5 22 5.6l.7 16.8L5.7 23z"/><path class="haken-strich" pathLength="1" d="M8.5 13.5l5 6L25 3"/></svg></span>
+            <span class="haken" aria-hidden="true"><svg viewBox="0 0 26 26" width="26" height="26" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect class="haken-box" x="1" y="1" width="24" height="24" rx="7"/><path class="haken-strich" pathLength="1" d="M7.5 13.6l3.8 3.8 7.4-8.4"/></svg></span>
             <span class="zettel-text"><span>${escapeHtml(item.text)}</span></span>
             ${price != null ? `<span class="zettel-preis">${formatEuro(price)}</span>` : ''}
           </button>

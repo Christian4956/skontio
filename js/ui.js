@@ -3,17 +3,17 @@ import {
   getCustomCategories,
   getSubcategoriesFor,
   resolveCategoryHierarchy
-} from './categories.js?v=66';
+} from './categories.js?v=67';
 import {
   formatEuro,
   formatInputMoney,
   formatPercent,
   roundMoney,
   roundPercent
-} from './calculator.js?v=66';
-import { getProductPreferredDefaults, getStoreById } from './db.js?v=66';
-import { renderIcon } from './icons.js?v=66';
-import { groupStores } from './stores.js?v=66';
+} from './calculator.js?v=67';
+import { getProductPreferredDefaults, getStoreById } from './db.js?v=67';
+import { renderIcon } from './icons.js?v=67';
+import { groupStores } from './stores.js?v=67';
 
 export function escapeHtml(str) {
   return String(str || '')
@@ -256,32 +256,13 @@ function renderEntryRowHtml(entry, { groupBy = 'category' } = {}) {
   `;
 }
 
-/** Jedes Geschäft behält immer dieselbe Farbe. */
-function storeColor(id) {
-  let sum = 0;
-  for (const ch of String(id)) sum = (sum * 31 + ch.charCodeAt(0)) % 9973;
-  return CATEGORIES[sum % (CATEGORIES.length - 1)].color;
-}
-
-/** Leere Seite: ein gezeichneter Zettel, der zeigt, was hier einmal steht. */
-function emptyDrawing(kind) {
-  const inside = {
-    bon: '<path d="M30 34h36M30 48h24M66 48h6M30 62h30M66 62h6"/><path d="M30 80h42" stroke-width="5"/>',
-    produkt: '<path d="M32 34v34M38 34v34M46 34v34M51 34v34M59 34v34M64 34v34M72 34v34" stroke-width="3.4"/><path d="M36 80h32"/>'
-  }[kind];
-  return `<svg class="leer-bild" viewBox="0 0 104 116" width="104" height="116" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="leer-blatt" d="M12 10h80v72L70 106H12z"/><path class="leer-ecke" d="M92 82H70v24z"/>${inside}</svg>`;
-}
-
-/** Registerreiter am linken Blattrand: Farbe und Zeichen der Kategorie. */
-function register(color, icon) {
-  return `<span class="register" style="--reg:${escapeHtml(color)}" aria-hidden="true">${icon}</span>`;
-}
+/** Das %-Zeichen aus dem Logo steht überall für „gespart“. */
+const PERCENT_MARK = '<span class="prozent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><circle cx="7" cy="7" r="2.7"/><circle cx="17" cy="17" r="2.7"/><path d="M18.5 5.5l-13 13"/></svg></span>';
 
 export function renderBreakdown({ container, entries, openCategories, groupBy = 'category' }) {
   if (!entries.length) {
     container.innerHTML = `
       <div class="empty-state">
-        ${emptyDrawing('bon')}
         <h3 class="empty-title">Hier steht noch nichts</h3>
         <p class="schritte-text leer-text">Sobald du einen Einkauf speicherst, siehst du hier, wofür du Geld ausgibst.</p>
         <button type="button" class="text-btn text-btn--eng" data-empty-action="manual">Von Hand eintragen</button>
@@ -301,8 +282,6 @@ export function renderBreakdown({ container, entries, openCategories, groupBy = 
         groupsMap.set(storeKey, {
           groupKey: storeKey,
           label: store ? store.name : 'Ohne Geschäft',
-          icon: 'store',
-          color: store ? storeColor(store.id) : '#636366',
           items: [],
           spent: 0,
           saved: 0,
@@ -323,8 +302,6 @@ export function renderBreakdown({ container, entries, openCategories, groupBy = 
         groupsMap.set(key, {
           groupKey: key,
           label: main.label,
-          icon: main.icon,
-          color: main.color,
           items: [],
           spent: 0,
           saved: 0,
@@ -341,27 +318,18 @@ export function renderBreakdown({ container, entries, openCategories, groupBy = 
 
   const groups = Array.from(groupsMap.values()).sort((a, b) => b.spent - a.spent);
 
-  // Der Streifen wächst nur, wenn sich die Anteile wirklich geändert haben
-  const shares = groups.filter((g) => g.spent > 0);
-  const signature = shares.map((g) => `${g.groupKey}=${g.spent}`).join('|');
-  const isNew = container.dataset.anteile !== signature;
-  container.dataset.anteile = signature;
-  const strip = shares.length
-    ? `<div class="anteile${isNew ? ' waechst' : ''}" aria-hidden="true">${shares.map((g) => `<span style="flex-grow:${g.spent};background:${escapeHtml(g.color)}"></span>`).join('')}</div>`
-    : '';
-
-  container.innerHTML = strip + groups.map((g) => {
+  container.innerHTML = groups.map((g) => {
     const isOpen = openCategories.has(g.groupKey);
     const countText = g.pieces === 1 ? '1 Artikel' : `${g.pieces} Artikel`;
 
     return `
       <div class="cat-accordion ${isOpen ? 'open' : ''}" data-cat-group="${escapeHtml(g.groupKey)}">
         <button type="button" class="cat-header" data-toggle-cat="${escapeHtml(g.groupKey)}" aria-expanded="${isOpen}">
-          ${register(g.color, mode === 'store' && g.groupKey !== 'store:__none__' ? escapeHtml(g.label.charAt(0).toUpperCase()) : renderIcon(g.icon, { size: 20 }))}
-          <span class="cat-name"><span>${escapeHtml(g.label)}</span><svg class="cat-pfeil" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5l6 5.5-6 5.5"/></svg></span>
+          <span class="cat-name">${escapeHtml(g.label)}</span>
           <span class="cat-total">${formatEuro(g.spent)}</span>
           <span class="cat-count">${countText}</span>
-          ${g.saved > 0 ? `<span class="cat-saved">${formatEuro(g.saved)} gespart</span>` : ''}
+          ${g.saved > 0 ? `<span class="cat-saved">${PERCENT_MARK}${formatEuro(g.saved)} gespart</span>` : ''}
+          <svg class="cat-pfeil" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
         </button>
         <div class="cat-items-wrap">
           <div class="cat-items">
@@ -489,7 +457,6 @@ export function renderProductsList({
     const hasFilter = Boolean(q || categoryFilter || storeFilter);
     container.innerHTML = `
       <div class="empty-state">
-        ${hasFilter ? '' : emptyDrawing('produkt')}
         <h3 class="empty-title">${hasFilter ? 'Kein Produkt gefunden' : 'Noch keine Produkte gespeichert'}</h3>
         <p class="empty-text">${hasFilter
           ? 'Versuche einen anderen Suchbegriff oder setze den Filter zurück.'
@@ -507,7 +474,7 @@ export function renderProductsList({
 
     const thumbHtml = p.imageUrl
       ? `<div class="product-db-thumb"><img src="${escapeHtml(p.imageUrl)}" alt="" /></div>`
-      : '';
+      : `<div class="product-db-thumb">${renderIcon((sub || main).icon, { size: 22 })}</div>`;
 
     const metaHtml = `<span>${escapeHtml(favStore ? favStore.name : catDisplay)}</span>`;
 
@@ -532,7 +499,6 @@ export function renderProductsList({
         </div>
 
         <div class="product-db-card" data-swipe-surface>
-          ${register(main.color, renderIcon((sub || main).icon, { size: 20 }))}
           <div class="product-db-main-row">
             <button type="button" class="product-db-card-btn" data-edit-product="${escapeHtml(p.barcode)}">
               ${thumbHtml}

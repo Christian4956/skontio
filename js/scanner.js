@@ -9,7 +9,7 @@
  * genauso zuverlässig erkennen wie quer.
  */
 
-import { isProductCode, looksLikeReceipt } from './recognize.js?v=66';
+import { isProductCode, looksLikeReceipt } from './recognize.js?v=67';
 
 const BARCODE_FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'];
 const PONYFILL_URL = new URL('../vendor/barcode/ponyfill.min.js', import.meta.url).href;

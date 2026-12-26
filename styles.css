@@ -1,64 +1,59 @@
 /*
- * Skontio als Notizblock, gedruckt und beschrieben:
- * - Was die App druckt (Preise, Menüs, Knöpfe), steht in der Schrift des Handys (--font).
- * - Was ein Mensch schreibt (Einkaufszettel, Titel der Post-its), steht in Handschrift (--hand).
- * - Eine Linie trennt immer zwei echte Zeilen. Es gibt keine Linien als Hintergrundmuster.
- * - Gelb: das Blatt mit der Summe und der wichtigste Knopf. Rot: Löschen und Budget überschritten. Grün: gespart.
- * - Tintenblau trägt die untere Leiste. Kategorien haben je eine Farbe, überall dieselbe.
- * - Zwei eigene Formen: das Blatt mit umgeknickter Ecke und der Registerreiter am Rand. Sonst ein Radius.
- * - Bewegt wird nur, was sich ändert: Ziffern, Anteile, Häkchen, Zeilen, Seiten.
+ * Skontio, Gestaltung aus Subframe („Prozent“):
+ * - Warmer grauer Boden, darauf weiße Flächen. Schwarze Tinte trägt Schrift, Auswahl und Speichern.
+ * - Gelb nur für Scannen, das %-Zeichen (= gespart), den günstigsten Preis und die Post-its.
+ * - Eine Schrift: Figtree. Keine Schatten und Verläufe außer am Post-it.
+ * Die gültigen Regeln stehen am Ende der Datei im Abschnitt „SUBFRAME“.
  */
 @font-face {
-  font-family: "Playpen Sans";
-  src: url("./vendor/fonts/playpen-sans-latin.woff2") format("woff2");
-  font-weight: 100 800;
+  font-family: "Figtree";
+  src: url("./vendor/fonts/figtree-latin.woff2") format("woff2");
+  font-weight: 300 900;
   font-display: swap;
 }
 
 :root {
   color-scheme: light;
 
-  --bg: #ffffff;
-  --bg-2: #eef3f8;
-  --bg-grouped: #ffffff;
+  --bg: #efeeea;
+  --bg-2: #efeeea;
+  --bg-grouped: #efeeea;
   --bg-cell: #ffffff;
   --bg-elevated: #ffffff;
-  --label: #1b2a52;
-  --label-2: #55617f;
-  --label-3: #7a86a2;
-  --label-4: #bcc7d8;
-  --placeholder: #5f6b88;
-  --separator: #cbdcea;
-  --fill: #d9e4ee;
-  --fill-2: #eef3f8;
+  --label: #1b1a17;
+  --label-2: #5c5951;
+  --label-3: #827d72;
+  --label-4: #c9c5ba;
+  --placeholder: #6b675e;
+  --separator: #dedbd3;
+  --fill: #dedbd3;
+  --fill-2: #efeeea;
 
   /* Markenfarbe aus dem Logo, Schrift darauf immer schwarz */
   --tag: #fbd35a;
-  --auf-gelb: #1b2a52;
+  --auf-gelb: #1b1a17;
   --accent: var(--label);
-  --accent-fill: var(--tag);
-  --accent-fill-hover: var(--tag);
-  --accent-on-fill: var(--auf-gelb);
+  --accent-fill: var(--label);
+  --accent-fill-hover: var(--label);
+  --accent-on-fill: var(--bg-cell);
   --accent-text: var(--label);
   --accent-tint: var(--fill-2);
 
-  --save-text: #1c7048;
+  --save-text: #1b1a17;
   --red-fill: #c4001a;
-  --red-text: #c2122b;
+  --red-text: #b3261e;
   --warn: #9a5b00;
   --warn-text: #7a4700;
   --warn-tint: #fff0cf;
   --coffee-fill: var(--tag);
   --coffee-on-fill: var(--auf-gelb);
-
-  --rand: #f2a5a5;
   --zeile: 28px;
-  --rand-breite: 44px;
+  --rand-breite: 12px;
 
   --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 12px;
-  --radius-pill: 10px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-pill: 12px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -67,8 +62,7 @@
   --space-6: 24px;
   --space-8: 32px;
 
-  --font: -apple-system, BlinkMacSystemFont, "Roboto", "Segoe UI", system-ui, sans-serif;
-  --hand: "Playpen Sans", var(--font);
+  --font: "Figtree", -apple-system, BlinkMacSystemFont, "Roboto", "Segoe UI", system-ui, sans-serif;
   --font-display: var(--font);
   --text-title-2: 1.375rem;
   --text-title-3: 1.25rem;
@@ -90,23 +84,22 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --tag: #e9bd4f;
-  --auf-gelb: #24221f;
-  --bg: #24221f;
-  --bg-2: #34312c;
-  --bg-grouped: #24221f;
-  --bg-cell: #2a2824;
-  --bg-elevated: #2a2824;
-  --label: #f3efe6;
-  --label-2: #bdb6a8;
-  --label-3: #968f82;
-  --label-4: #5f594f;
-  --placeholder: #aaa395;
-  --separator: #3b3833;
-  --fill: #48443c;
-  --fill-2: #34312c;
-  --rand: #8a4f47;
-  --save-text: #7fcf9f;
+  --tag: #fbd35a;
+  --auf-gelb: #1b1a17;
+  --bg: #161512;
+  --bg-2: #161512;
+  --bg-grouped: #161512;
+  --bg-cell: #23211d;
+  --bg-elevated: #23211d;
+  --label: #f6f3ec;
+  --label-2: #b8b3a7;
+  --label-3: #918b7e;
+  --label-4: #57534a;
+  --placeholder: #a39e92;
+  --separator: #3a3731;
+  --fill: #3a3731;
+  --fill-2: #34312b;
+  --save-text: #f6f3ec;
   --red-text: #ff9d8f;
   --warn: #ffb938;
   --warn-text: #ffcb6b;
@@ -115,23 +108,22 @@
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"] {
     color-scheme: dark;
-  --tag: #e9bd4f;
-  --auf-gelb: #24221f;
-    --bg: #24221f;
-    --bg-2: #34312c;
-    --bg-grouped: #24221f;
-    --bg-cell: #2a2824;
-    --bg-elevated: #2a2824;
-    --label: #f3efe6;
-    --label-2: #bdb6a8;
-    --label-3: #968f82;
-    --label-4: #5f594f;
-    --placeholder: #aaa395;
-    --separator: #3b3833;
-    --fill: #48443c;
-    --fill-2: #34312c;
-    --rand: #8a4f47;
-  --save-text: #7fcf9f;
+  --tag: #fbd35a;
+  --auf-gelb: #1b1a17;
+    --bg: #161512;
+    --bg-2: #161512;
+    --bg-grouped: #161512;
+    --bg-cell: #23211d;
+    --bg-elevated: #23211d;
+    --label: #f6f3ec;
+    --label-2: #b8b3a7;
+    --label-3: #918b7e;
+    --label-4: #57534a;
+    --placeholder: #a39e92;
+    --separator: #3a3731;
+    --fill: #3a3731;
+    --fill-2: #34312b;
+  --save-text: #f6f3ec;
     --red-text: #ff9d8f;
     --warn: #ffb938;
     --warn-text: #ffcb6b;
@@ -2620,7 +2612,7 @@ button {
 }
 .view.active, .papier {
   background-color: var(--bg);
-  background-image: linear-gradient(var(--rand), var(--rand));
+  background-image: linear-gradient(transparent, transparent);
   background-repeat: no-repeat;
   background-size: 1px 100%;
   background-position: var(--rand-breite) 0;
@@ -2970,7 +2962,7 @@ button {
  * Oben endet der Text ohne Strich und ohne Verlauf genau unter der Uhrzeit. Das Milchglas vom iPhone kam von
  * farbigen Flächen am oberen Rand (gelbes Startbild, gelbe Kante): dort nur die Papierfarbe verwenden.
  */
-.status-cover { height: var(--safe-top); background: linear-gradient(var(--rand), var(--rand)) calc(max((100vw - 760px) / 2, 0px) + var(--rand-breite)) 0 / 1px 100% no-repeat var(--bg); }
+.status-cover { height: var(--safe-top); background: linear-gradient(transparent, transparent) calc(max((100vw - 760px) / 2, 0px) + var(--rand-breite)) 0 / 1px 100% no-repeat var(--bg); }
 /* Der Schutzstreifen unter der Uhrzeit ist 32px hoch, der Titel muss darunter beginnen */
 :root[data-platform="ios"][data-homescreen] .main-pane { --oben: calc(var(--safe-top) + 28px); }
 /* Marker liegt über dem Papier, aber unter dem Wort */
@@ -3463,7 +3455,6 @@ body:has(.postit-overlay:not(.hidden)) .toast { bottom: calc(var(--safe-bottom) 
 /* =========================================================
    ZEILEN, SCHRIFT UND KNÖPFE: eine Regel für alle Seiten
    ========================================================= */
-.zettel-text, #shopping-input, .postit-titel, .los-gehts { font-family: var(--hand); }
 
 .date-label, .page-large-title { font-size: 1.75rem; line-height: 34px; letter-spacing: -0.02em; }
 .date-label.is-long { font-size: clamp(1.0625rem, 5.2vw, 1.375rem); }
@@ -3617,114 +3608,264 @@ body:has(.postit-overlay:not(.hidden)) .toast { bottom: calc(var(--safe-bottom) 
 .postit-zu { background: #ffffff; color: #1b2a52; }
 
 /* =========================================================
-   FARBFLÄCHEN, FORMEN, BEWEGUNG
+   SUBFRAME: Boden, weiße Flächen, Tinte
    ========================================================= */
-:root { --leiste: #1b2a52; --leiste-text: #c5cde2; --leiste-aktiv: #fbd35a; --knick: #dba92c; --knick-groesse: 30px; }
-:root[data-theme="dark"] { --leiste: #181714; --leiste-text: #bdb6a8; --leiste-aktiv: #e9bd4f; --knick: #b98f2c; }
-@media (prefers-color-scheme: dark) { :root[data-theme="system"] { --leiste: #181714; --leiste-text: #bdb6a8; --leiste-aktiv: #e9bd4f; --knick: #b98f2c; } }
+.view.active, .status-cover { background-image: none; }
+.view.active { padding-right: 24px; }
+.blatt, .breakdown-list:has(> .cat-accordion), .products-list:has(> .product-swipe-row), .products-group-items { background: var(--bg-cell); border-radius: 20px; overflow: hidden; }
+.blatt:empty { display: none; }
 
-/* Das gelbe Blatt: auf die Seite geklebt, über den roten Rand, untere Ecke umgeknickt */
-.rechnung {
-  --label: var(--auf-gelb); --label-2: color-mix(in srgb, var(--auf-gelb) 82%, var(--tag)); --label-3: var(--label-2);
-  --save-text: #14532f; --red-text: #9c0d22; --fill: color-mix(in srgb, var(--auf-gelb) 20%, var(--tag));
-  position: relative; margin: 14px 0 0 -40px; padding: 18px 20px 20px; color: var(--label); background: var(--tag);
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--knick-groesse)), calc(100% - var(--knick-groesse)) 100%, 0 100%);
-}
-.rechnung::after { content: ""; position: absolute; right: 0; bottom: 0; width: var(--knick-groesse); height: var(--knick-groesse); background: linear-gradient(135deg, var(--knick) 50%, transparent 50%); }
-.rechnung-summe .marker { margin: 2px 0 6px; padding: 0; font-size: clamp(2.75rem, 15vw, 3.75rem); line-height: 1.05; }
-.rechnung-summe .marker.lange-summe { font-size: clamp(2.25rem, 12vw, 3.25rem); }
-.rechnung .marker::before { display: none; }
-.rechnung .gespart { font-weight: 600; }
-.budget { margin-top: 18px; }
-.budget-track { height: 18px; }
-.budget-track::before { height: 10px; margin-bottom: -10px; border-radius: 0; }
-.budget-fill, .budget-fill.warn { height: 10px; border-radius: 0; background: var(--label); transition: width 0.6s var(--ease-spring); }
-.budget-fill.over { height: 10px; border-radius: 0; background: var(--red-text); }
-.budget-row--sub { padding-right: 24px; }
+/* Überschriften */
+.page-large-title { font-size: 1.75rem; line-height: 34px; font-weight: 600; letter-spacing: -0.01em; }
+.section-title { padding: 0; font-size: 1.5rem; line-height: 30px; font-weight: 600; letter-spacing: -0.01em; }
+.page-head, .zettel-kopf, #view-products .page-head { height: auto; min-height: 48px; margin-bottom: 12px; }
+
+/* Zeitraum: zurück, Monat, vor, Einstellungen */
+.date-nav { height: 48px; gap: 2px; margin: 0 -10px; }
+.date-nav-center { flex: 0 1 auto; }
+.date-label { font-size: clamp(1.125rem, 5.5vw, 1.375rem); line-height: 28px; font-weight: 600; letter-spacing: 0; }
+.date-label.is-long { font-size: clamp(0.9375rem, 4.6vw, 1.1875rem); }
+.date-nav .icon-circle-btn { width: 44px; height: 48px; margin: 0; padding: 0; align-items: center; }
+.date-nav .btn-settings { margin-left: auto; }
+.period-row { height: auto; gap: 12px; padding-top: 8px; align-items: center; }
+.period-row .btn-today-pill { min-height: 48px; padding: 0; line-height: 48px; font-size: 1rem; }
+
+/* Umschalter: Auswahl in Tinte */
+.segmented, .segmented--compact, .postit .settings-block .segmented { flex: 1; gap: 4px; height: 48px; margin: 0; padding: 4px; border-radius: 14px; background: var(--fill); }
+.segmented button, .postit .settings-block .segmented button, .section-header .segmented button { flex: 1 1 0; min-width: 0; min-height: 40px; height: 40px; padding: 0 4px; line-height: 40px; font-size: 1rem; font-weight: 500; color: var(--label); }
+.segmented button::before, .postit .settings-block .segmented button::before { inset: -4px 0; }
+.segmented button[aria-pressed="true"], .segmented button[aria-selected="true"], .postit .settings-block .segmented button[aria-pressed="true"] { color: var(--bg-cell); font-weight: 600; }
+.segmented-indicator::after, .postit .settings-block .segmented .segmented-indicator::after { inset: 4px 0; height: auto; border-radius: 10px; background: var(--label); }
+
+/* Das %-Zeichen aus dem Logo heißt „gespart“ */
+.prozent { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; background: var(--tag); color: var(--auf-gelb); }
+.prozent svg { width: 11px; height: 11px; }
+
+/* Summe */
+.rechnung { padding-top: 28px; }
+.rechnung-summe { font-size: 1rem; line-height: 22px; }
+.rechnung-summe .marker { margin: 0 0 4px -3px; padding: 0; font-size: clamp(3.25rem, 18.9vw, 4.75rem); line-height: 1.1; letter-spacing: -0.026em; font-weight: 600; }
+.rechnung-summe .marker.lange-summe { font-size: clamp(2.5rem, 14vw, 3.5rem); }
+.marker::before { display: none; }
+.rechnung-klein { font-size: 1rem; line-height: 22px; }
+.gespart { display: flex; align-items: center; gap: 12px; padding-top: 18px; font-size: 1.25rem; line-height: 28px; font-weight: 600; }
+.gespart.hidden { display: none; }
+.gespart .prozent { width: 28px; height: 28px; border-radius: 8px; }
+.gespart .prozent svg { width: 17px; height: 17px; }
+
+/* Budget */
+.budget { display: flex; flex-direction: column; gap: 6px; margin-top: 28px; font-size: 1rem; }
+.budget-row:first-child { font-weight: 400; color: var(--label-2); }
+.budget-edit { font-weight: 500; color: var(--label); }
+.budget-row--sub { flex-wrap: wrap; justify-content: flex-start; align-items: baseline; gap: 2px 8px; font-size: 1.0625rem; }
+.budget-remaining, .budget-remaining.warn, .budget-remaining.over { font-size: 1.5rem; line-height: 30px; font-weight: 600; }
+.budget-remaining { color: var(--label); }
+.budget-track { height: 12px; margin-top: 6px; padding: 0; border-radius: 6px; background: var(--fill); overflow: hidden; }
+.budget-track::before { display: none; }
+.budget-fill, .budget-fill.warn { height: 12px; border-radius: 6px; background: var(--label); transition: width 0.6s var(--ease-spring); }
+.budget-fill.over { height: 12px; border-radius: 6px; background: var(--red-text); }
 
 /* Ziffern rollen wie im Zählwerk */
-.rolle { display: inline-block; height: 1.05em; overflow: hidden; vertical-align: bottom; }
+.rolle { display: inline-block; height: 1.1em; overflow: hidden; vertical-align: bottom; }
 .rolle > span { display: block; }
-.rolle i { display: block; height: 1.05em; line-height: 1.05; font-style: normal; }
+.rolle i { display: block; height: 1.1em; line-height: 1.1; font-style: normal; }
 #stat-saved .rolle, #stat-saved .rolle i { height: 28px; line-height: 28px; }
 
-/* Registerreiter: ragt links aus dem Block */
-.register { position: absolute; left: 0; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 0 9px 9px 0; background: var(--reg); color: #fff; font-size: 1.0625rem; font-weight: 700; line-height: 1; }
-.cat-header .register { left: calc((var(--rand-breite) + 12px) * -1); top: 14px; }
-.cat-header { padding: 11px 0; }
-.cat-name { display: flex; align-items: center; gap: 6px; }
-.cat-name > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.cat-pfeil { flex: none; color: var(--label-3); }
-.anteile { display: flex; gap: 2px; height: 22px; margin: 6px 0 10px; }
-.anteile span { flex: 1 1 0; min-width: 4px; }
-.anteile.waechst { animation: waechst 0.6s var(--ease-spring) both; }
-@keyframes waechst { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+/* Wofür? */
+.dashboard-breakdown { margin-top: 36px; }
+.dashboard-breakdown .section-header { flex-direction: column; align-items: stretch; gap: 14px; margin-bottom: 16px; }
+.dashboard-breakdown .section-header .segmented { flex: none; }
+.cat-accordion { margin: 0; padding: 0 20px; border: 0; }
+.cat-accordion + .cat-accordion .cat-header { border-top: 1px solid var(--separator); }
+.cat-header { grid-template-columns: minmax(0, 1fr) auto 20px; align-items: center; gap: 2px 12px; min-height: 82px; align-content: center; padding: 14px 0; }
+.cat-name { display: block; white-space: normal; font-size: 1.125rem; line-height: 24px; font-weight: 600; }
+.cat-total { font-size: 1.125rem; line-height: 24px; font-weight: 600; white-space: nowrap; }
+.cat-count, .cat-saved { font-size: 1rem; line-height: 22px; color: var(--label-2); }
+.cat-saved { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.cat-pfeil { grid-column: 3; grid-row: 1 / span 2; color: var(--label-2); }
+.cat-name { grid-area: 1 / 1; }
+.cat-total { grid-area: 1 / 2; }
+.cat-count { grid-area: 2 / 1; }
+/* Darf unter den Namen reichen, damit lange Namen in eine Zeile passen */
+.cat-saved { grid-area: 2 / 1 / 3 / 3; justify-self: end; }
+.cat-header:not(:has(.cat-saved)) .cat-total { grid-row: 1 / span 2; }
+.cat-items-wrap { margin: 0; }
+.cat-items { padding: 0; }
+.cat-items .entry-row { padding: 8px 0; }
+.cat-items .entry-row:last-child { padding-bottom: 18px; }
+.entry-name, .item-price-final { font-size: 1rem; }
 
-/* Produkte: Zeile geht bis zum Blattrand, damit der Reiter dort sitzt */
-.product-swipe-row { margin-left: calc((var(--rand-breite) + 12px) * -1); }
-.product-db-card { padding-left: calc(var(--rand-breite) + 12px); background: linear-gradient(var(--rand), var(--rand)) var(--rand-breite) 0 / 1px 100% no-repeat var(--bg); }
-.product-db-card .register { top: 15px; }
-@media (min-width: 700px) {
-  .product-swipe-row { margin: 0; }
-  .product-db-card { padding-left: 48px; background: var(--bg); }
-  .product-db-card .register { border-radius: 9px; }
-}
+/* Einkaufszettel */
+.zettel-reiter { gap: 8px; height: 48px; margin: 0 -24px 20px; padding: 0 24px; border: 0; }
+.reiter { display: inline-flex; align-items: center; height: 48px; padding: 0 16px; border-radius: 12px; background: var(--fill); font-size: 1rem; line-height: 24px; font-weight: 500; color: var(--label); }
+.reiter::before { inset: 0 -4px; }
+.reiter[aria-pressed="true"] { box-shadow: none; background: var(--label); color: var(--bg-cell); font-weight: 600; }
+.reiter small, .reiter[aria-pressed="true"] small { margin-left: 8px; font-size: 1rem; color: inherit; opacity: 0.72; }
+.reiter-neu { background: none; box-shadow: inset 0 0 0 1px var(--label-4); }
+.zettel-leer { padding: 0 0 16px; }
+.zettel-row { width: 100%; min-height: 60px; margin: 0; padding: 12px 20px; gap: 12px; border: 0; font-size: 1.125rem; line-height: 26px; }
+.zettel-liste li + li .zettel-row, .zettel-liste:not(:empty) + .zettel-neu { background-image: linear-gradient(var(--separator), var(--separator)); background-size: calc(100% - 40px) 1px; background-position: 20px 0; background-repeat: no-repeat; }
+.haken { position: static; flex: none; display: block; height: 26px; margin: 0; }
+.haken svg { display: block; }
+.haken-box { stroke: var(--label); stroke-width: 2; transition: fill 0.12s; }
+.haken-strich { stroke: var(--bg-cell); stroke-width: 2.6; }
+[aria-checked="true"] .haken-box { fill: var(--label); }
+[aria-checked="false"] .haken-strich { visibility: hidden; }
+.zettel-preis { font-size: 1rem; }
+.zettel-neu, .zettel-neu:focus-within { height: 68px; margin: 0; padding: 0 12px 0 20px; border: 0; }
+.zettel-neu .btn { min-height: 44px; padding: 0 16px; }
+#shopping-total-row { padding-top: 16px; }
+#shopping-total-row b { white-space: nowrap; }
+#view-shopping > .text-btn { display: block; min-height: 44px; padding: 8px 0; }
+#view-shopping > .text-btn.hidden { display: none; }
+.zettel-vorschlaege { padding-top: 36px; }
+.zettel-vorschlaege .gekauft-suche { height: 52px; margin: 14px 0 16px; }
+.vorschlag { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 0 12px; height: auto; min-height: 73px; padding: 12px 20px; }
+.vorschlag + .vorschlag { background: linear-gradient(var(--separator), var(--separator)) 20px 0 / calc(100% - 40px) 1px no-repeat; }
+.vorschlag::before, .vorschlag:disabled::before { grid-column: 2; grid-row: 1 / span 2; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--fill-2); font-size: 1.375rem; font-weight: 400; }
+.vorschlag:disabled::before { background: none; font-size: 1.125rem; }
+.vorschlag-name { grid-column: 1; grid-row: 1; font-size: 1.125rem; line-height: 24px; font-weight: 600; white-space: normal; }
+.vorschlag-zahl { grid-column: 1; grid-row: 2; font-size: 1rem; line-height: 22px; }
+.gekauft-leer { padding: 0; }
 
-/* Einkaufszettel: Reiter wie an einem Ordner */
-.zettel-reiter { gap: 4px; align-items: flex-end; margin-left: -12px; margin-bottom: 0; height: 52px; border-bottom: 2px solid var(--label); }
-.reiter { height: 42px; padding: 0 14px; line-height: 42px; border-radius: 9px 9px 0 0; background: var(--fill-2); transition: height 0.18s var(--ease-spring), background-color 0.12s; }
-.reiter::before { inset: -6px 0 0; }
-.reiter[aria-pressed="true"] { height: 48px; line-height: 48px; box-shadow: none; background: var(--tag); color: var(--auf-gelb); }
-.reiter[aria-pressed="true"] small { color: inherit; }
-.reiter-neu { background: none; }
-
-/* Abhaken: Der Stift macht das Häkchen und streicht dann durch */
+/* Abhaken: erst das Häkchen, dann der Strich. Neues leuchtet kurz gelb */
 [aria-checked="true"] .zettel-text { text-decoration: none; }
-.zettel-text > span { background: linear-gradient(currentColor, currentColor) 0 56% / 0% 2px no-repeat; }
-[aria-checked="true"] .zettel-text > span { background-size: 100% 2px; }
+.zettel-text > span { background: linear-gradient(currentColor, currentColor) 0 54% / 0% 1.5px no-repeat; }
+[aria-checked="true"] .zettel-text > span { background-size: 100% 1.5px; }
 .gerade-abgehakt .zettel-text > span { animation: durch 0.26s 0.16s ease-out backwards; }
-@keyframes durch { from { background-size: 0% 2px; } }
+@keyframes durch { from { background-size: 0% 1.5px; } }
 .ist-neu { animation: neu 1.1s ease-out; }
-@keyframes neu { from, 35% { background-color: color-mix(in srgb, var(--tag) 70%, transparent); } to { background-color: transparent; } }
+@keyframes neu { from, 35% { background-color: color-mix(in srgb, var(--tag) 60%, transparent); } to { background-color: transparent; } }
 
-/* Untere Leiste und Seitenleiste in Tinte */
-.floating-dock { border-top: 0; background: var(--leiste); }
-.tab { color: var(--leiste-text); }
-.tabbar .tab[aria-current="page"], .tabbar .tab[aria-current="page"] > span { color: var(--leiste-aktiv); }
-.sidebar { background: var(--leiste); border-right: 0; }
-.sidebar .brand-name { color: #fff; }
-.sidebar-item { color: var(--leiste-text); }
-.sidebar-item.active, .sidebar-item[aria-current="page"] { color: var(--leiste-aktiv); }
-.sidebar-indicator { background: rgba(255, 255, 255, 0.1); }
-@media (hover: hover) and (pointer: fine) { .sidebar-item:hover { background: rgba(255, 255, 255, 0.06); } }
+/* Suchen und Filtern */
+.search-field, .products-search-field { min-height: 52px; border-radius: 14px; background-color: var(--bg-cell); }
+.sheet .search-field { background-color: var(--fill-2); }
+.btn-filter-toggle, .btn-filter-toggle[aria-expanded="true"] { min-height: 52px; padding: 0 16px; border-radius: 14px; background: var(--fill); color: var(--label); font-size: 1rem; font-weight: 600; }
+.products-search-row { min-height: 52px; gap: 12px; margin-bottom: 20px; }
+.products-filter-panel.open .products-filter-inner { border: 0; border-radius: 20px; padding: 16px !important; }
+.products-filter-panel.open { margin-bottom: 20px; }
+
+/* Produkte */
+.product-swipe-row, .products-list .product-swipe-row { margin: 0; border: 0; background: var(--bg-cell); }
+.product-db-card, .products-list .product-db-card { padding: 14px 16px; background: var(--bg-cell); }
+.product-swipe-row + .product-swipe-row::before { content: ""; position: absolute; z-index: 3; top: 0; left: 16px; right: 16px; height: 1px; background: var(--separator); }
+.product-db-card-btn, .product-db-main-row { gap: 12px; }
+.product-db-card-btn { min-height: 46px; }
+.product-db-thumb, .product-db-thumb:has(img) { display: flex; width: 44px; height: 44px; border-radius: 12px; background: var(--fill-2); color: var(--label); }
+.product-db-name { font-size: 1.125rem; line-height: 24px; font-weight: 600; padding: 0; }
+.product-db-meta { font-size: 1rem; line-height: 22px; }
+.product-db-right { gap: 12px; }
+.product-db-price { font-size: 1.125rem; font-weight: 600; }
+.product-db-price--fehlt { font-size: 1rem; font-weight: 400; }
+.btn-instant-rebuy, .btn-instant-rebuy[aria-expanded="true"] { margin: 0; border-radius: 12px; background: var(--fill-2); color: var(--label); }
+.btn-instant-rebuy.is-confirmed { background: var(--label); color: var(--bg-cell); }
+.products-group-head { padding: 0 0 10px; }
+.products-group { gap: 0; margin-bottom: 24px; }
+.products-group-title { font-size: 1.25rem; font-weight: 600; }
+.swipe-action-btn { align-items: center; padding-bottom: 0; }
+.swipe-action-edit .wisch-wort { background: none; color: var(--label); font-weight: 600; }
+
+/* Einstellungen */
+.settings-group { gap: 0; }
+.settings-group-title, .settings-column:first-child .settings-group:first-child .settings-group-title { padding: 28px 0 12px; font-size: 1rem; line-height: 24px; font-weight: 600; }
+.settings-column:first-child .settings-group:first-child .settings-group-title { padding-top: 4px; }
+.einstell-zeile { width: 100%; min-width: 0; min-height: 60px; margin: 0; padding: 0 20px; border: 0; gap: 12px; }
+.einstell-zeile + .einstell-zeile { background: linear-gradient(var(--separator), var(--separator)) 20px 0 / calc(100% - 40px) 1px no-repeat; }
+.einstell-zeile .settings-label { font-size: 1.125rem; font-weight: 400; }
+.einstell-pfeil { width: 20px; height: 20px; color: var(--label-2); }
+.ist-rot { color: var(--red-text); }
+.support-row { height: auto; min-height: 0; flex-direction: column; align-items: stretch; gap: 16px; margin-top: 32px; padding: 20px; border: 1px solid var(--separator); border-radius: 20px; }
+.support-row p { font-size: 1.0625rem; line-height: 24px; }
+.settings-legal-footer { justify-content: center; gap: 24px; padding-top: 20px; }
+.legal-footer-link { min-height: 48px; padding: 0; font-size: 1rem; color: var(--label-2); text-decoration: underline; text-underline-offset: 4px; }
+
+/* Knöpfe, Felder, Fenster */
+.btn { min-height: 48px; border-radius: 14px; }
+.btn--block { min-height: 54px; }
+.btn--toolbar { min-height: 44px; border-radius: 12px; font-size: 1rem; }
+.support-row .btn, .toolbar .btn--tinted, .view .fav-store-chip { background: var(--fill); }
+.btn--coffee { background: var(--label); color: var(--bg-cell); font-weight: 600; }
+.fav-star-btn[aria-pressed="true"], .picker-star-btn.is-fav, .fav-store-chip.is-fav { background: var(--label); color: var(--bg-cell); font-weight: 600; }
+.sheet:not(.postit) { border-radius: 20px 20px 0 0; }
+.sheet-drop-card { border-radius: 20px !important; }
+.picker-drawer, .more-options-drawer { border-radius: 14px; }
+.hinweis { margin: 0 0 20px; padding: 16px 20px; border-radius: 20px; background: var(--bg-cell); color: var(--label); }
+.warte { margin-bottom: 20px; border: 0; padding: 14px 20px; border-radius: 14px; background: var(--fill); line-height: 24px; color: var(--label); }
+.ist-guenstig .ladenpreis-feld { background: var(--tag); border-radius: 8px; }
+
+/* Untere Leiste */
+.floating-dock { gap: 6px; padding: 12px 24px calc(max(var(--safe-bottom) - 10px, 8px)); background: var(--bg-cell); border-top: 1px solid var(--separator); }
+.dock-scan-btn { min-height: 64px; gap: 12px; border-radius: 16px; }
+.dock-scan-label { font-size: 1.25rem; font-weight: 600; }
+.tab { gap: 4px; min-height: 52px; font-size: 0.875rem; line-height: 18px; color: var(--label-2); }
+[aria-current="page"] svg .f { fill: currentColor; }
+[aria-current="page"] svg .l { stroke: var(--bg-cell); }
+.sidebar { background: var(--bg-cell); }
+.sidebar-indicator { background: var(--fill-2); border-radius: 12px; }
+@media (max-width: 899px) {
+  .view.active { padding-bottom: calc(186px + var(--safe-bottom)); }
+  .toast { bottom: calc(160px + var(--safe-bottom)); }
+}
+.los-gehts { bottom: calc(156px + var(--safe-bottom)); }
+
+/* Erster Start */
+.schritte { margin-top: 24px; padding: 4px 20px; border-radius: 20px; background: var(--bg-cell); }
+.schritte li { padding: 16px 0 16px 36px; line-height: 24px; }
+.schritte li + li { border-top: 1px solid var(--separator); }
+.schritte li::before { left: 0; width: auto; font-size: 1.125rem; font-weight: 600; }
+.schritte b { font-weight: 600; }
+.schritte-text { margin-top: 0; line-height: 24px; }
+.empty-title { font-size: 1.125rem; }
+.empty-state { padding: 0; }
+.empty-state .leer-text, .empty-text { line-height: 24px; margin-top: 4px; }
 
 /* Drücken: Der Knopf gibt sofort nach */
 .dock-scan-btn, .btn, .reiter, .postit-zu { transition: transform 0.12s ease-out, background-color 0.12s; }
 .dock-scan-btn:active, .btn:active, .postit-zu:active { transform: scale(0.97); opacity: 1; }
 
-/* Hinweis: nicht noch eine gelbe Fläche über dem gelben Blatt */
-.hinweis { margin: 0 0 14px; background: var(--fill-2); color: var(--label); border-radius: var(--radius-md); }
-
-/* Leere Seiten */
-.leer-bild { display: block; margin: 0 0 12px -12px; stroke: var(--auf-gelb); }
-.leer-blatt { fill: var(--tag); stroke: none; }
-.leer-ecke { fill: var(--knick); stroke: none; }
-.zettel-leer { padding: 20px 0 8px; }
-@media (max-width: 380px) { .rechnung { padding-bottom: 34px; } .budget-row--sub { padding-right: 0; } }
-@media (min-width: 900px) { .cat-header .register { border-radius: 9px; } }
-/* Ohne Budget steht „Festlegen“ in der letzten Zeile: Platz für die Ecke lassen */
-.rechnung:has(.ohne-budget) { padding-bottom: 38px; }
-.period-row .btn-today-pill { min-height: 48px; padding: 8px 8px 0; }
-/* Beim Wischen bleiben roter Rand und Reiter liegen, nur Preis und Knopf gehen mit */
-@media (max-width: 699px) {
-  .product-db-card { background-position: calc(var(--rand-breite) - var(--zug, 0px)) 0; transition: transform 0.3s var(--ease-glide), background-position 0.3s var(--ease-glide); }
+/* Post-its: glattes, eckiges Blatt */
+.sheet.postit, :root[data-theme] .sheet.postit {
+  --papier: #ffe48a; --papier-dunkel: #f7d76c;
+  --label: #1b1a17; --label-2: #5a5238; --label-3: #7a7050; --label-4: #cdb565; --placeholder: #6b675e;
+  --fill: #f0cf62; --fill-2: var(--papier-dunkel); --separator: #e3c763; --tag: #fbbf2e; --auf-gelb: #1b1a17; --bg-cell: #fffdf6;
+  --accent-on-fill: #fffdf6; --save-text: #1b1a17; --red-text: #9c1c14;
+  background: var(--papier); color: var(--label);
 }
-.product-db-card .register { transform: translateX(calc(-1 * var(--zug, 0px))); transition: transform 0.3s var(--ease-glide); }
-.is-dragging .product-db-card .register { transition: none; }
-/* Safari malt vom unsichtbaren Häkchen sonst einen Punkt */
-[aria-checked="false"] .haken-strich { visibility: hidden; }
-/* Nach rechts gewischt: Reiter macht Platz für „Bearbeiten“ */
-.product-swipe-row[data-swipe-dir="right"] .register { opacity: 0; }
-.product-swipe-row[data-swipe-dir="right"] .product-db-card { clip-path: inset(0 0 0 46px); }
-/* Lange Beträge: „von …“ rutscht in die nächste Zeile statt abgeschnitten zu werden */
-.budget-row--sub { flex-wrap: wrap; row-gap: 2px; }
+.postit-titel { padding: 24px 24px 8px; font-size: 1.5rem; line-height: 30px; font-weight: 600; }
+.postit-inhalt { padding-left: 24px; padding-right: 24px; }
+.postit .field, .postit .currency-input-wrap, .postit select { min-height: 52px; border: 0; background-color: #ffffff; color: #1b1a17; }
+.postit input:not([type="file"]) { background-color: #ffffff; }
+.postit .currency-input-wrap input:not([type="file"]) { background: none; }
+.postit .fav-store-chip.is-fav { background: var(--label); color: #fffdf6; }
+.postit-zu { color: #1b1a17; }
+.modal-overlay, .postit-overlay { background: rgba(27, 26, 23, 0.5); }
+.postit .ladenpreis-feld input { background: none; }
+
+@media (min-width: 700px) {
+  .products-list:has(> .product-swipe-row), .products-group-items { display: block; }
+}
+@media (min-width: 900px) {
+  .view.active { padding-left: 32px; padding-right: 32px; }
+  .settings-layout { column-gap: 32px; }
+  .settings-column:nth-child(2) .settings-group:first-child .settings-group-title { padding-top: 4px; }
+}
+@media (min-width: 1180px) { .dashboard-layout { gap: 48px; } .dashboard-breakdown { margin-top: 28px; } }
+@media (max-width: 350px) {
+  .view.active { padding-left: 16px; padding-right: 16px; }
+  .zettel-reiter { margin: 0 -16px 20px; padding: 0 16px; }
+  .floating-dock { padding-left: 16px; padding-right: 16px; }
+  .cat-accordion { padding: 0 16px; }
+  .product-db-thumb, .product-db-thumb:has(img) { display: none; }
+  .product-db-right { gap: 8px; }
+  .period-row { gap: 8px; }
+  .date-nav { gap: 0; }
+  .date-nav .icon-circle-btn { width: 40px; }
+  .date-label { font-size: 1.0625rem; }
+  .date-label.is-long { font-size: 0.875rem; }
+  .segmented button, .section-header .segmented button { font-size: 0.9375rem; }
+}
+.date-nav .icon-circle-btn:last-child { margin-right: 0; }
+.sheet.postit { --accent-fill: var(--label); --accent-fill-hover: var(--label); }
+.toolbar #btn-header-scan { background: var(--tag); color: var(--auf-gelb); }
+.currency-input::placeholder { font-weight: 400; }
+.pack-pick-item input[type="checkbox"], .receipt-item-card input[type="checkbox"] { accent-color: var(--label); }
