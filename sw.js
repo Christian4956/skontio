@@ -1,31 +1,35 @@
-const CACHE_NAME = 'skontio-v56';
+const CACHE_NAME = 'skontio-v57';
+// Antworten der Produktdatenbanken, die im Hintergrund geholt wurden (siehe js/nachholen.js)
+const WAITING_CACHE = 'skontio-nachholen';
 const ASSETS = [
   './',
   './index.html',
   './datenschutz.html',
-  './styles.css?v=56',
+  './styles.css?v=57',
   './manifest.webmanifest',
   './assets/icon.svg',
   './assets/icon-192.png',
   './assets/icon-512.png',
   './assets/apple-touch-icon.png',
-  './js/app.js?v=56',
-  './js/config.js?v=56',
-  './js/diagnostics.js?v=56',
-  './js/db.js?v=56',
-  './js/icons.js?v=56',
-  './js/motion.js?v=56',
-  './js/categories.js?v=56',
-  './js/calculator.js?v=56',
-  './js/openfoodfacts.js?v=56',
-  './js/receipt.js?v=56',
-  './js/scanner.js?v=56',
-  './js/shopping.js?v=56',
-  './js/extras.js?v=56',
-  './js/housebrands.js?v=56',
-  './js/notice.js?v=56',
-  './js/recognize.js?v=56',
-  './js/ui.js?v=56',
+  './js/app.js?v=57',
+  './js/config.js?v=57',
+  './js/diagnostics.js?v=57',
+  './js/db.js?v=57',
+  './js/icons.js?v=57',
+  './js/motion.js?v=57',
+  './js/categories.js?v=57',
+  './js/calculator.js?v=57',
+  './js/openfoodfacts.js?v=57',
+  './js/receipt.js?v=57',
+  './js/scanner.js?v=57',
+  './js/shopping.js?v=57',
+  './js/extras.js?v=57',
+  './js/housebrands.js?v=57',
+  './js/stores.js?v=57',
+  './js/nachholen.js?v=57',
+  './js/notice.js?v=57',
+  './js/recognize.js?v=57',
+  './js/ui.js?v=57',
   './vendor/fonts/playpen-sans-latin.woff2',
   './vendor/html5-qrcode.min.js',
   './vendor/barcode/ponyfill.min.js',
@@ -46,9 +50,24 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== WAITING_CACHE).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
+});
+
+// Ohne Internet gescannt: Sobald wieder Netz da ist, weckt der Browser diese Datei, auch bei geschlossener App
+self.addEventListener('sync', (event) => {
+  if (event.tag !== 'nachholen') return;
+  event.waitUntil((async () => {
+    const cache = await caches.open(WAITING_CACHE);
+    const list = await cache.match('./warteschlange.json');
+    for (const url of list ? await list.json() : []) {
+      if (await cache.match(url)) continue;
+      const res = await fetch(url, { credentials: 'omit' });
+      if (res.status === 429 || res.status >= 500) throw new Error('später noch einmal');
+      await cache.put(url, res);
+    }
+  })());
 });
 
 // Network-first: immer sofort die neueste Version laden, Offline-Cache als Fallback

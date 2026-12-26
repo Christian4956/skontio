@@ -3,16 +3,17 @@ import {
   getCustomCategories,
   getSubcategoriesFor,
   resolveCategoryHierarchy
-} from './categories.js?v=56';
+} from './categories.js?v=57';
 import {
   formatEuro,
   formatInputMoney,
   formatPercent,
   roundMoney,
   roundPercent
-} from './calculator.js?v=56';
-import { getProductPreferredDefaults, getStoreById } from './db.js?v=56';
-import { renderIcon } from './icons.js?v=56';
+} from './calculator.js?v=57';
+import { getProductPreferredDefaults, getStoreById } from './db.js?v=57';
+import { renderIcon } from './icons.js?v=57';
+import { groupStores } from './stores.js?v=57';
 
 export function escapeHtml(str) {
   return String(str || '')
@@ -343,7 +344,7 @@ export function renderBreakdown({ container, entries, openCategories, totalSpent
   }).join('');
 }
 
-export function renderStorePickerList({ container, stores, selectedId, favoriteStoreId, query, limitedTo = '' }) {
+export function renderStorePickerList({ container, stores, selectedId, favoriteStoreId, query, limitedTo = '', categoryId = '' }) {
   const q = String(query || '').trim();
   const qLower = q.toLowerCase();
 
@@ -381,7 +382,10 @@ export function renderStorePickerList({ container, stores, selectedId, favoriteS
     `);
   }
 
-  for (const s of filtered) {
+  const groups = q || limitedTo ? [{ label: '', stores: filtered }] : groupStores(filtered, categoryId);
+  for (const { label, stores: members } of groups) {
+  if (label) rows.push(`<p class="picker-gruppe">${escapeHtml(label)}</p>`);
+  for (const s of members) {
     const isSelected = s.id === selectedId;
     const isProductFav = Boolean(favoriteStoreId && s.id === favoriteStoreId);
     const isGlobalFav = Boolean(s.isFavorite);
@@ -408,6 +412,7 @@ export function renderStorePickerList({ container, stores, selectedId, favoriteS
         </button>
       </div>
     `);
+  }
   }
 
   container.innerHTML = rows.join('');

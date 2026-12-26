@@ -52,7 +52,7 @@ export const CATEGORIES = [
     icon: 'wohnen',
     color: '#9A653A',
     custom: false,
-    subcategories: ['wohnen-einrichtung', 'wohnen-werkzeug']
+    subcategories: ['wohnen-einrichtung', 'wohnen-werkzeug', 'wohnen-garten']
   },
   {
     id: 'mobilitaet',
@@ -69,6 +69,46 @@ export const CATEGORIES = [
     color: '#A45256',
     custom: false,
     subcategories: ['freizeit-hobby', 'freizeit-gastro']
+  },
+  {
+    id: 'medien',
+    label: 'Bücher, Musik & Filme',
+    icon: 'medien',
+    color: '#5B5A9E',
+    custom: false,
+    subcategories: ['medien-buecher', 'medien-musik']
+  },
+  {
+    id: 'kinder',
+    label: 'Baby & Spielzeug',
+    icon: 'kinder',
+    color: '#A8622B',
+    custom: false,
+    subcategories: ['kinder-baby', 'kinder-spielzeug']
+  },
+  {
+    id: 'tier',
+    label: 'Haustier',
+    icon: 'tier',
+    color: '#6B6A2E',
+    custom: false,
+    subcategories: ['tier-futter', 'tier-zubehoer']
+  },
+  {
+    id: 'gesundheit',
+    label: 'Gesundheit & Apotheke',
+    icon: 'gesundheit',
+    color: '#2B7A78',
+    custom: false,
+    subcategories: ['gesundheit-medikamente', 'gesundheit-vitamine']
+  },
+  {
+    id: 'buero',
+    label: 'Büro, Schule & Geschenke',
+    icon: 'buero',
+    color: '#4F6B8A',
+    custom: false,
+    subcategories: ['buero-schreibwaren', 'buero-geschenke']
   },
   {
     id: 'sonstiges',
@@ -106,6 +146,7 @@ export const SUBCATEGORIES = [
   // Wohnen & Baumarkt
   { id: 'wohnen-einrichtung', parentId: 'wohnen', label: 'Einrichtung & Deko', icon: 'wohnen', color: '#9A653A', custom: false },
   { id: 'wohnen-werkzeug', parentId: 'wohnen', label: 'Baumarkt & Werkzeug', icon: 'wohnen', color: '#9A653A', custom: false },
+  { id: 'wohnen-garten', parentId: 'wohnen', label: 'Garten & Pflanzen', icon: 'wohnen', color: '#9A653A', custom: false },
 
   // Auto & Mobilität
   { id: 'mobilitaet-tanken', parentId: 'mobilitaet', label: 'Tanken & Laden', icon: 'mobilitaet', color: '#556084', custom: false },
@@ -113,7 +154,18 @@ export const SUBCATEGORIES = [
 
   // Freizeit & Hobby
   { id: 'freizeit-hobby', parentId: 'freizeit', label: 'Hobby, Sport & Kultur', icon: 'freizeit', color: '#A45256', custom: false },
-  { id: 'freizeit-gastro', parentId: 'freizeit', label: 'Café & Gastronomie', icon: 'freizeit', color: '#A45256', custom: false }
+  { id: 'freizeit-gastro', parentId: 'freizeit', label: 'Café & Gastronomie', icon: 'freizeit', color: '#A45256', custom: false },
+
+  { id: 'medien-buecher', parentId: 'medien', label: 'Bücher & Zeitschriften', icon: 'medien', color: '#5B5A9E', custom: false },
+  { id: 'medien-musik', parentId: 'medien', label: 'Musik, Filme & Games', icon: 'medien', color: '#5B5A9E', custom: false },
+  { id: 'kinder-baby', parentId: 'kinder', label: 'Baby', icon: 'kinder', color: '#A8622B', custom: false },
+  { id: 'kinder-spielzeug', parentId: 'kinder', label: 'Spielzeug', icon: 'kinder', color: '#A8622B', custom: false },
+  { id: 'tier-futter', parentId: 'tier', label: 'Futter', icon: 'tier', color: '#6B6A2E', custom: false },
+  { id: 'tier-zubehoer', parentId: 'tier', label: 'Streu & Zubehör', icon: 'tier', color: '#6B6A2E', custom: false },
+  { id: 'gesundheit-medikamente', parentId: 'gesundheit', label: 'Medikamente', icon: 'gesundheit', color: '#2B7A78', custom: false },
+  { id: 'gesundheit-vitamine', parentId: 'gesundheit', label: 'Vitamine & Verbandszeug', icon: 'gesundheit', color: '#2B7A78', custom: false },
+  { id: 'buero-schreibwaren', parentId: 'buero', label: 'Schreibwaren', icon: 'buero', color: '#4F6B8A', custom: false },
+  { id: 'buero-geschenke', parentId: 'buero', label: 'Karten & Geschenke', icon: 'buero', color: '#4F6B8A', custom: false }
 ];
 
 export const CUSTOM_CATEGORY_COLORS = [
@@ -639,6 +691,62 @@ const OFF_TAG_RULES = [
 
 // Spezifischere Non-Food-Regeln stehen bewusst vor breiteren Lebensmittel-Stämmen (z. B. Motoröl vor Öl, Kaffeemaschine vor Kaffee).
 const KEYWORD_RULES = [
+  // Haustier zuerst: „Katzenfutter Lachs“ ist kein Fisch
+  {
+    categoryId: 'tier',
+    subcategoryId: 'tier-futter',
+    words: ['hundefutter', 'katzenfutter', 'nassfutter', 'trockenfutter', 'tierfutter', 'vogelfutter', 'fischfutter', 'kaninchenfutter', 'hundesnack', 'katzensnack', 'kauknochen', 'leckerli', 'whiskas', 'pedigree', 'sheba', 'felix katze', 'royal canin']
+  },
+  {
+    categoryId: 'tier',
+    subcategoryId: 'tier-zubehoer',
+    words: ['katzenstreu', 'tierstreu', 'hundeleine', 'hundebett', 'halsband', 'kratzbaum', 'hundekotbeutel', 'aquarium', 'katzenklo', 'haustier']
+  },
+  {
+    categoryId: 'kinder',
+    subcategoryId: 'kinder-baby',
+    words: ['windel', 'pampers', 'feuchttücher', 'babybrei', 'babynahrung', 'babymilch', 'folgemilch', 'schnuller', 'babyflasche', 'kinderwagen', 'strampler', 'baby']
+  },
+  {
+    categoryId: 'kinder',
+    subcategoryId: 'kinder-spielzeug',
+    words: ['lego', 'playmobil', 'spielzeug', 'kuscheltier', 'puppe', 'puppenhaus', 'puzzle', 'brettspiel', 'kartenspiel', 'tonie', 'hot wheels', 'barbie', 'ravensburger']
+  },
+  {
+    categoryId: 'gesundheit',
+    subcategoryId: 'gesundheit-medikamente',
+    words: ['ibuprofen', 'paracetamol', 'aspirin', 'nasenspray', 'hustensaft', 'halstabletten', 'schmerztabletten', 'medikament', 'rezeptgebühr', 'apotheke']
+  },
+  {
+    categoryId: 'gesundheit',
+    subcategoryId: 'gesundheit-vitamine',
+    words: ['vitamin d', 'vitamin c', 'vitamin b', 'multivitamin tabletten', 'brausetabletten', 'magnesium', 'omega-3', 'pflaster', 'verband', 'fieberthermometer', 'nahrungsergänzung']
+  },
+  {
+    categoryId: 'medien',
+    subcategoryId: 'medien-buecher',
+    words: ['taschenbuch', 'kochbuch', 'kinderbuch', 'hörbuch', 'buch', 'roman', 'zeitschrift', 'zeitung', 'comic', 'manga']
+  },
+  {
+    categoryId: 'medien',
+    subcategoryId: 'medien-musik',
+    words: ['schallplatte', 'vinyl', 'blu-ray', 'dvd', 'cd', 'videospiel', 'ps5 spiel', 'switch spiel']
+  },
+  {
+    categoryId: 'buero',
+    subcategoryId: 'buero-schreibwaren',
+    words: ['kugelschreiber', 'bleistift', 'buntstift', 'filzstift', 'fineliner', 'textmarker', 'füller', 'tintenpatrone', 'radiergummi', 'collegeblock', 'schulheft', 'notizbuch', 'druckerpapier', 'kopierpapier', 'briefumschlag', 'aktenordner', 'klebestift', 'geodreieck', 'schreibwaren']
+  },
+  {
+    categoryId: 'buero',
+    subcategoryId: 'buero-geschenke',
+    words: ['geschenkpapier', 'geburtstagskarte', 'grußkarte', 'glückwunschkarte', 'geschenkkarte', 'gutschein', 'briefmarke']
+  },
+  {
+    categoryId: 'wohnen',
+    subcategoryId: 'wohnen-garten',
+    words: ['blumenerde', 'pflanzenerde', 'dünger', 'gartenschlauch', 'gießkanne', 'rasenmäher', 'rasensamen', 'blumensamen', 'heckenschere', 'grillkohle', 'zimmerpflanze', 'blumenstrauß']
+  },
   // Auto & Mobilität
   {
     categoryId: 'mobilitaet',
@@ -770,9 +878,7 @@ const KEYWORD_RULES = [
     words: [
       'kino', 'kinoticket', 'konzert', 'theater', 'museum', 'eintrittskarte', 'eintritt',
       'schwimmbad', 'therme', 'sauna', 'fitnessstudio', 'fitness', 'gym', 'yoga', 'hantel',
-      'fußball', 'tennis', 'camping', 'zelt', 'schlafsack', 'ski', 'taschenbuch', 'buch',
-      'roman', 'zeitschrift', 'magazin', 'comic', 'brettspiel', 'kartenspiel', 'puzzle',
-      'lego', 'spielzeug', 'gitarre', 'basteln', 'hobby', 'freizeit'
+      'fußball', 'tennis', 'camping', 'zelt', 'schlafsack', 'ski', 'gitarre', 'basteln', 'hobby', 'freizeit'
     ]
   },
 
@@ -856,7 +962,7 @@ const KEYWORD_RULES = [
 ];
 
 const SHORT_BOUNDARY_WORDS = new Set([
-  'ei', 'öl', 'tee', 'tk', 'e5', 'e10', 'lpg', 'usb', 'ssd', 'led', 'bh', 'cap', 'ski', 'gym', 'tüv', 'kfz', 'deo', 'bar'
+  'ei', 'öl', 'tee', 'tk', 'e5', 'e10', 'lpg', 'usb', 'ssd', 'led', 'bh', 'cap', 'ski', 'gym', 'weizen', 'buch', 'roman', 'füller', 'verband', 'puppe', 'baby', 'manga', 'tüv', 'kfz', 'deo', 'bar'
 ]);
 
 function escapeRegex(str) {

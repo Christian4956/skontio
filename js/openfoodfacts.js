@@ -1,5 +1,5 @@
-import { detectCategory, resolveCategoryHierarchy } from './categories.js?v=56';
-import { getProductPreferredDefaults } from './db.js?v=56';
+import { detectCategory, resolveCategoryHierarchy } from './categories.js?v=57';
+import { getProductPreferredDefaults } from './db.js?v=57';
 
 /**
  * Echte Beispiel-Barcodes zum schnellen Ausprobieren im Scanner.
@@ -22,24 +22,72 @@ function sanitizeRemoteImageUrl(url) {
   return /^https:\/\/[^\s]+$/i.test(trimmed) ? trimmed : '';
 }
 
-async function fetchJsonWithTimeout(url, timeoutMs = 4500) {
+/** `unreachable` heißt: kein Internet oder Server überlastet, also später noch einmal versuchen. */
+async function request(url, timeoutMs, read) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(url, { signal: controller.signal });
-    if (!res.ok) return null;
-    return await res.json();
+    const res = await fetch(url, { signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
+    if (res.status === 429 || res.status >= 500) return { unreachable: true };
+    if (!res.ok) return {};
+    return { data: await read(res) };
   } catch {
-    return null;
+    return { unreachable: true };
   } finally {
     clearTimeout(timer);
   }
 }
 
+const asJson = (res) => res.json();
+const asXml = async (res) => new DOMParser().parseFromString(await res.text(), 'application/xml');
+const isBook = (barcode) => /^97[89]\d{10}$/.test(barcode);
+
+// product_type=all: eine Anfrage durchsucht Lebensmittel, Drogerie, Tierfutter und alle übrigen Produkte
+const factsUrl = (barcode) => `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(barcode)}.json?product_type=all&fields=product_name,product_name_de,brands,categories_tags,categories,image_front_small_url,quantity,product_type`;
+const dnbUrl = (isbn) => `https://services.dnb.de/sru/dnb?version=1.1&operation=searchRetrieve&query=isbn%3D${isbn}&recordSchema=oai_dc&maximumRecords=1`;
+const openLibraryUrl = (isbn) => `https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`;
+const musicUrl = (barcode) => `https://musicbrainz.org/ws/2/release/?query=barcode:${encodeURIComponent(barcode)}&fmt=json&limit=1`;
+
+/** Adressen, die sw.js im Hintergrund schon einmal abholen kann. */
+export function lookupUrls(barcode) {
+  return isBook(barcode) ? [dnbUrl(barcode), openLibraryUrl(barcode)] : [factsUrl(barcode), musicUrl(barcode)];
+}
+
+const TYPE_CATEGORY = {
+  beauty: ['drogerie', 'drogerie-pflege'],
+  petfood: ['tier', 'tier-futter'],
+  food: ['lebensmittel', '']
+};
+
+const media = (barcode, name, subcategoryId) => ({
+  found: true, source: 'online', barcode, name: name.slice(0, 120), brand: '', categoryId: 'medien', subcategoryId,
+  storeId: '', favoriteStoreId: '', normalPrice: null, imageUrl: '', autoCategorized: true
+});
+
+async function lookupBook(isbn) {
+  const dnb = await request(dnbUrl(isbn), 4500, asXml);
+  // „Titel / Verfasser. Weitere Angaben“
+  const title = dnb.data?.getElementsByTagNameNS('*', 'title')[0]?.textContent.split(' / ')[0].trim();
+  if (title) return media(isbn, title, 'medien-buecher');
+  const library = await request(openLibraryUrl(isbn), 4500, asJson);
+  const other = library.data?.[`ISBN:${isbn}`]?.title?.trim();
+  if (other) return media(isbn, other, 'medien-buecher');
+  return { unreachable: Boolean(dnb.unreachable && library.unreachable) };
+}
+
+async function lookupMusic(barcode) {
+  const { data } = await request(musicUrl(barcode), 3500, asJson);
+  const release = data?.releases?.[0];
+  if (!release?.title || release.barcode?.replace(/^0+/, '') !== barcode.replace(/^0+/, '')) return null;
+  const artist = release['artist-credit']?.[0]?.name;
+  return media(barcode, artist ? `${artist}, ${release.title}` : release.title, 'medien-musik');
+}
+
 /**
  * Sucht einen Barcode:
  * 1. Lokal in deiner Produktdatenbank (sofort inkl. Foto, ★ Favoriten-Geschäft, Unterkategorie & eigenem Preis)
- * 2. Bei neuem Barcode: Open Food Facts für Produktname, Produktbild & automatische Haupt-/Unterkategorie
+ * 2. Bücher: Deutsche Nationalbibliothek, dann Open Library
+ * 3. Sonst: Open Food Facts samt Schwester-Datenbanken, dann MusicBrainz (CDs, Schallplatten)
  */
 export async function lookupBarcode(rawBarcode, getLocalProduct) {
   const barcode = String(rawBarcode || '').replace(/\s+/g, '');
@@ -64,8 +112,14 @@ export async function lookupBarcode(rawBarcode, getLocalProduct) {
     };
   }
 
-  const offUrl = `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(barcode)}.json?fields=product_name,product_name_de,brands,categories_tags,categories,image_front_small_url,quantity`;
-  const offData = await fetchJsonWithTimeout(offUrl, 4500);
+  if (isBook(barcode)) {
+    const book = await lookupBook(barcode);
+    if (book.found) return book;
+    return unknownResult(barcode, book.unreachable);
+  }
+
+  const facts = await request(factsUrl(barcode), 4500, asJson);
+  const offData = facts.data;
   const demo = DEMO_MAP[barcode] || null;
 
   if (offData && offData.status === 1 && offData.product) {
@@ -91,13 +145,17 @@ export async function lookupBarcode(rawBarcode, getLocalProduct) {
       categoriesText: p.categories || ''
     });
 
+    const [typeMain, typeSub] = TYPE_CATEGORY[p.product_type] || [];
+    // Drogerie und Tierfutter stehen durch die Datenbank fest, der Name allein führt dort in die Irre
+    const fixed = p.product_type === 'petfood' || (p.product_type === 'beauty' && cat.categoryId !== 'gesundheit' && cat.categoryId !== 'drogerie');
+    if (fixed) cat.matched = false;
     const fallbackCat = demo
       ? resolveCategoryHierarchy(demo.categoryId, demo.subcategoryId)
-      : { main: { id: 'sonstiges' }, sub: null };
+      : resolveCategoryHierarchy(typeMain || 'sonstiges', typeSub || '');
 
     return {
       found: true,
-      source: 'openfoodfacts',
+      source: 'online',
       barcode,
       name: fullName || `Produkt ${barcode}`,
       brand: (p.brands || '').trim().slice(0, 120),
@@ -128,9 +186,15 @@ export async function lookupBarcode(rawBarcode, getLocalProduct) {
     };
   }
 
+  // Nicht erreichbar ist nicht dasselbe wie unbekannt
+  if (facts.unreachable) return unknownResult(barcode, true);
+  return (await lookupMusic(barcode)) || unknownResult(barcode);
+}
+
+function unknownResult(barcode, offline = false) {
   return {
     found: false,
-    source: 'unknown',
+    source: offline ? 'offline' : 'unknown',
     barcode,
     name: '',
     categoryId: 'sonstiges',

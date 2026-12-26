@@ -16,7 +16,8 @@ import {
   mergeCustomCategories,
   mergeCustomSubcategories,
   resolveCategoryHierarchy
-} from './categories.js?v=56';
+} from './categories.js?v=57';
+import { DEFAULT_STORES } from './stores.js?v=57';
 
 const KEYS = {
   ENTRIES: 'sparscan_entries_v1',
@@ -31,22 +32,6 @@ const MAX_RECEIPT_ALIASES = 500;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const VALID_APPEARANCES = new Set(['system', 'light', 'dark']);
 const VALID_MOTIONS = new Set(['off', 'normal']);
-
-export const DEFAULT_STORES = [
-  { id: 'rewe', name: 'REWE', custom: false },
-  { id: 'edeka', name: 'EDEKA', custom: false },
-  { id: 'lidl', name: 'Lidl', custom: false },
-  { id: 'aldi-sued', name: 'ALDI Süd', custom: false },
-  { id: 'aldi-nord', name: 'ALDI Nord', custom: false },
-  { id: 'kaufland', name: 'Kaufland', custom: false },
-  { id: 'netto', name: 'Netto', custom: false },
-  { id: 'penny', name: 'Penny', custom: false },
-  { id: 'dm', name: 'dm', custom: false },
-  { id: 'rossmann', name: 'Rossmann', custom: false },
-  { id: 'norma', name: 'Norma', custom: false },
-  { id: 'globus', name: 'Globus', custom: false },
-  { id: 'tegut', name: 'tegut…', custom: false }
-];
 
 const DEFAULT_SETTINGS = {
   monthlyBudget: 0,
@@ -177,7 +162,10 @@ export function getAllStores() {
   const favIds = getFavoriteStoreIds();
   const favRank = new Map(favIds.map((id, idx) => [id, idx]));
   const custom = getCustomStores().map((s) => ({ ...s, custom: true }));
-  const combined = [...custom, ...DEFAULT_STORES].map((s) => ({
+  // Selbst angelegt, bevor es das Geschäft hier gab: nicht doppelt zeigen
+  const ownNames = new Set(custom.map((s) => s.name.toLowerCase()));
+  const builtIn = DEFAULT_STORES.filter((s) => !ownNames.has(s.name.toLowerCase()));
+  const combined = [...custom, ...builtIn].map((s) => ({
     ...s,
     isFavorite: favRank.has(s.id)
   }));
@@ -191,7 +179,7 @@ export function getAllStores() {
 
 export function getStoreById(id) {
   if (!id) return null;
-  return getAllStores().find((s) => s.id === id) || null;
+  return getAllStores().find((s) => s.id === id) || DEFAULT_STORES.find((s) => s.id === id) || null;
 }
 
 export function addCustomStore(rawName) {
@@ -410,6 +398,11 @@ export function getEntries() {
 
 export function getEntryById(id) {
   return getEntries().find((e) => e.id === id) || null;
+}
+
+/** Ersetzt alle Einkäufe auf einmal, ohne die Produkte anzufassen. */
+export function replaceEntries(entries) {
+  writeJSON(KEYS.ENTRIES, entries);
 }
 
 export function saveEntry(entry, { setAsFavorite = false } = {}) {

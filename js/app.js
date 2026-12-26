@@ -1,6 +1,6 @@
-import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=56';
-import { initNotice } from './notice.js?v=56';
-import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=56';
+import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=57';
+import { initNotice } from './notice.js?v=57';
+import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=57';
 import {
   CATEGORIES,
   CUSTOM_CATEGORY_COLORS,
@@ -15,7 +15,7 @@ import {
   resolveCategoryHierarchy,
   restoreCustomCategory,
   restoreCustomSubcategory
-} from './categories.js?v=56';
+} from './categories.js?v=57';
 import {
   calcFromFinalPrice,
   calcFromPercent,
@@ -25,7 +25,7 @@ import {
   parseDecimal,
   roundMoney,
   roundPercent
-} from './calculator.js?v=56';
+} from './calculator.js?v=57';
 import {
   addCustomStore,
   setProductPrices,
@@ -57,11 +57,13 @@ import {
   saveSettings,
   toggleFavoriteStore,
   upsertProduct
-} from './db.js?v=56';
-import { renderIcon } from './icons.js?v=56';
-import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=56';
-import { initShopping, tickOffPurchased } from './shopping.js?v=56';
-import { chainLabel, storesForProduct } from './housebrands.js?v=56';
+} from './db.js?v=57';
+import { renderIcon } from './icons.js?v=57';
+import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=57';
+import { initShopping, tickOffPurchased } from './shopping.js?v=57';
+import { chainLabel, storesForProduct } from './housebrands.js?v=57';
+import { groupStores } from './stores.js?v=57';
+import { catchUp, placeholderName, waitFor, waitingBarcodes } from './nachholen.js?v=57';
 import {
   animateStretchBubble,
   closeModalToOrigin,
@@ -70,11 +72,11 @@ import {
   pulsePop,
   resolveMotionLevel,
   swapDateLabel
-} from './motion.js?v=56';
-import { lookupBarcode } from './openfoodfacts.js?v=56';
-import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=56';
-import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=56';
-import { isReadableReceipt } from './recognize.js?v=56';
+} from './motion.js?v=57';
+import { lookupBarcode } from './openfoodfacts.js?v=57';
+import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=57';
+import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=57';
+import { isReadableReceipt } from './recognize.js?v=57';
 import {
   computeReceiptReviewSummary,
   computeSummary,
@@ -92,7 +94,7 @@ import {
   renderReceiptReviewList,
   renderStorePickerList,
   toISODate
-} from './ui.js?v=56';
+} from './ui.js?v=57';
 
 // --- App State ---
 const state = {
@@ -261,6 +263,7 @@ const els = {
   storePricesList: document.getElementById('store-prices-list'),
   btnStorePricesMore: document.getElementById('btn-store-prices-more'),
   storePricesOnly: document.getElementById('store-prices-only'),
+  storePricesAdd: document.getElementById('store-prices-add'),
   storePillText: document.getElementById('store-pill-text'),
   btnToggleFavorite: document.getElementById('btn-toggle-favorite'),
   storePickerDrawer: document.getElementById('store-picker-drawer'),
@@ -481,11 +484,71 @@ function showToast(message, { actionLabel = '', onAction = null, duration = 2600
     els.toast.appendChild(btn);
   }
 
+  els.toast.getAnimations().forEach((a) => a.cancel());
+  els.toast.style.cssText = '';
   els.toast.classList.remove('hidden');
+  hideToastAfter(actionLabel ? Math.max(duration, 4200) : duration);
+}
+
+function hideToastAfter(ms) {
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    els.toast.classList.add('hidden');
-  }, actionLabel ? Math.max(duration, 4200) : duration);
+  toastTimer = setTimeout(() => els.toast.classList.add('hidden'), ms);
+}
+
+/** Meldung mit dem Finger nach unten wegschieben. „Rückgängig“ bleibt antippbar. */
+function initToastSwipe() {
+  const { toast } = els;
+  let drag = null;
+  const place = (y) => {
+    toast.style.animation = 'none';
+    toast.style.transform = `translate(-50%, ${y}px)`;
+    toast.style.opacity = String(Math.max(0.3, 1 - Math.max(0, y) / 140));
+  };
+  toast.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    drag = { id: e.pointerId, startY: e.clientY, y: 0, moved: false, lastY: e.clientY, lastT: e.timeStamp, speed: 0 };
+  });
+  toast.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dy = e.clientY - drag.startY;
+    if (!drag.moved) {
+      if (Math.abs(dy) < 6) return;
+      drag.moved = true;
+      clearTimeout(toastTimer);
+      toast.setPointerCapture(e.pointerId);
+    }
+    drag.speed = (e.clientY - drag.lastY) / Math.max(1, e.timeStamp - drag.lastT);
+    drag.lastY = e.clientY;
+    drag.lastT = e.timeStamp;
+    // Nach oben geht es nicht weiter, darum nur zäh
+    drag.y = dy > 0 ? dy : dy * 0.2;
+    place(drag.y);
+  });
+  const release = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { y, moved, speed } = drag;
+    drag = null;
+    if (!moved) return;
+    // Das Loslassen über „Rückgängig“ darf nicht als Tippen zählen
+    toast.addEventListener('click', stopClick, { capture: true, once: true });
+    setTimeout(() => toast.removeEventListener('click', stopClick, { capture: true }), 60);
+    const away = e.type === 'pointerup' && (y > 32 || (y > 8 && speed > 0.4));
+    const still = getMotionSetting() === 'off';
+    const from = { transform: `translate(-50%, ${y}px)`, opacity: toast.style.opacity };
+    if (away) {
+      const end = { transform: `translate(-50%, ${y + 90}px)`, opacity: 0 };
+      const done = () => { toast.classList.add('hidden'); toast.style.cssText = ''; };
+      if (still) done();
+      else toast.animate([from, end], { duration: 180, easing: 'ease-out', fill: 'forwards' }).finished.then(done, () => {});
+      return;
+    }
+    place(0);
+    if (!still) toast.animate([from, { transform: 'translate(-50%, 0)', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    hideToastAfter(3000);
+  };
+  const stopClick = (e) => { e.stopPropagation(); e.preventDefault(); };
+  toast.addEventListener('pointerup', release);
+  toast.addEventListener('pointercancel', release);
 }
 
 // --- Origin-Morph Modal Helpers ---
@@ -519,6 +582,7 @@ function renderAll({ animate = false } = {}) {
   shopping?.render();
   renderProductsTab({ animate });
   renderSettingsTab();
+  renderWaiting();
 }
 
 function renderDashboard({ animate = false, labelTransition = null } = {}) {
@@ -714,9 +778,15 @@ function refreshCategoryControls() {
   renderColorPickerDots(els.inlineCatColors, state.selectedInlineCatColor);
 }
 
+/** Zum Filtern reichen die Geschäfte, die bei Produkten wirklich vorkommen. */
+function storesInUse() {
+  const used = new Set(getProductsList().flatMap((p) => [p.favoriteStoreId, ...Object.keys(p.pricesByStore || {})]));
+  return getAllStores().filter((s) => used.has(s.id));
+}
+
 function syncProductsFilterControls() {
   if (els.productsFilterStore) {
-    const stores = getAllStores();
+    const stores = storesInUse();
     els.productsFilterStore.innerHTML =
       '<option value="">Alle Geschäfte</option>' +
       stores.map((s) => `<option value="${escapeHtml(s.id)}">${s.isFavorite ? '★ ' : ''}${escapeHtml(s.name)}</option>`).join('');
@@ -756,8 +826,8 @@ function renderSettingsFavoriteStores() {
       ? 'Stehen immer oben'
       : `${favCount} ausgewählt`;
   }
-  els.settingsFavStores.innerHTML = stores
-    .map((s) => `
+  const open = new Set([...els.settingsFavStores.querySelectorAll('details[open]')].map((d) => d.dataset.group));
+  const chip = (s) => `<span class="laden-chip">
       <button
         type="button"
         class="fav-store-chip ${s.isFavorite ? 'is-fav' : ''}"
@@ -766,9 +836,14 @@ function renderSettingsFavoriteStores() {
       >
         ${renderIcon(s.isFavorite ? 'starFilled' : 'star', { size: 13 })}
         <span>${escapeHtml(s.name)}</span>
-      </button>${s.custom ? `<button type="button" class="chip-weg" data-delete-store="${escapeHtml(s.id)}" aria-label="${escapeHtml(s.name)} löschen">×</button>` : ''}
-    `)
-    .join('');
+      </button>${s.custom ? `<button type="button" class="chip-weg" data-delete-store="${escapeHtml(s.id)}" aria-label="${escapeHtml(s.name)} löschen">×</button>` : ''}</span>
+    `;
+  els.settingsFavStores.innerHTML = groupStores(stores).map((g) => (g.kind === 'mine'
+    ? `<div class="fav-stores-chips">${g.stores.map(chip).join('')}</div>`
+    : `<details class="laden-gruppe" data-group="${escapeHtml(g.label)}"${open.has(g.label) ? ' open' : ''}>
+        <summary>${escapeHtml(g.label)}</summary>
+        <div class="fav-stores-chips">${g.stores.map(chip).join('')}</div>
+      </details>`)).join('');
 }
 
 function renderBackupNote() {
@@ -833,7 +908,8 @@ function renderStorePicker() {
     limitedTo: limited ? chainLabel(fit.only, all) : '',
     selectedId: els.entryStoreId.value,
     favoriteStoreId: state.currentFavoriteStoreId,
-    query: els.inputStoreSearch.value
+    query: els.inputStoreSearch.value,
+    categoryId: els.entryCategory.value
   });
 }
 
@@ -910,9 +986,13 @@ function renderStorePrices() {
   const fit = storesForProduct({ ...productInForm(), onlyStores: draft.onlyStores }, all);
   const hasPrice = (s) => Boolean(draft.values[s.id]?.trim());
   // Ein Preis, der schon eingetragen ist, wird nie versteckt
-  const stores = all.filter((s) => fit.stores.includes(s) || hasPrice(s))
-    .sort((a, b) => Number(hasPrice(b)) - Number(hasPrice(a)));
-  const always = stores.filter((s) => hasPrice(s) || s.isFavorite).length;
+  const picked = (s) => hasPrice(s) || draft.extra.has(s.id);
+  const category = els.entryCategory.value;
+  // Ohne passende Kategorie: die Supermärkte als Vorschlag
+  const kind = all.some((s) => s.kinds?.includes(category)) ? category : 'lebensmittel';
+  const base = fit.only ? fit.stores : groupStores(all, kind).filter((g) => g.kind).flatMap((g) => g.stores);
+  const stores = [...all.filter(picked), ...base.filter((s) => !picked(s))];
+  const always = stores.filter((s) => picked(s) || s.isFavorite).length;
   const visible = draft.showAll || stores.length <= VISIBLE_STORES + 1 ? stores.length : Math.max(VISIBLE_STORES, always);
 
   els.storePricesList.innerHTML = (draft.loose != null
@@ -923,6 +1003,9 @@ function renderStorePrices() {
   }
   els.btnStorePricesMore.textContent = `Weitere Geschäfte (${stores.length - visible})`;
   els.btnStorePricesMore.classList.toggle('hidden', visible >= stores.length);
+  const others = all.filter((s) => !stores.includes(s));
+  els.storePricesAdd.classList.toggle('hidden', Boolean(fit.only) || !others.length);
+  els.storePricesAdd.innerHTML = '<option value="">Anderes Geschäft</option>' + storeOptions(others);
 
   const label = chainLabel(fit.only, all);
   els.storePricesNote.classList.toggle('hidden', !label);
@@ -935,11 +1018,17 @@ function renderStorePrices() {
   const autoLabel = auto.only ? `Nur ${chainLabel(auto.only, all)} (erkannt)` : 'Allen Geschäften';
   const options = [['auto', autoLabel]];
   if (auto.only) options.push(['alle', 'Allen Geschäften']);
-  for (const s of all) if (!(auto.only?.length === 1 && auto.only[0] === s.id)) options.push([s.id, `Nur ${s.name}`]);
   const chosen = !Array.isArray(draft.onlyStores) ? 'auto' : (draft.onlyStores[0] || (auto.only ? 'alle' : 'auto'));
-  els.storePricesOnly.innerHTML = options.map(([value, text]) => `<option value="${escapeHtml(value)}">${escapeHtml(text)}</option>`).join('');
+  const single = all.filter((s) => !(auto.only?.length === 1 && auto.only[0] === s.id));
+  els.storePricesOnly.innerHTML = options.map(([value, text]) => `<option value="${escapeHtml(value)}">${escapeHtml(text)}</option>`).join('')
+    + storeOptions(single, 'Nur ');
   els.storePricesOnly.value = chosen;
   markCheapestStore();
+}
+
+function storeOptions(stores, prefix = '') {
+  return groupStores(stores).map((g) => `<optgroup label="${escapeHtml(g.label)}">${g.stores
+    .map((s) => `<option value="${escapeHtml(s.id)}">${prefix}${escapeHtml(s.name)}</option>`).join('')}</optgroup>`).join('');
 }
 
 function markCheapestStore() {
@@ -962,6 +1051,7 @@ function openStorePrices(product) {
     usual: product.favoriteStoreId || '',
     loose: Object.keys(values).length ? null : loose,
     onlyStores: Array.isArray(product.onlyStores) ? product.onlyStores : undefined,
+    extra: new Set(),
     showAll: false
   };
   renderStorePrices();
@@ -1124,6 +1214,8 @@ function openEntryForm({
   els.entryMode.value = mode;
   state.entryBrand = brand || getProductByBarcode(barcode)?.brand || '';
   state.showAllStores = false;
+  state.entryOffline = false;
+  els.entryName.placeholder = NAME_PLACEHOLDER;
   els.entryModalTitle.textContent = isProductMode
     ? 'Produkt bearbeiten'
     : (id ? 'Eintrag bearbeiten' : (barcode ? 'Gescanntes Produkt' : 'Ohne Barcode'));
@@ -1232,6 +1324,41 @@ function openEntryForm({
   }
 }
 
+const NAME_PLACEHOLDER = 'Produkt- oder Artikelname';
+
+/** Zeigt an, was noch auf Internet wartet. */
+function renderWaiting() {
+  const count = waitingBarcodes().length;
+  document.querySelectorAll('[data-warte]').forEach((el) => {
+    el.classList.toggle('hidden', !count);
+    el.textContent = count === 1
+      ? '1 Artikel wartet auf Internet. Name und Bild kommen dann von selbst.'
+      : `${count} Artikel warten auf Internet. Namen und Bilder kommen dann von selbst.`;
+  });
+}
+
+/** Holt Namen und Bilder nach, sobald es geht. Ein offenes Fenster wird dabei nie verändert. */
+async function catchUpWaiting() {
+  if (!waitingBarcodes().length) return;
+  if (document.querySelector('.modal-overlay:not(.hidden)')) {
+    clearTimeout(catchUpWaiting.timer);
+    catchUpWaiting.timer = setTimeout(catchUpWaiting, 5000);
+    return;
+  }
+  const { found, missing } = await catchUp();
+  if (!found.length && !missing.length) return;
+  renderAll();
+  if (missing.length) {
+    showToast(missing.length === 1 ? 'Ein Artikel ist unbekannt, gib ihm einen Namen' : `${missing.length} Artikel sind unbekannt, gib ihnen Namen`, {
+      actionLabel: 'Ansehen',
+      onAction: () => { setActiveTab('products'); openProductEditForm(missing[0]); },
+      duration: 9000
+    });
+  } else {
+    showToast(found.length === 1 ? `„${found[0]}“ ergänzt` : `${found.length} Artikel ergänzt`, { duration: 4200 });
+  }
+}
+
 async function handleBarcodeFound(barcode, triggerEl = null) {
   await closeModal(els.modalScanner);
   const lookupToken = ++state.barcodeLookupToken;
@@ -1263,7 +1390,8 @@ async function handleBarcodeFound(barcode, triggerEl = null) {
 
   let hint = `Barcode ${barcode}`;
   if (result.source === 'local') hint = `Gespeichertes Produkt, ${barcode}`;
-  else if (result.source === 'openfoodfacts') hint = `Erkannt, ${barcode}`;
+  else if (result.source === 'online') hint = `Erkannt, ${barcode}`;
+  else if (result.source === 'offline') hint = 'Kein Internet';
   else if (result.source === 'unknown') hint = `Neuer Barcode, ${barcode}`;
 
   let priceHintText = '';
@@ -1304,7 +1432,10 @@ async function handleBarcodeFound(barcode, triggerEl = null) {
     recalculate({ source: 'normal' });
   }
   updateMoreSummaryPill();
-  typing?.focus();
+  state.entryOffline = result.source === 'offline';
+  els.entryName.placeholder = state.entryOffline ? 'Name kommt von selbst' : NAME_PLACEHOLDER;
+  if (state.entryOffline && (!typing || typing === els.entryName) && !els.entryName.value) els.entryNormalPrice.focus();
+  else typing?.focus();
 }
 
 function openProductEditForm(barcode, triggerEl = null) {
@@ -2739,6 +2870,13 @@ function initEvents() {
     state.storePrices.showAll = true;
     renderStorePrices();
   });
+  els.storePricesAdd.addEventListener('change', () => {
+    const id = els.storePricesAdd.value;
+    if (!id) return;
+    state.storePrices.extra.add(id);
+    renderStorePrices();
+    document.getElementById(`ladenpreis-${id}`)?.focus();
+  });
   els.storePricesOnly.addEventListener('change', () => {
     const value = els.storePricesOnly.value;
     state.storePrices.onlyStores = value === 'auto' ? undefined : (value === 'alle' ? [] : [value]);
@@ -2875,10 +3013,11 @@ function initEvents() {
   els.formEntry.addEventListener('submit', async (e) => {
     e.preventDefault();
     const isProductMode = els.entryMode.value === 'product';
-    const name = els.entryName.value.trim();
+    const barcode = els.entryBarcode.value.trim();
+    const waits = state.entryOffline && !isProductMode && Boolean(barcode);
+    const name = els.entryName.value.trim() || (waits ? placeholderName(barcode) : '');
     const normalVal = parseDecimal(els.entryNormalPrice.value);
     const storeId = els.entryStoreId.value;
-    const barcode = els.entryBarcode.value.trim();
 
     if (!name) {
       showToast('Bitte gib einen Produktnamen ein.');
@@ -2947,6 +3086,7 @@ function initEvents() {
       date: els.entryDate.value || toISODate(new Date())
     }, { setAsFavorite: state.setStoreAsFavorite });
 
+    if (waits) waitFor(barcode);
     if (!isEdit) tickOffPurchased([saved.name]);
     state.openCategories.add(saved.categoryId);
     state.openCategories.add(saved.storeId ? `store:${saved.storeId}` : 'store:__none__');
@@ -2954,7 +3094,9 @@ function initEvents() {
     showPeriodOf(saved.date);
     renderAll({ animate: true });
 
-    if (saved.totalSavings > 0) {
+    if (waits) {
+      showToast('Gespeichert, der Rest kommt mit Internet');
+    } else if (saved.totalSavings > 0) {
       showToast(isEdit
         ? 'Änderungen gespeichert'
         : `Gespeichert, ${formatEuro(saved.totalSavings)} gespart`);
@@ -3422,7 +3564,7 @@ function initEvents() {
 
     // Geschäftsfilter füllen (Lieblings-Geschäfte stehen automatisch oben)
     if (els.packBuilderStore) {
-      const stores = getAllStores();
+      const stores = storesInUse();
       els.packBuilderStore.innerHTML =
         '<option value="">Alle Geschäfte</option>' +
         stores.map((s) => `<option value="${escapeHtml(s.id)}">${s.isFavorite ? '★ ' : ''}${escapeHtml(s.name)}</option>`).join('');
@@ -3672,9 +3814,13 @@ function init() {
   playLaunchScreen();
   maybeTriggerPeriodicSupportPopup({ reason: 'launch' });
   initNotice();
+  initToastSwipe();
+  catchUpWaiting();
+  window.addEventListener('online', catchUpWaiting);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) catchUpWaiting(); });
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=56').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=57').catch(() => {});
   }
 }
 

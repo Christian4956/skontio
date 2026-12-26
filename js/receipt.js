@@ -15,8 +15,9 @@
  *    Speicherfreigabe (`worker.terminate()` & Canvas-Cleanup im `finally`-Block).
  */
 
-import { detectCategory } from './categories.js?v=56';
-import { getAllStores, findReceiptAlias, getProductByBarcode } from './db.js?v=56';
+import { detectCategory } from './categories.js?v=57';
+import { getAllStores, findReceiptAlias, getProductByBarcode } from './db.js?v=57';
+import { DEFAULT_STORES } from './stores.js?v=57';
 
 // Alle OCR-Dateien liegen in vendor/ (siehe scripts/build-vendor.mjs) – kein Internet nötig
 const TESSERACT_DIR = new URL('../vendor/tesseract', import.meta.url).href;
@@ -656,6 +657,16 @@ export function detectReceiptStore(rawText, stores = null) {
           return { storeId: listHit.id, storeName: listHit.name, storeMatchedInList: true };
         }
         return { storeId: '', storeName: matcher.name, storeMatchedInList: false };
+      }
+    }
+
+    // 3. Übrige Geschäfte nur in der Kopfzeile, dort steht der Name des Ladens
+    if (isHeader) {
+      const known = new Set(BUILTIN_STORE_MATCHERS.map((m) => m.id));
+      for (const s of DEFAULT_STORES) {
+        if (s.common || known.has(s.id)) continue;
+        const pattern = new RegExp(`(?:^|[^a-z0-9äöüß])${escapeRegex(s.name)}(?:$|[^a-z0-9äöüß])`, 'im');
+        if (pattern.test(text)) return { storeId: s.id, storeName: s.name, storeMatchedInList: true };
       }
     }
 

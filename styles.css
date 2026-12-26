@@ -3317,3 +3317,20 @@ button {
 .product-swipe-row[data-swipe-dir="left"] .product-db-right { opacity: 0; }
 .product-db-right { transition: opacity 0.16s ease; }
 .swipe-actions--right { width: 118px; z-index: 2; }
+
+/* Wartet auf Internet: Bleistiftnotiz auf dem Zettel */
+.warte { margin: 0 0 28px; padding: 0 0 0 14px; line-height: 28px; font-size: var(--text-callout); color: var(--label-2); border-left: 4px solid var(--tag); }
+.toast { touch-action: none; user-select: none; -webkit-user-select: none; }
+
+/* Viele Geschäfte: in Gruppen */
+.picker-gruppe { margin: 0; padding: 14px 12px 2px; font-size: var(--text-footnote); font-weight: 700; color: var(--label-2); }
+.laden-gruppe > summary { min-height: 44px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; font-size: var(--text-callout); font-weight: 600; list-style: none; }
+.laden-gruppe > summary::-webkit-details-marker { display: none; }
+.laden-gruppe > summary::after { content: ""; width: 8px; height: 8px; margin-right: 6px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.laden-gruppe[open] > summary::after { transform: rotate(-135deg); }
+#settings-fav-stores { display: block; }
+.laden-gruppe .fav-stores-chips { padding: 4px 0 12px; }
+.ladenpreise-dazu { width: 100%; min-height: 44px; margin-top: 6px; }
+.laden-chip { display: inline-flex; align-items: center; }
+.legal-doc ul { margin: 0; padding-left: 20px; line-height: 28px; }
+.legal-doc li { overflow-wrap: anywhere; }
