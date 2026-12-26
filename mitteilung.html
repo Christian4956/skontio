@@ -1,152 +1,231 @@
 <!DOCTYPE html>
-<html lang="de" data-theme="system" data-motion="normal">
+<html lang="de">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#efeeea" />
   <title>Mitteilung schreiben – Skontio</title>
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
-  <!-- Dieselbe Datei wie in der App, damit die Vorschau stimmt -->
-  <link rel="stylesheet" href="./styles.css" />
   <style>
-    html, body { height: auto; overflow: auto; }
-    body { background: var(--bg); color: var(--label); }
-    main { box-sizing: border-box; display: grid; gap: 32px; max-width: 900px; margin: 0 auto; padding: calc(24px + var(--safe-top)) 20px calc(40px + var(--safe-bottom)); }
-    @media (min-width: 800px) { main { grid-template-columns: 1fr 340px; column-gap: 56px; } header { grid-column: 1 / -1; } .vorschau { grid-area: 2 / 2 / span 2; } }
-    h1 { margin: 0; font-size: 1.75rem; line-height: 1.3; }
-    h2 { margin: 0; font-size: 1.25rem; }
-    p { margin: 0; }
+    @font-face { font-family: Figtree; src: url("./vendor/fonts/figtree-latin.woff2") format("woff2"); font-weight: 300 900; font-display: swap; }
+    *, *::before, *::after { box-sizing: border-box; }
     [hidden] { display: none !important; }
-    form, .abschluss { display: grid; gap: 20px; align-content: start; }
-    label { display: grid; gap: 6px; font-weight: 600; }
-    label small, .leise { color: var(--label-2); font-size: 0.9375rem; font-weight: 400; }
-    input, textarea { box-sizing: border-box; width: 100%; min-height: 52px; padding: 12px 14px; border: 1.5px solid var(--label-3); border-radius: 10px; background: var(--bg-cell); color: var(--label); font: inherit; font-weight: 400; }
-    textarea { min-height: 130px; resize: vertical; line-height: 1.5; user-select: text; }
-    input:focus-visible, textarea:focus-visible { outline: 3px solid var(--tag); border-color: var(--label); }
-    .zahl { justify-self: end; margin-top: -14px; }
-    .senden { min-height: 64px; font-size: 1.375rem; }
-    .fehler { color: var(--red-text); font-weight: 600; }
-    details summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
-    details > div { display: grid; gap: 20px; padding-top: 8px; }
-    .vorschau { display: grid; gap: 14px; align-content: start; justify-items: center; }
-    .vorschau-kopf { display: flex; justify-content: space-between; align-items: center; width: 100%; max-width: 330px; }
-    .vorschau-kopf .segmented button { min-height: 44px; padding: 8px 0; }
-    .vorschau-kopf button[aria-pressed="true"] { color: var(--label); font-weight: 600; box-shadow: inset 0 -2px 0 var(--label); }
-    .handy { position: relative; width: 330px; max-width: 100%; height: 560px; border: 9px solid #17211c; border-radius: 44px; overflow: hidden; background: var(--bg); color: var(--label); pointer-events: none; }
-    .live { display: grid; gap: 10px; padding-top: 20px; border-top: 1.5px solid var(--label-3); }
+    html { color-scheme: light; -webkit-text-size-adjust: 100%; }
+    body { margin: 0; background: #efeeea; color: #1b1a17; font: 400 1.0625rem/1.5 Figtree, system-ui, sans-serif; }
+    h1, h2, p { margin: 0; }
+    button, input, textarea { font: inherit; color: inherit; }
+    button { border: 0; cursor: pointer; }
+    :focus-visible { outline: 3px solid #1b1a17; outline-offset: 2px; }
+    main { max-width: 480px; margin: 0 auto; padding: calc(24px + env(safe-area-inset-top)) 0 calc(40px + env(safe-area-inset-bottom)); }
+    main > *, .gelb { padding-left: 24px; padding-right: 24px; }
+    h1 { font-size: 1.75rem; line-height: 34px; font-weight: 600; }
+    form { display: grid; gap: 24px; padding-top: 28px; padding-bottom: 32px; }
+    .feld { display: grid; gap: 8px; min-width: 0; }
+    .feld-kopf { display: flex; justify-content: space-between; gap: 12px; }
+    label, .name, .gerade h2 { font-size: 1rem; line-height: 24px; font-weight: 600; color: #5c5951; }
+    .leise { font-size: 1rem; line-height: 22px; color: #5c5951; }
+    .wahl { display: flex; gap: 4px; padding: 4px; border-radius: 16px; background: #dedbd3; }
+    .wahl button { flex: 1 1 auto; min-height: 52px; padding: 0 8px; border-radius: 12px; background: none; font-size: 1rem; font-weight: 500; white-space: nowrap; }
+    .wahl button[aria-pressed="true"] { background: #1b1a17; color: #ffffff; font-weight: 600; }
+    input, textarea { width: 100%; min-width: 0; min-height: 56px; margin: 0; padding: 12px 14px; border: 2px solid #c9c5ba; border-radius: 14px; background: #ffffff; font-size: 1.125rem; line-height: 26px; -webkit-appearance: none; appearance: none; }
+    input[type="date"] { display: block; height: 56px; text-align: left; }
+    input::-webkit-date-and-time-value { text-align: left; }
+    textarea { display: block; min-height: 134px; resize: vertical; }
+    input:focus, textarea:focus { outline: none; border-color: #1b1a17; }
+    ::placeholder { color: #75716a; opacity: 1; }
+    .tage { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 359px) { .tage { grid-template-columns: 1fr; } }
+    details { border-radius: 16px; background: #ffffff; }
+    summary { display: flex; align-items: center; justify-content: space-between; min-height: 60px; padding: 0 18px; border-radius: 16px; font-size: 1.125rem; font-weight: 500; list-style: none; cursor: pointer; }
+    summary::-webkit-details-marker { display: none; }
+    summary svg { transition: transform 0.2s; }
+    details[open] summary svg { transform: rotate(180deg); }
+    details > div { display: grid; gap: 20px; padding: 4px 18px 20px; }
+    .gelb { padding-top: 24px; padding-bottom: 28px; background: #ffe48a; border-bottom: 12px solid #4d4a44; }
+    .gelb-kopf { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+    .gelb h2 { font-size: 1.375rem; line-height: 28px; font-weight: 600; }
+    .gelb .wahl { background: #ffffff; }
+    .gelb .wahl button { min-height: 44px; padding: 0 12px; }
+    iframe { display: block; width: 100%; height: 200px; border: 0; background: none; pointer-events: none; }
+    .gross { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 64px; border-radius: 16px; background: #1b1a17; color: #ffffff; font-size: 1.25rem; font-weight: 600; }
+    .knopf { width: 100%; min-height: 56px; border-radius: 14px; background: #efeeea; color: #b3261e; font-weight: 600; }
+    .gross:active, .knopf:active { opacity: 0.7; }
+    .abschluss { display: grid; gap: 14px; padding-top: 24px; }
+    .fehler { color: #b3261e; font-weight: 600; }
+    .gerade { padding-top: 40px; }
+    .karte { display: grid; gap: 4px; margin-top: 12px; padding: 20px; border-radius: 20px; background: #ffffff; overflow-wrap: anywhere; }
+    .karte b { font-size: 1.25rem; line-height: 26px; font-weight: 600; }
+    .karte .knopf { margin-top: 14px; }
+    @media (min-width: 560px) { .gelb { border-radius: 20px 20px 0 0; } }
   </style>
 </head>
 <body>
   <main>
-    <header>
-      <h1>Mitteilung schreiben</h1>
-      <p class="leise">Sie erscheint bei allen, sobald sie Skontio das nächste Mal öffnen.</p>
-    </header>
+    <h1>Mitteilung schreiben</h1>
 
-    <form id="formular">
-      <label>Überschrift
-        <input id="titel" maxlength="60" placeholder="Neu in Skontio" autocomplete="off" />
-      </label>
-      <label>Text
-        <textarea id="text" maxlength="240" required placeholder="Was sollen alle wissen?"></textarea>
-      </label>
-      <span id="zahl" class="leise zahl">0 von 240</span>
-      <label>Bis wann? <small>Leer lassen, wenn sie stehen bleiben soll.</small>
-        <input id="bis" type="date" />
-      </label>
-      <details>
-        <summary>Link hinzufügen</summary>
+    <form id="formular" novalidate>
+      <div class="feld">
+        <span class="name" id="art-name">Art</span>
+        <div class="wahl" role="group" aria-labelledby="art-name" id="art">
+          <button type="button" data-art="neuigkeit" aria-pressed="true">Neuigkeit</button>
+          <button type="button" data-art="event" aria-pressed="false">Event</button>
+          <button type="button" data-art="update" aria-pressed="false">Update nötig</button>
+        </div>
+      </div>
+      <div class="feld" id="version-feld" hidden>
+        <label for="version">Neue Version</label>
+        <input id="version" inputmode="numeric" maxlength="6" autocomplete="off" />
+        <p class="leise">Nur wer eine ältere Version hat, sieht die Mitteilung. Sende sie erst, wenn die neue Version im Store ist.</p>
+      </div>
+      <div class="feld">
+        <label for="titel">Überschrift</label>
+        <input id="titel" maxlength="60" autocomplete="off" />
+      </div>
+      <div class="feld">
+        <div class="feld-kopf"><label for="text">Text</label><span id="zahl" class="leise">0 von 240</span></div>
+        <textarea id="text" maxlength="240"></textarea>
+      </div>
+      <div class="feld">
+        <div class="tage">
+          <div class="feld"><label for="ab">Ab wann?</label><input id="ab" type="date" /></div>
+          <div class="feld"><label for="bis">Bis wann?</label><input id="bis" type="date" /></div>
+        </div>
+        <p class="leise">Beides kannst du leer lassen.</p>
+      </div>
+      <details id="link-feld">
+        <summary>Link hinzufügen <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary>
         <div>
-          <label>Adresse <input id="link" type="url" maxlength="300" placeholder="https://" autocomplete="off" /></label>
-          <label>Text auf dem Link <input id="linkText" maxlength="30" placeholder="Ansehen" autocomplete="off" /></label>
+          <div class="feld"><label for="link">Adresse</label><input id="link" type="url" maxlength="300" placeholder="https://" autocomplete="off" /></div>
+          <div class="feld"><label for="linkText">Text auf dem Knopf</label><input id="linkText" maxlength="30" placeholder="Ansehen" autocomplete="off" /></div>
         </div>
       </details>
     </form>
 
-    <section class="vorschau" aria-label="Vorschau">
-      <div class="vorschau-kopf">
-        <h2>Vorschau</h2>
-        <div class="segmented">
+    <section class="gelb" aria-label="Vorschau">
+      <div class="gelb-kopf">
+        <h2>So sieht es aus</h2>
+        <div class="wahl" role="group" aria-label="Hell oder dunkel" id="modus">
           <button type="button" data-modus="light" aria-pressed="true">Hell</button>
           <button type="button" data-modus="dark" aria-pressed="false">Dunkel</button>
         </div>
       </div>
-      <iframe id="handy" class="handy" title="So sieht die Mitteilung in der App aus" tabindex="-1"></iframe>
+      <iframe id="vorschau" title="Vorschau der Mitteilung" tabindex="-1"></iframe>
     </section>
 
     <div class="abschluss">
       <p id="fehler" class="fehler" role="alert" hidden></p>
-      <button form="formular" class="btn btn--prominent senden">Senden</button>
+      <button form="formular" class="gross">Senden</button>
       <p class="leise">Danach öffnet sich GitHub mit deinem Text. Tippe dort auf „Create“. Nach ein paar Minuten ist die Mitteilung in der App.</p>
-
-      <section class="live">
-        <h2>Gerade in der App</h2>
-        <p id="live">Wird geladen …</p>
-        <button type="button" id="entfernen" class="btn btn--destructive" hidden>Aus der App nehmen</button>
-      </section>
     </div>
+
+    <section class="gerade">
+      <h2>Gerade in der App</h2>
+      <div class="karte">
+        <span id="live-art" class="leise" hidden></span>
+        <b id="live-titel" hidden></b>
+        <p id="live-text">Wird geladen …</p>
+        <button type="button" id="entfernen" class="knopf" hidden>Aus der App nehmen</button>
+      </div>
+    </section>
   </main>
 
-  <script>
+  <script type="module">
     const REPO = 'https://github.com/Christian4956/skontio';
+    const NAMEN = { neuigkeit: 'Neuigkeit', event: 'Event', update: 'Update nötig' };
+    const VORLAGE = {
+      neuigkeit: ['Neu in Skontio', 'Was gibt es Neues?'],
+      event: ['Gewinnspiel', 'Was passiert und wann?'],
+      update: ['Bitte aktualisieren', 'Es gibt eine neue Version von Skontio.']
+    };
     const feld = (id) => document.getElementById(id);
     const wert = (id) => feld(id).value.trim();
-
-    // Eigenes kleines Dokument, damit Hell und Dunkel unabhängig von dieser Seite sind
-    const handy = feld('handy');
-    handy.srcdoc = `<!DOCTYPE html><html lang="de" data-theme="light" data-motion="off"><head><base href="${document.baseURI}"><link rel="stylesheet" href="./styles.css">
-      <style>html,body{height:100%;overflow:hidden}.view.active{--oben:44px;min-height:100%;box-sizing:border-box}.page-large-title{margin-bottom:28px}</style></head><body>
-      <section class="view active"><aside id="hinweis" class="hinweis"><p><b id="t"></b><span id="x"></span></p><div class="hinweis-knoepfe"><a id="l" class="text-btn"></a><button class="text-btn">Verstanden</button></div></aside>
-      <div class="leer"><h1 class="page-large-title">Dezember</h1><div class="rechnung"><div class="rechnung-summe"><span>Ausgegeben</span><span class="marker">124,60 €</span></div><div class="rechnung-klein rechnung-paar"><span>42 Artikel</span><span class="gespart">18,35 € gespart</span></div></div></div></section></body></html>`;
-
-    function zeichnen() {
-      feld('zahl').textContent = `${feld('text').value.length} von 240`;
-      const d = handy.contentDocument;
-      if (!d?.getElementById('t')) return;
-      d.querySelector('.page-large-title').textContent = new Intl.DateTimeFormat('de-DE', { month: 'long', year: 'numeric' }).format(new Date());
-      d.getElementById('t').textContent = wert('titel');
-      d.getElementById('x').textContent = wert('text') || 'Hier steht dein Text.';
-      const l = d.getElementById('l');
-      l.textContent = wert('linkText') || 'Ansehen';
-      l.classList.toggle('hidden', !wert('link').startsWith('https://'));
-    }
-    handy.addEventListener('load', zeichnen);
-    feld('formular').addEventListener('input', () => { feld('fehler').hidden = true; zeichnen(); });
-
-    document.querySelectorAll('[data-modus]').forEach((knopf) => knopf.addEventListener('click', () => {
-      handy.contentDocument.documentElement.dataset.theme = knopf.dataset.modus;
-      document.querySelectorAll('[data-modus]').forEach((k) => k.setAttribute('aria-pressed', String(k === knopf)));
-    }));
-
-    function anGitHub(titel, daten) {
-      const adresse = `${REPO}/issues/new?${new URLSearchParams({ title: titel, body: '```json\n' + JSON.stringify(daten, null, 2) + '\n```' })}`;
-      window.open(adresse, '_blank', 'noopener');
-    }
     const heute = () => new Intl.DateTimeFormat('sv-SE').format(new Date());
+    const datum = (tag) => tag.split('-').reverse().join('.');
+    let art = 'neuigkeit';
 
-    feld('formular').noValidate = true;
-    feld('formular').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const fehler = !wert('text') ? 'Schreib zuerst einen Text.'
-        : wert('link') && !wert('link').startsWith('https://') ? 'Der Link muss mit https:// anfangen.'
-        : wert('bis') && wert('bis') < heute() ? 'Das Datum ist schon vorbei.' : '';
-      feld('fehler').textContent = fehler;
-      feld('fehler').hidden = !fehler;
-      if (fehler) return;
-      anGitHub(`Mitteilung: ${wert('titel') || wert('text').slice(0, 40)}`, {
-        id: `m-${Date.now()}`, titel: wert('titel'), text: wert('text'), link: wert('link'), linkText: wert('linkText'), bis: wert('bis')
-      });
+    // Mit der Nummer der neuesten Version laden, sonst käme die Karte aus einem alten Zwischenspeicher
+    const nummer = await fetch(`./sw.js?t=${Date.now()}`, { cache: 'no-store' }).then((r) => r.text()).then((t) => t.match(/skontio-v(\d+)/)[1]).catch(() => '');
+    const { isDue, noticeCardHtml, readNotice } = await import(`./js/hinweis-karte.js?v=${nummer}`);
+    feld('version').value = nummer;
+
+    const daten = () => ({
+      id: `m-${Date.now()}`, art, titel: wert('titel'), text: wert('text'), ab: wert('ab'), bis: wert('bis'),
+      link: art === 'update' ? '' : wert('link'), linkText: art === 'update' ? '' : wert('linkText'),
+      version: art === 'update' ? wert('version') : ''
     });
 
-    feld('entfernen').addEventListener('click', () => anGitHub('Mitteilung aus der App nehmen', { id: '', titel: '', text: '', link: '', linkText: '', bis: '' }));
+    const rahmen = feld('vorschau');
+    rahmen.srcdoc = `<!DOCTYPE html><html lang="de" data-theme="light" data-motion="off"><head><base href="${document.baseURI}"><link rel="stylesheet" href="./styles.css?v=${nummer}">
+      <style>html, body { height: auto !important; min-height: 0 !important; overflow: hidden !important; background: none !important; color-scheme: light !important; } body { margin: 0; } .hinweis { margin: 0 !important; }</style></head><body><aside class="hinweis"></aside></body></html>`;
+
+    function zeichnen() {
+      const [titel, text] = VORLAGE[art];
+      feld('titel').placeholder = titel;
+      feld('text').placeholder = text;
+      feld('zahl').textContent = `${feld('text').value.length} von 240`;
+      feld('version-feld').hidden = art !== 'update';
+      feld('link-feld').hidden = art === 'update';
+      document.querySelectorAll('[data-art]').forEach((k) => k.setAttribute('aria-pressed', String(k.dataset.art === art)));
+      const karte = rahmen.contentDocument?.querySelector('.hinweis');
+      if (!karte) return;
+      const d = daten();
+      karte.dataset.art = art;
+      karte.innerHTML = noticeCardHtml(readNotice({ ...d, titel: d.titel || titel, text: d.text || text }));
+      rahmen.style.height = `${Math.ceil(karte.getBoundingClientRect().height)}px`;
+    }
+    rahmen.addEventListener('load', zeichnen);
+    addEventListener('resize', zeichnen);
+    document.fonts?.addEventListener('loadingdone', zeichnen);
+    feld('formular').addEventListener('input', () => { feld('fehler').hidden = true; zeichnen(); });
+    feld('art').addEventListener('click', (e) => {
+      const knopf = e.target.closest('[data-art]');
+      if (!knopf) return;
+      art = knopf.dataset.art;
+      feld('fehler').hidden = true;
+      zeichnen();
+    });
+    feld('modus').addEventListener('click', (e) => {
+      const knopf = e.target.closest('[data-modus]');
+      if (!knopf) return;
+      rahmen.contentDocument.documentElement.dataset.theme = knopf.dataset.modus;
+      document.querySelectorAll('[data-modus]').forEach((k) => k.setAttribute('aria-pressed', String(k === knopf)));
+    });
+
+    function anGitHub(titel, inhalt) {
+      const adresse = `${REPO}/issues/new?${new URLSearchParams({ title: titel, body: '```json\n' + JSON.stringify(inhalt, null, 2) + '\n```' })}`;
+      window.open(adresse, '_blank', 'noopener');
+    }
+
+    feld('formular').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const d = daten();
+      const [fehler, wo] = !d.text ? ['Schreib zuerst einen Text.', 'text']
+        : art === 'update' && !/^\d+$/.test(d.version) ? ['Die Version muss eine Zahl sein.', 'version']
+        : d.link && !d.link.startsWith('https://') ? ['Der Link muss mit https:// anfangen.', 'link']
+        : d.bis && d.bis < heute() ? ['„Bis wann?“ ist schon vorbei.', 'bis']
+        : d.ab && d.bis && d.ab > d.bis ? ['„Ab wann?“ liegt nach „Bis wann?“.', 'ab'] : [''];
+      feld('fehler').textContent = fehler;
+      feld('fehler').hidden = !fehler;
+      if (fehler) {
+        if (wo === 'link') feld('link-feld').open = true;
+        feld(wo).focus();
+        return;
+      }
+      anGitHub(`Mitteilung: ${d.titel || d.text.slice(0, 40)}`, d);
+    });
+    feld('entfernen').addEventListener('click', () => anGitHub('Mitteilung aus der App nehmen', { id: '', text: '' }));
 
     fetch(`./hinweis.json?t=${Date.now()}`, { cache: 'no-store' }).then((r) => r.json()).then((h) => {
-      const vorbei = h.bis && h.bis < heute();
-      feld('live').textContent = h.id && h.text && !vorbei
-        ? `${h.titel ? `${h.titel}: ` : ''}${h.text}${h.bis ? ` (bis ${h.bis.split('-').reverse().join('.')})` : ''}`
-        : 'Keine Mitteilung.';
-      feld('entfernen').hidden = !(h.id && h.text && !vorbei);
-    }).catch(() => { feld('live').textContent = 'Konnte nicht geladen werden. Bist du online?'; });
+      const m = readNotice(h);
+      const da = m && !(m.until && m.until < heute());
+      feld('live-text').textContent = da ? m.body : 'Keine Mitteilung.';
+      feld('entfernen').hidden = feld('live-art').hidden = !da;
+      feld('live-titel').hidden = !da || !m.title;
+      if (!da) return;
+      feld('live-titel').textContent = m.title;
+      feld('live-art').textContent = [NAMEN[m.kind], !isDue(m, heute(), 0) && `erst ab ${datum(m.from)}`, m.until && `bis ${datum(m.until)}`].filter(Boolean).join(', ');
+    }).catch(() => { feld('live-text').textContent = 'Konnte nicht geladen werden. Bist du online?'; });
   </script>
 </body>
 </html>

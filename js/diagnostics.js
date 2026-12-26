@@ -1,4 +1,4 @@
-import { APP_CONFIG } from './config.js?v=73';
+import { APP_CONFIG } from './config.js?v=74';
 
 /**
  * Leichtgewichtiges lokales Fehlerprotokoll (0 € / kein Server / 100 % lokal).
@@ -46,7 +46,7 @@ export function initErrorCapture() {
 export function buildDiagnosticSummary() {
   const logs = readLogs();
   const lines = [
-    `${APP_CONFIG.appName} v${APP_CONFIG.version}`,
+    `${APP_CONFIG.appName} v${APP_CONFIG.version} (${APP_CONFIG.build})`,
     `Plattform: ${navigator.platform || 'unbekannt'} (${window.innerWidth}x${window.innerHeight})`,
     `Online: ${navigator.onLine ? 'Ja' : 'Nein'}`
   ];

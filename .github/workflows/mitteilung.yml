@@ -23,11 +23,14 @@ jobs:
           import json, os, re
           roh = os.environ['INHALT']
           daten = json.loads(roh[roh.index('{'):roh.rindex('}') + 1])
-          grenzen = {'id': 60, 'titel': 60, 'text': 240, 'link': 300, 'linkText': 30, 'bis': 10}
+          grenzen = {'id': 60, 'titel': 60, 'text': 240, 'link': 300, 'linkText': 30, 'ab': 10, 'bis': 10, 'art': 10, 'version': 6}
           neu = {k: str(daten.get(k, '')).strip()[:n] for k, n in grenzen.items()}
           assert not neu['id'] or neu['text'], 'Der Text fehlt'
           assert not neu['link'] or neu['link'].startswith('https://'), 'Der Link muss mit https:// anfangen'
-          assert not neu['bis'] or re.fullmatch(r'\d{4}-\d\d-\d\d', neu['bis']), 'Das Datum ist falsch'
+          for tag in ('ab', 'bis'):
+              assert not neu[tag] or re.fullmatch(r'\d{4}-\d\d-\d\d', neu[tag]), 'Das Datum ist falsch'
+          assert neu['art'] in ('', 'neuigkeit', 'event', 'update'), 'Die Art ist unbekannt'
+          assert re.fullmatch(r'\d*', neu['version']), 'Die Version muss eine Zahl sein'
           with open('hinweis.json', 'w') as datei:
               json.dump(neu, datei, ensure_ascii=False, indent=2)
               datei.write('\n')

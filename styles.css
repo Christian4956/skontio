@@ -4045,3 +4045,31 @@ input::-webkit-date-and-time-value { text-align: left; }
 .sheet:focus { outline: none; }
 .quick-qty-bar.open .quick-qty-inner { height: 148px; flex-wrap: wrap; align-content: space-around; gap: 0 8px; }
 .quick-qty-bar.open .quick-qty-inner.mit-laden { height: 200px; }
+
+/* Hinweis-Karten: Knöpfe einer Karte sind gleich hoch und gleich breit */
+.hinweis { padding: 20px; }
+.hinweis-kopf { display: flex; align-items: flex-start; gap: 16px; }
+.hinweis-bild { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; background: var(--bg); }
+.hinweis p { min-width: 0; font-size: 1.125rem; line-height: 26px; color: var(--label-2); }
+.hinweis b { font-size: 1.375rem; line-height: 28px; font-weight: 600; color: var(--label); margin-bottom: 4px; }
+.hinweis-knoepfe { gap: 10px; margin-top: 20px; }
+.hinweis-knopf { flex: 1 1 0; min-width: min-content; min-height: 56px; display: inline-flex; align-items: center; justify-content: center; padding: 8px 14px; border: 2px solid transparent; border-radius: 16px; background: var(--bg); color: var(--label); font: inherit; font-size: 1.0625rem; line-height: 22px; font-weight: 600; text-align: center; text-decoration: none; }
+.hinweis-knopf:active { opacity: 0.7; }
+.hinweis-knopf.ist-voll { background: var(--label); color: var(--bg-cell); }
+.hinweis-knopf.ist-gelb { background: #fbd35a; color: #1b1a17; }
+.hinweis[data-art="update"] { border: 3px solid var(--label); padding: 17px; }
+.hinweis[data-art="update"] .hinweis-bild, .hinweis[data-art="event"] .hinweis-bild { background: #fbd35a; color: #1b1a17; }
+
+/* Monatsabschluss, bleibt wie die gelben Flächen auch dunkel gelb */
+.monat { margin: 0 0 20px; padding: 20px; border-radius: 20px; background: #ffe48a; color: #1b1a17; }
+.monat h2 { margin: 0 0 6px; font-size: 1.375rem; line-height: 28px; font-weight: 600; }
+.monat strong { display: block; font-size: clamp(2.5rem, 14vw, 3.75rem); line-height: 1.1; letter-spacing: -0.02em; font-weight: 700; white-space: nowrap; }
+.monat-klein { display: block; font-size: 1.125rem; line-height: 26px; color: #5a5238; }
+.monat-zeilen { margin-top: 16px; padding: 0 16px; border-radius: 14px; background: #ffffff; }
+.monat-zeilen p { display: flex; align-items: center; gap: 12px; margin: 0; padding: 12px 0; font-size: 1.125rem; line-height: 26px; }
+.monat-zeilen p:not(.hidden) + p { border-top: 1px solid #dedbd3; }
+.monat-zeilen b { font-weight: 600; }
+:root[data-theme] .monat .prozent { background: #1b1a17; color: #ffe48a; }
+.monat .hinweis-knopf { width: 100%; margin-top: 20px; background: #1b1a17; color: #ffffff; }
+.app-version { margin: 8px 0 0; text-align: center; font-size: 1rem; color: var(--label-2); }
+.monat .prozent { width: 28px; height: 28px; flex: none; }

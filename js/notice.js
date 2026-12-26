@@ -1,47 +1,68 @@
-import { APP_CONFIG } from './config.js?v=73';
-import { getSettings, saveSettings } from './db.js?v=73';
+import { APP_CONFIG } from './config.js?v=74';
+import { getSettings, saveSettings } from './db.js?v=74';
+import { isDue, noticeCardHtml, readNotice } from './hinweis-karte.js?v=74';
 
-const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+const CHECK_AGAIN = 60 * 60 * 1000;
+const today = () => new Intl.DateTimeFormat('sv-SE').format(new Date());
+const platform = () => (window.Capacitor?.isNativePlatform?.() ? window.Capacitor.getPlatform() : 'web');
 
-/** Nur gültige, nicht abgelaufene Hinweise. `bis` ist der letzte Tag im Format JJJJ-MM-TT, leer heißt ohne Ende. */
-export function parseNotice(data, now = new Date()) {
-  const notice = {
-    id: text(data?.id, 60),
-    title: text(data?.titel, 60),
-    body: text(data?.text, 240),
-    link: text(data?.link, 300),
-    linkLabel: text(data?.linkText, 30) || 'Ansehen'
-  };
-  if (!notice.id || !notice.body) return null;
-  if (!notice.link.startsWith('https://')) notice.link = '';
-  const until = text(data.bis, 10);
-  if (until && !(now <= new Date(`${until}T23:59:59`))) return null;
-  return notice;
+/** Adresse im Store. Leer heißt: hier gibt es keinen Knopf „Aktualisieren“. */
+const storeUrl = (notice) => notice.link || APP_CONFIG.storeUrls[platform()] || '';
+
+/** Webseite: neue Dateien holen und neu starten. App: den Store öffnen. */
+async function update(notice) {
+  if (platform() !== 'web') {
+    window.open(storeUrl(notice), '_blank', 'noopener,noreferrer');
+    return;
+  }
+  const registration = await navigator.serviceWorker?.getRegistration().catch(() => null);
+  await registration?.update().catch(() => {});
+  location.reload();
 }
 
-/** Holt den Hinweis im Hintergrund. Ohne Internet oder bei einer kaputten Datei passiert nichts. */
-export async function initNotice() {
+/**
+ * Zeigt die Mitteilung von skontio.lehr.homes, ganz ohne App-Update.
+ * Die letzte Mitteilung bleibt auf dem Gerät, damit sie auch ohne Internet da ist.
+ */
+export function initNotice() {
   const box = document.getElementById('hinweis');
   let notice = null;
-  document.getElementById('btn-hinweis-zu').addEventListener('click', () => {
-    saveSettings({ seenNoticeId: notice.id });
+  let checkedAt = 0;
+
+  const show = () => {
+    const settings = getSettings();
+    notice = readNotice(settings.lastNotice);
+    const hide = !notice || !isDue(notice, today(), APP_CONFIG.build)
+      || (notice.kind === 'update' ? settings.noticeLater === `${notice.id} ${today()}` : settings.seenNoticeId === notice.id);
+    box.classList.toggle('hidden', hide);
+    if (hide) return;
+    box.dataset.art = notice.kind;
+    box.innerHTML = noticeCardHtml(notice, { canUpdate: platform() === 'web' || Boolean(storeUrl(notice)) });
+  };
+
+  const check = async () => {
+    if (Date.now() - checkedAt < CHECK_AGAIN) { show(); return; }
+    checkedAt = Date.now();
+    try {
+      const res = await fetch(APP_CONFIG.noticeUrl, { cache: 'no-cache', credentials: 'omit', referrerPolicy: 'no-referrer' });
+      if (!res.ok) throw new Error();
+      saveSettings({ lastNotice: await res.json() });
+    } catch {
+      checkedAt = 0; // Kein Internet: beim nächsten Mal wieder versuchen
+    }
+    show();
+  };
+
+  box.addEventListener('click', (e) => {
+    const action = e.target.closest('[data-hinweis]')?.dataset.hinweis;
+    if (!action) return;
+    if (action === 'update') { update(notice); return; }
+    // „Später“ gilt bis morgen, „Verstanden“ für immer
+    saveSettings(notice.kind === 'update' ? { noticeLater: `${notice.id} ${today()}` } : { seenNoticeId: notice.id });
     box.classList.add('hidden');
   });
 
-  try {
-    const res = await fetch(APP_CONFIG.noticeUrl, { cache: 'no-cache', credentials: 'omit', referrerPolicy: 'no-referrer' });
-    if (res.ok) notice = parseNotice(await res.json());
-  } catch { /* offline */ }
-  if (!notice || getSettings().seenNoticeId === notice.id) return;
-
-  // Nur als Text einsetzen, nie als HTML
-  document.getElementById('hinweis-titel').textContent = notice.title;
-  document.getElementById('hinweis-text').textContent = notice.body;
-  const link = document.getElementById('hinweis-link');
-  link.classList.toggle('hidden', !notice.link);
-  if (notice.link) {
-    link.href = notice.link;
-    link.textContent = notice.linkLabel;
-  }
-  box.classList.remove('hidden');
+  show();
+  check();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
 }

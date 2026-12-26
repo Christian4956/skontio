@@ -11,8 +11,8 @@
   <title>Skontio – Einkäufe &amp; Rabatte</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=73" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=73" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=74" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=74" />
   <!-- iPhone vom Homebildschirm: gleich das Zeichen statt einer weißen Fläche, bis die App geladen ist -->
   <link rel="apple-touch-startup-image" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)" href="./assets/start/hell-640x1136.png" />
   <link rel="apple-touch-startup-image" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)" href="./assets/start/nacht-640x1136.png" />
@@ -52,7 +52,7 @@
       if (paper) document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => { meta.content = paper; });
     } catch { /* unlesbare Einstellungen: es bleibt bei Hell */ }
   </script>
-  <link rel="stylesheet" href="./styles.css?v=73" />
+  <link rel="stylesheet" href="./styles.css?v=74" />
   <!-- Fallback-Bibliothek für ältere Browser ohne WASM/BarcodeDetector -->
   <script src="./vendor/html5-qrcode.min.js" defer></script>
 </head>
@@ -131,18 +131,23 @@
         <section id="view-dashboard" class="view active" aria-label="Ausgabenübersicht">
           <h1 class="visually-hidden">Ausgaben</h1>
           <!-- Kurzer Hinweis von skontio.lehr.homes (hinweis.json), erscheint ohne App-Update -->
-          <aside id="hinweis" class="hinweis hidden" aria-label="Hinweis">
-            <p><b id="hinweis-titel"></b><span id="hinweis-text"></span></p>
-            <div class="hinweis-knoepfe">
-              <a id="hinweis-link" class="text-btn hidden" target="_blank" rel="noopener noreferrer"></a>
-              <button type="button" id="btn-hinweis-zu" class="text-btn">Verstanden</button>
+          <aside id="hinweis" class="hinweis hidden" aria-label="Mitteilung"></aside>
+          <!-- Monatsabschluss: am letzten Tag des Monats, siehe js/monat.js -->
+          <aside id="monat-fertig" class="monat hidden" aria-label="Monatsabschluss">
+            <h2 id="monat-titel"></h2>
+            <strong id="monat-summe"></strong>
+            <span class="monat-klein">ausgegeben</span>
+            <div class="monat-zeilen">
+              <p><span class="prozent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><circle cx="7" cy="7" r="2.7"/><circle cx="17" cy="17" r="2.7"/><path d="M18.5 5.5l-13 13"/></svg></span><b id="monat-gespart"></b></p>
+              <p><span id="monat-vergleich"></span></p>
             </div>
+            <button type="button" id="btn-monat-zu" class="hinweis-knopf ist-voll">Verstanden</button>
           </aside>
           <aside id="einkauf-rabatt" class="hinweis hidden" aria-label="Rabatt auf den Einkauf">
             <p><b>Noch ein Rabatt oder Gutschein?</b><span id="einkauf-rabatt-text"></span></p>
             <div class="hinweis-knoepfe">
-              <button type="button" id="btn-rabatt-nein" class="text-btn">Nein</button>
-              <button type="button" id="btn-rabatt-auf" class="text-btn" aria-haspopup="dialog">Rabatt eintragen</button>
+              <button type="button" id="btn-rabatt-nein" class="hinweis-knopf">Nein</button>
+              <button type="button" id="btn-rabatt-auf" class="hinweis-knopf ist-voll" aria-haspopup="dialog">Rabatt eintragen</button>
             </div>
           </aside>
           <p class="warte hidden" data-warte role="status"></p>
@@ -346,6 +351,7 @@
             <button type="button" id="btn-open-impressum" class="legal-footer-link">Impressum</button>
                         <button type="button" id="btn-open-privacy" class="legal-footer-link">Datenschutz</button>
           </footer>
+          <p id="app-version" class="app-version"></p>
         </section>
       </main>
     </div>
@@ -1060,7 +1066,10 @@
 
         <h3>Hinweis zur App &amp; externen Links</h3>
         <p><strong>Skontio</strong> ist eine kostenlose, werbefreie App zur persönlichen Einkaufs- und Rabattübersicht. Alle Einträge bleiben lokal auf deinem Gerät gespeichert.</p>
-        <p>Die App enthält Verknüpfungen zu externen Diensten (Open Food Facts, Deutsche Nationalbibliothek, Open Library, MusicBrainz, Google Forms, Ko-fi), auf deren Inhalte wir keinen Einfluss haben. Für die Inhalte der verlinkten Angebote ist stets der jeweilige Anbieter verantwortlich.</p>
+        <p>Die App enthält Verknüpfungen zu externen Diensten (Open Food Facts, Open Prices, Deutsche Nationalbibliothek, Open Library, MusicBrainz, Google Forms, Ko-fi), auf deren Inhalte wir keinen Einfluss haben. Für die Inhalte der verlinkten Angebote ist stets der jeweilige Anbieter verantwortlich.</p>
+
+        <h3>Mitteilungen in der App</h3>
+        <p>Neuigkeiten, Events und Hinweise auf Updates, die in der App erscheinen, stammen vom oben genannten Anbieter. Sie werden über die Webseite <code>skontio.lehr.homes</code> bereitgestellt.</p>
 
         <h3>Verbraucherstreitbeilegung (§ 36 VSBG)</h3>
         <p>Wir sind nicht bereit und nicht verpflichtet, an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen.</p>
@@ -1109,9 +1118,10 @@
         <h3>6. Datensicherung (Backup) &amp; Produktpakete</h3>
         <p>Wenn du in der App ein Backup oder ein Produktpaket erstellst, wird die Datei ausschließlich lokal auf deinem Gerät erzeugt. Du allein entscheidest, wo du diese Datei speicherst oder teilst. Bei automatischen Geräte-Backups (z. B. iCloud oder Google Drive) gelten die Datenschutzbestimmungen von Apple bzw. Google.</p>
 
-        <h3>7. Webseite und Hinweise in der App</h3>
+        <h3>7. Webseite und Mitteilungen in der App</h3>
         <p>Die Webseite <code>skontio.lehr.homes</code> liegt bei <strong>GitHub Pages</strong> (GitHub, Inc., USA) und wird über <strong>Cloudflare</strong> (Cloudflare, Inc., USA) ausgeliefert. Beim Aufruf verarbeiten beide technisch notwendige Daten wie IP-Adresse, Zeitpunkt, aufgerufene Datei und Browser. Die Daten können dabei in die USA übertragen werden. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO, unser berechtigtes Interesse ist eine sichere und schnelle Auslieferung.</p>
-        <p>Auch die installierte App lädt beim Start eine kleine Textdatei von dieser Webseite, um dir wichtige Hinweise zeigen zu können. Dabei fallen dieselben technischen Daten an. Einkäufe, Preise oder andere Eingaben werden nicht mitgeschickt. Ohne Internet funktioniert die App weiter, nur ohne neue Hinweise.</p>
+        <p>Auch die installierte App lädt beim Öffnen und danach höchstens einmal pro Stunde eine kleine Textdatei von dieser Webseite. Darin stehen Neuigkeiten, Events oder der Hinweis, dass ein Update nötig ist. Dabei fallen dieselben technischen Daten an. Einkäufe, Preise, andere Eingaben oder die Versionsnummer deiner App werden nicht mitgeschickt: Ob eine Mitteilung für dich gilt, prüft die App selbst auf deinem Gerät. Dort speichert sie auch die letzte Mitteilung und ob du sie geschlossen hast. Ohne Internet funktioniert die App weiter, nur ohne neue Mitteilungen.</p>
+        <p>Tippst du bei einem Update auf „Aktualisieren“, öffnet die installierte App den App Store oder Google Play. Der Monatsabschluss mit deinen Ausgaben wird nur auf deinem Gerät berechnet und nirgendwohin gesendet.</p>
         <p>Mehr dazu: <a href="https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">Datenschutz bei GitHub</a> und <a href="https://www.cloudflare.com/de-de/privacypolicy/" target="_blank" rel="noopener noreferrer">Datenschutz bei Cloudflare</a>.</p>
 
         <h3>8. Download über App Stores</h3>
@@ -1128,6 +1138,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=73"></script>
+  <script type="module" src="./js/app.js?v=74"></script>
 </body>
 </html>
