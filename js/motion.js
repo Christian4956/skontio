@@ -1084,8 +1084,8 @@ export function swapDateLabel(labelEl, newText, { axis = 'y', direction = 1, set
 
   const ghostAnim = ghost.animate(
     [
-      { opacity: 1, transform: 'translate3d(-50%, -50%, 0)', filter: 'blur(0px)' },
-      { opacity: 0, transform: outTransform, filter: 'blur(2px)' }
+      { opacity: 1, transform: 'translate3d(-50%, -50%, 0)' },
+      { opacity: 0, transform: outTransform }
     ],
     {
       duration: 460,
@@ -1101,8 +1101,8 @@ export function swapDateLabel(labelEl, newText, { axis = 'y', direction = 1, set
     labelEl,
     labelEl.animate(
       [
-        { opacity: 0, transform: inStartTransform, filter: 'blur(2px)' },
-        { opacity: 1, transform: 'translate3d(0, 0, 0)', filter: 'blur(0px)' }
+        { opacity: 0, transform: inStartTransform },
+        { opacity: 1, transform: 'translate3d(0, 0, 0)' }
       ],
       {
         duration: 520,
@@ -1160,38 +1160,6 @@ export function pulsePop(el, settingLevel = 'strong') {
       easing: 'cubic-bezier(0.25, 0.9, 0.3, 1)'
     }
   );
-}
-
-/**
- * Sanfter Funken-Ring (für ★ Favorit & Akzentfarb-Wechsel).
- */
-export function burstRing(anchorEl, color = 'var(--accent)', settingLevel = 'strong') {
-  const level = resolveMotionLevel(settingLevel);
-  if (level !== 'strong' || !anchorEl || !anchorEl.isConnected) return;
-
-  const rect = anchorEl.getBoundingClientRect();
-  const size = Math.max(rect.width, rect.height);
-  const ring = document.createElement('div');
-  ring.className = 'motion-burst-ring';
-  ring.style.left = `${rect.left + rect.width / 2 - size / 2}px`;
-  ring.style.top = `${rect.top + rect.height / 2 - size / 2}px`;
-  ring.style.width = `${size}px`;
-  ring.style.height = `${size}px`;
-  ring.style.borderColor = color;
-  document.body.appendChild(ring);
-
-  const anim = ring.animate(
-    [
-      { transform: 'scale(0.84)', opacity: 0.72, borderWidth: '2.5px' },
-      { transform: 'scale(1.9)', opacity: 0, borderWidth: '1px' }
-    ],
-    {
-      duration: 660,
-      easing: 'cubic-bezier(0.25, 0.9, 0.3, 1)',
-      fill: 'forwards'
-    }
-  );
-  anim.onfinish = () => ring.remove();
 }
 
 /**
@@ -1388,54 +1356,3 @@ export function animateNavIcon(navBtn, tabKey, settingLevel = 'normal') {
   }
 }
 
-/**
- * Animiert sichtbare Icons in der aktiven Ansicht ruhig & flüssig ohne Hektik.
- */
-export function animateViewIcons(viewEl, settingLevel = 'normal') {
-  const level = resolveMotionLevel(settingLevel);
-  if (level === 'off') return;
-
-  const plusSvg = document.querySelector('#btn-quick-manual svg');
-  if (plusSvg) {
-    plusSvg.animate(
-      [
-        { transform: 'rotate(0deg) scale(1)' },
-        { transform: 'rotate(90deg) scale(1.05)', offset: 0.68 },
-        { transform: 'rotate(90deg) scale(1)' }
-      ],
-      { duration: 600, delay: 60, easing: 'cubic-bezier(0.25, 0.9, 0.3, 1)' }
-    );
-  }
-
-  document.querySelectorAll('#btn-header-scan svg, #btn-open-scanner svg').forEach((scanSvg) => {
-    scanSvg.animate(
-      [
-        { transform: 'scale(0.94)' },
-        { transform: 'scale(1.06)', offset: 0.54 },
-        { transform: 'scale(1)' }
-      ],
-      { duration: 600, delay: 100, easing: 'cubic-bezier(0.25, 0.9, 0.3, 1)' }
-    );
-  });
-
-  if (!viewEl) return;
-
-  const icons = viewEl.querySelectorAll(
-    '.empty-icon-wrap svg, .cat-icon-badge svg, .product-db-thumb svg, .btn-instant-rebuy svg, .search-field svg, .support-emblem svg, .kofi-featured-badge svg, .btn-icon-circle svg'
-  );
-  Array.from(icons).slice(0, 18).forEach((svg, idx) => {
-    svg.animate(
-      [
-        { transform: 'scale(0.92)', opacity: 0.72 },
-        { transform: 'scale(1.03)', opacity: 1, offset: 0.62 },
-        { transform: 'scale(1)', opacity: 1 }
-      ],
-      {
-        duration: 580,
-        delay: 90 + idx * 50,
-        easing: 'cubic-bezier(0.25, 0.9, 0.3, 1)',
-        fill: 'backwards'
-      }
-    );
-  });
-}

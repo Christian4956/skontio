@@ -1,5 +1,5 @@
-import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=41';
-import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=41';
+import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=42';
+import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=42';
 import {
   CATEGORIES,
   CUSTOM_CATEGORY_COLORS,
@@ -14,7 +14,7 @@ import {
   resolveCategoryHierarchy,
   restoreCustomCategory,
   restoreCustomSubcategory
-} from './categories.js?v=41';
+} from './categories.js?v=42';
 import {
   calcFromFinalPrice,
   calcFromPercent,
@@ -24,7 +24,7 @@ import {
   parseDecimal,
   roundMoney,
   roundPercent
-} from './calculator.js?v=41';
+} from './calculator.js?v=42';
 import {
   addCustomStore,
   clearAllEntries,
@@ -50,26 +50,23 @@ import {
   saveSettings,
   toggleFavoriteStore,
   upsertProduct
-} from './db.js?v=41';
-import { renderIcon } from './icons.js?v=41';
+} from './db.js?v=42';
+import { renderIcon } from './icons.js?v=42';
 import {
   animateNavIcon,
   animateStretchBubble,
-  animateViewIcons,
-  burstRing,
   closeModalToOrigin,
   directionalSlide,
   enableSheetSwipeDismiss,
   openModalWithOrigin,
   pulsePop,
   resolveMotionLevel,
-  staggerReveal,
   swapDateLabel
-} from './motion.js?v=41';
-import { lookupBarcode } from './openfoodfacts.js?v=41';
-import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=41';
-import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=41';
-import { isReadableReceipt } from './recognize.js?v=41';
+} from './motion.js?v=42';
+import { lookupBarcode } from './openfoodfacts.js?v=42';
+import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=42';
+import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=42';
+import { isReadableReceipt } from './recognize.js?v=42';
 import {
   computeReceiptReviewSummary,
   computeSummary,
@@ -85,9 +82,10 @@ import {
   renderBreakdown,
   renderProductsList,
   renderReceiptReviewList,
+  writePriceTag,
   renderStorePickerList,
   toISODate
-} from './ui.js?v=41';
+} from './ui.js?v=42';
 
 // --- App State ---
 const state = {
@@ -127,30 +125,6 @@ const state = {
 };
 
 const MOTION_LABELS = { off: 'Aus', normal: 'An' };
-const ACCENT_LABELS = {
-  midnight: 'Nachtblau',
-  slate: 'Schiefer',
-  plum: 'Pflaume',
-  terracotta: 'Terrakotta',
-  fjord: 'Fjord'
-};
-
-const LEGACY_ACCENT_MAP = {
-  sapphire: 'midnight',
-  ocean: 'midnight',
-  graphite: 'slate',
-  indigo: 'plum',
-  violet: 'plum',
-  coral: 'terracotta',
-  amber: 'terracotta',
-  mint: 'fjord',
-  berry: 'plum'
-};
-
-function normalizeAccent(raw) {
-  if (ACCENT_LABELS[raw]) return raw;
-  return LEGACY_ACCENT_MAP[raw] || 'midnight';
-}
 
 // --- DOM References ---
 const els = {
@@ -175,7 +149,6 @@ const els = {
 
   statSpent: document.getElementById('stat-spent'),
   statSaved: document.getElementById('stat-saved'),
-  statSavedPct: document.getElementById('stat-saved-pct'),
   statItemsCount: document.getElementById('stat-items-count'),
   statRegularNote: document.getElementById('stat-regular-note'),
   statRegularTotal: document.getElementById('stat-regular-total'),
@@ -205,7 +178,6 @@ const els = {
   // Settings
   appearanceSegmented: document.getElementById('appearance-segmented'),
   appearanceBtns: document.querySelectorAll('[data-set-appearance]'),
-  swatchBtns: document.querySelectorAll('[data-set-accent]'),
   motionSegmented: document.getElementById('motion-segmented'),
   motionBtns: document.querySelectorAll('[data-set-motion]'),
   btnToggleFavStores: document.getElementById('btn-toggle-fav-stores'),
@@ -374,12 +346,10 @@ function getMotionSetting() {
 function applyPreferences(settings = getSettings()) {
   const root = document.documentElement;
   const appearance = settings.appearance || 'system';
-  const accent = normalizeAccent(settings.accent);
   const rawMotion = settings.motion || 'normal';
   const motion = rawMotion === 'reduced' || rawMotion === 'off' ? 'off' : 'normal';
 
   root.dataset.theme = appearance;
-  root.dataset.accent = accent;
   root.dataset.motion = motion;
 
   // Sync Settings UI controls
@@ -387,12 +357,6 @@ function applyPreferences(settings = getSettings()) {
   if (els.appearanceSegmented) els.appearanceSegmented.dataset.activeIndex = appIdx[appearance] ?? '0';
   els.appearanceBtns.forEach((btn) => {
     btn.setAttribute('aria-pressed', String(btn.dataset.setAppearance === appearance));
-  });
-
-  els.swatchBtns.forEach((btn) => {
-    const active = btn.dataset.setAccent === accent;
-    btn.classList.toggle('active', active);
-    btn.setAttribute('aria-pressed', String(active));
   });
 
   const motIdx = { off: '0', normal: '1' };
@@ -405,13 +369,13 @@ function applyPreferences(settings = getSettings()) {
 // --- Number Roll Animation ---
 const activeNumberAnims = new WeakMap();
 
-function animateEuroValue(el, fromVal, toVal) {
+function animateEuroValue(el, fromVal, toVal, write = (target, val) => { target.textContent = formatEuro(val); }) {
   const prevRaf = activeNumberAnims.get(el);
   if (prevRaf) cancelAnimationFrame(prevRaf);
 
   const level = resolveMotionLevel(getMotionSetting());
   if (level === 'off' || Math.abs(toVal - fromVal) < 0.01) {
-    el.textContent = formatEuro(toVal);
+    write(el, toVal);
     return;
   }
 
@@ -421,7 +385,7 @@ function animateEuroValue(el, fromVal, toVal) {
     const t = Math.min(1, (now - start) / duration);
     const eased = 1 - Math.pow(1 - t, 3);
     const val = fromVal + (toVal - fromVal) * eased;
-    el.textContent = formatEuro(t < 1 ? val : toVal);
+    write(el, t < 1 ? val : toVal);
     if (t < 1) {
       activeNumberAnims.set(el, requestAnimationFrame(step));
     } else {
@@ -448,17 +412,11 @@ function playLaunchScreen() {
       screen.classList.add('hidden');
     };
     screen.addEventListener('pointerdown', hideNow, { once: true });
-    setTimeout(hideNow, 420);
+    setTimeout(hideNow, 380);
     return;
   }
 
-  // Animationen sauber neu starten
   screen.classList.remove('hidden', 'is-leaving');
-  const mark = screen.querySelector('.launch-mark');
-  if (mark) {
-    const clone = mark.cloneNode(true);
-    mark.replaceWith(clone);
-  }
 
   let dismissed = false;
   const dismiss = () => {
@@ -468,17 +426,11 @@ function playLaunchScreen() {
     setTimeout(() => {
       screen.classList.add('hidden');
       screen.classList.remove('is-leaving');
-      if (state.tab === 'dashboard') {
-        staggerReveal(
-          document.querySelectorAll('#view-dashboard .anim-card, #breakdown-container > *'),
-          getMotionSetting()
-        );
-      }
-    }, 440);
+    }, 220);
   };
 
   screen.addEventListener('pointerdown', dismiss, { once: true });
-  setTimeout(dismiss, level === 'strong' ? 920 : 560);
+  setTimeout(dismiss, 380);
 }
 
 // --- Toast (mit optionalem Rückgängig-Knopf) ---
@@ -552,14 +504,11 @@ function renderDashboard({ animate = false, labelTransition = null } = {}) {
   const isCurrent = isSamePeriod(state.anchorDate, new Date(), state.period);
   els.dateTodayBtn.classList.toggle('hidden', isCurrent);
 
-  animateEuroValue(els.statSpent, state.displayedSpent, summary.spent);
+  animateEuroValue(els.statSpent, state.displayedSpent, summary.spent, writePriceTag);
   animateEuroValue(els.statSaved, state.displayedSaved, summary.saved);
   state.displayedSpent = summary.spent;
   state.displayedSaved = summary.saved;
 
-  els.statSavedPct.textContent = summary.saved > 0
-    ? `${formatPercent(summary.savingsRate)} %`
-    : '';
   els.statItemsCount.textContent = summary.totalPieces === 1
     ? '1 Artikel'
     : `${summary.totalPieces} Artikel`;
@@ -611,7 +560,6 @@ function renderDashboard({ animate = false, labelTransition = null } = {}) {
   });
 
   if (animate) {
-    staggerReveal(els.breakdownContainer.children, getMotionSetting(), { gentle: true });
   }
 }
 
@@ -679,9 +627,9 @@ function refreshCategoryControls() {
   if (els.settingsCustomCats) {
     const totalCustom = customCats.length + customSubs.length;
     if (els.settingsCustomCatCount) {
-      els.settingsCustomCatCount.textContent = totalCustom === 1
-        ? `${CATEGORIES.length} Kategorien, dazu 1 eigene`
-        : `${CATEGORIES.length} Kategorien, dazu ${totalCustom} eigene`;
+      els.settingsCustomCatCount.textContent = totalCustom
+        ? `${CATEGORIES.length} Kategorien, dazu ${totalCustom} eigene`
+        : `${CATEGORIES.length} Kategorien`;
     }
     if (!customCats.length) {
       els.settingsCustomCats.innerHTML = '<span class="settings-desc-note">Noch keine eigenen Hauptkategorien angelegt.</span>';
@@ -756,7 +704,6 @@ function renderProductsTab({ animate = false } = {}) {
     groupByCategory: state.productGroupByCategory
   });
   if (animate && state.tab === 'products') {
-    staggerReveal(els.productsList.children, getMotionSetting());
   }
 }
 
@@ -862,8 +809,8 @@ function setThumb(imageUrl, categoryId, subcategoryId = '') {
     const { main, sub } = resolveCategoryHierarchy(categoryId, subcategoryId);
     const visual = sub || main;
     els.entryThumb.innerHTML = renderIcon(visual.icon, { size: 22 });
-    els.entryThumb.style.background = `color-mix(in srgb, ${visual.color} 15%, transparent)`;
-    els.entryThumb.style.color = visual.color;
+    els.entryThumb.style.background = '';
+    els.entryThumb.style.color = '';
     els.btnRemovePhoto.classList.add('hidden');
   }
 }
@@ -886,11 +833,11 @@ function renderLiveCalculatorBanner(calc, { pulse = false } = {}) {
   const qty = calc.quantity;
 
   els.liveTotalLabel.textContent = qty > 1 ? `Gesamt (${qty}×)` : 'Du zahlst';
-  els.liveTotalFinal.textContent = formatEuro(calc.totalFinalPrice);
+  writePriceTag(els.liveTotalFinal, calc.totalFinalPrice);
 
   if (calc.totalSavings > 0.004) {
     els.liveResultBanner.classList.add('has-savings');
-    els.liveSavingsText.textContent = `${formatEuro(calc.totalSavings)} günstiger (−${formatPercent(calc.discountPercent)} %)`;
+    els.liveSavingsText.textContent = `${formatEuro(calc.totalSavings)} gespart (−${formatPercent(calc.discountPercent)} %)`;
     if (pulse) pulsePop(els.liveResultBanner, getMotionSetting());
   } else {
     els.liveResultBanner.classList.remove('has-savings');
@@ -1736,19 +1683,7 @@ function setActiveTab(target) {
   renderAll();
   requestAnimationFrame(() => syncSegmentedIndicators());
 
-  // Richtungsabhängige View-Transition + Stagger-Kaskade + lebendige Icon-Animationen
   directionalSlide(els.views[target], dir, motion);
-  if (target === 'dashboard') {
-    staggerReveal(
-      document.querySelectorAll('#view-dashboard .anim-card, #breakdown-container > *'),
-      motion
-    );
-  } else if (target === 'products') {
-    staggerReveal(els.productsList.children, motion);
-  } else if (target === 'settings') {
-    staggerReveal(document.querySelectorAll('#view-settings .kofi-featured-card, #view-settings .settings-group'), motion);
-  }
-  animateViewIcons(els.views[target], motion);
 }
 
 function setActivePeriod(period) {
@@ -1850,7 +1785,6 @@ function initEvents() {
         card.classList.toggle('open', willOpen);
         toggleBtn.setAttribute('aria-expanded', String(willOpen));
         if (willOpen) {
-          staggerReveal(card.querySelectorAll('.entry-row'), getMotionSetting());
         }
       } else {
         renderDashboard();
@@ -1906,15 +1840,6 @@ function initEvents() {
       const updated = saveSettings({ appearance: btn.dataset.setAppearance });
       applyPreferences(updated);
       if (ind) animateStretchBubble(ind, prevBtn, btn, getMotionSetting(), { axis: 'x' });
-    });
-  });
-
-  els.swatchBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const updated = saveSettings({ accent: btn.dataset.setAccent });
-      applyPreferences(updated);
-      pulsePop(btn, updated.motion);
-      burstRing(btn, 'var(--accent)', updated.motion);
     });
   });
 
@@ -2174,7 +2099,6 @@ function initEvents() {
   });
 
   els.btnSettingsCoffee?.addEventListener('click', (e) => {
-    burstRing(e.currentTarget, 'var(--coffee-fill)', getMotionSetting());
     openExternalSupportUrl(APP_CONFIG.coffeeUrl, 'Coffee');
   });
 
@@ -2189,13 +2113,11 @@ function initEvents() {
   });
 
   els.btnModalFeedback?.addEventListener('click', async (e) => {
-    burstRing(e.currentTarget, 'var(--accent)', getMotionSetting());
     openExternalSupportUrl(APP_CONFIG.feedbackFormUrl, 'Google-Formular');
     await closeModal(els.modalFeedback);
   });
 
   els.btnModalCoffee?.addEventListener('click', async (e) => {
-    burstRing(e.currentTarget, 'var(--coffee-fill)', getMotionSetting());
     openExternalSupportUrl(APP_CONFIG.coffeeUrl, 'Coffee');
     await closeModal(els.modalCoffee);
   });
@@ -2578,7 +2500,6 @@ function initEvents() {
     els.btnToggleFavorite.setAttribute('aria-pressed', String(state.setStoreAsFavorite));
     const store = getStoreById(storeId);
     if (state.setStoreAsFavorite) {
-      burstRing(els.btnToggleFavorite, 'var(--warn)', getMotionSetting());
       showToast(`${store?.name || 'Geschäft'} wird als Favorit gespeichert`);
     } else {
       showToast('Nur für diesen Einkauf gewählt');
@@ -3045,7 +2966,6 @@ function initEvents() {
       triggerBtn.classList.add('is-confirmed');
       triggerBtn.innerHTML = renderIcon('check', { size: 19 });
       pulsePop(triggerBtn, motion);
-      burstRing(triggerBtn, 'var(--accent)', motion);
       setTimeout(() => {
         if (!triggerBtn.isConnected) return;
         triggerBtn.classList.remove('is-confirmed');
@@ -3126,7 +3046,7 @@ function initEvents() {
         const st = pref.storeId ? getStoreById(pref.storeId) : null;
         const thumb = p.imageUrl
           ? `<div class="pack-pick-thumb"><img src="${escapeHtml(p.imageUrl)}" alt="" /></div>`
-          : `<div class="pack-pick-thumb" style="background: color-mix(in srgb, ${main.color} 15%, transparent); color: ${main.color};">${renderIcon(main.icon, { size: 18 })}</div>`;
+          : `<div class="pack-pick-thumb">${renderIcon(main.icon, { size: 18 })}</div>`;
         const catMeta = sub ? sub.label : main.label;
         const metaParts = [st ? st.name : catMeta];
         if (pref.normalPrice != null) metaParts.push(formatEuro(pref.normalPrice));
@@ -3339,7 +3259,7 @@ function init() {
   maybeTriggerPeriodicSupportPopup({ reason: 'launch' });
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=41').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=42').catch(() => {});
   }
 }
 

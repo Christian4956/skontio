@@ -1,44 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Skontio App Icon">
-  <defs>
-    <linearGradient id="bgObsidian" x1="0.15" y1="0" x2="0.85" y2="1">
-      <stop offset="0%" stop-color="#232730"/>
-      <stop offset="55%" stop-color="#12141A"/>
-      <stop offset="100%" stop-color="#090A0E"/>
-    </linearGradient>
-    <linearGradient id="plateLight" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#FFFFFF"/>
-      <stop offset="100%" stop-color="#F2F4F8"/>
-    </linearGradient>
-    <linearGradient id="sapphireBeam" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#38A1FF" stop-opacity="0.25"/>
-      <stop offset="50%" stop-color="#0A84FF" stop-opacity="1"/>
-      <stop offset="100%" stop-color="#38A1FF" stop-opacity="0.25"/>
-    </linearGradient>
-    <filter id="plateShadow" x="-15%" y="-15%" width="130%" height="140%">
-      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000000" flood-opacity="0.45"/>
-    </filter>
-  </defs>
-
-  <rect width="512" height="512" rx="112" fill="url(#bgObsidian)"/>
-  <rect x="6" y="6" width="500" height="500" rx="106" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="4"/>
-
-  <!-- Floating pure white scan plate -->
-  <rect x="80" y="122" width="352" height="268" rx="44" fill="url(#plateLight)" filter="url(#plateShadow)"/>
-
-  <!-- Precision barcode bars -->
-  <g fill="#12141A">
-    <rect x="122" y="168" width="18" height="176" rx="6"/>
-    <rect x="152" y="168" width="10" height="176" rx="5"/>
-    <rect x="174" y="168" width="26" height="176" rx="6"/>
-    <rect x="212" y="168" width="12" height="176" rx="5"/>
-    <rect x="236" y="168" width="22" height="176" rx="6"/>
-    <rect x="270" y="168" width="10" height="176" rx="5"/>
-    <rect x="292" y="168" width="28" height="176" rx="6"/>
-    <rect x="332" y="168" width="14" height="176" rx="5"/>
-    <rect x="358" y="168" width="32" height="176" rx="6"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Skontio">
+  <rect width="512" height="512" fill="#FFD500"/>
+  <g fill="none" stroke="#000000" stroke-width="50">
+    <circle cx="166" cy="176" r="59"/>
+    <circle cx="346" cy="336" r="59"/>
+    <path d="M345 92 167 420"/>
   </g>
-
-  <!-- Crisp Sapphire Scan Laser -->
-  <rect x="96" y="250" width="320" height="12" rx="6" fill="url(#sapphireBeam)"/>
-  <rect x="108" y="253" width="296" height="6" rx="3" fill="#0071E3"/>
 </svg>

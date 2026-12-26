@@ -3,16 +3,16 @@ import {
   getCustomCategories,
   getSubcategoriesFor,
   resolveCategoryHierarchy
-} from './categories.js?v=41';
+} from './categories.js?v=42';
 import {
   formatEuro,
   formatInputMoney,
   formatPercent,
   roundMoney,
   roundPercent
-} from './calculator.js?v=41';
-import { getProductPreferredDefaults, getStoreById } from './db.js?v=41';
-import { renderIcon } from './icons.js?v=41';
+} from './calculator.js?v=42';
+import { getProductPreferredDefaults, getStoreById } from './db.js?v=42';
+import { renderIcon } from './icons.js?v=42';
 
 export function escapeHtml(str) {
   return String(str || '')
@@ -139,6 +139,14 @@ export function computeSummary(entries) {
   return { spent, saved, regular, totalPieces, entryCount: entries.length, savingsRate };
 }
 
+// Preis wie auf dem Regaletikett: Euro groß, Cent hochgestellt
+export function writePriceTag(el, value) {
+  const [euros, cents] = roundMoney(Number(value) || 0).toFixed(2).split('.');
+  const grouped = Number(euros).toLocaleString('de-DE');
+  el.style.setProperty('--stellen', String(grouped.length));
+  el.innerHTML = `<span class="visually-hidden">${formatEuro(value)}</span><span class="preis-euro" aria-hidden="true">${grouped}</span><span class="preis-cent" aria-hidden="true"><b>${cents}</b><i>€</i></span>`;
+}
+
 function buildCategoryOptionsHtml({ includeFilterAll = false, selectedId = '' } = {}) {
   const customCats = getCustomCategories();
   const parts = [];
@@ -236,45 +244,21 @@ function renderEntryRowHtml(entry, { groupBy = 'category' } = {}) {
   const { main, sub } = resolveCategoryHierarchy(entry.categoryId, entry.subcategoryId);
   const store = entry.storeId ? getStoreById(entry.storeId) : null;
   const hasDiscount = (entry.totalSavings || 0) > 0.004;
-  const qtyHtml = entry.quantity > 1 ? `<span class="qty-pill">${entry.quantity}×</span>` : '';
-
-  const metaParts = [formatShortEntryDate(entry.date)];
-  if (groupBy === 'category' && store) {
-    metaParts.push(store.name);
-  }
-  if (entry.quantity > 1) {
-    metaParts.push(`${formatEuro(entry.unitFinalPrice)} pro Stück`);
-  }
-
-  let badgeHtml = '';
-  if (groupBy === 'category' && sub) {
-    badgeHtml = `<span class="entry-subcat-pill">${escapeHtml(sub.label)}</span>`;
-  } else if (groupBy === 'store') {
-    const catText = sub ? sub.label : main.label;
-    badgeHtml = `<span class="entry-subcat-pill">${escapeHtml(catText)}</span>`;
-  }
+  const qty = entry.quantity > 1 ? `${entry.quantity}× ` : '';
+  const when = formatShortEntryDate(entry.date);
+  const place = groupBy === 'store' ? (sub ? sub.label : main.label) : store?.name;
+  const meta = place ? `${place}, ${when.replace(/^(Heute|Gestern)$/, (word) => word.toLowerCase())}` : when;
 
   return `
     <button type="button" class="entry-row" data-edit-entry="${escapeHtml(entry.id)}">
-      <div class="entry-left">
-        <div class="entry-title-line">
-          ${qtyHtml}
-          <span class="entry-name">${escapeHtml(entry.name)}</span>
-        </div>
-        <div class="entry-meta">
-          ${badgeHtml}
-          <span>${escapeHtml(metaParts.join(', '))}</span>
-        </div>
-      </div>
-      <div class="entry-right">
-        <div class="entry-prices">
-          ${hasDiscount ? `<span class="item-price-normal">${formatEuro(entry.totalNormalPrice)}</span>` : ''}
-          <span class="item-price-final">${formatEuro(entry.totalFinalPrice)}</span>
-        </div>
-        ${hasDiscount
-          ? `<span class="item-savings-tag">${formatEuro(entry.totalSavings)} günstiger (−${formatPercent(entry.discountPercent)} %)</span>`
-          : ''}
-      </div>
+      <span class="entry-left">
+        <span class="entry-name">${escapeHtml(qty + entry.name)}</span>
+        <span class="entry-meta">${escapeHtml(meta)}</span>
+      </span>
+      <span class="entry-right">
+        <span class="item-price-final">${formatEuro(entry.totalFinalPrice)}</span>
+        ${hasDiscount ? `<span class="item-price-normal">statt <s>${formatEuro(entry.totalNormalPrice)}</s></span>` : ''}
+      </span>
     </button>
   `;
 }
@@ -283,8 +267,7 @@ export function renderBreakdown({ container, entries, openCategories, totalSpent
   if (!entries.length) {
     container.innerHTML = `
       <div class="empty-state">
-        <div class="empty-icon-wrap" aria-hidden="true">${renderIcon('receipt', { size: 28 })}</div>
-        <h3 class="empty-title">Noch keine Ausgaben in diesem Zeitraum</h3>
+        <h3 class="empty-title">Hier steht noch nichts</h3>
         <p class="empty-text">Halte einen Barcode oder deinen Kassenbon vor die Kamera.</p>
         <div class="empty-actions">
           <button type="button" class="btn btn--prominent" data-empty-action="scan">Scannen</button>
@@ -350,32 +333,15 @@ export function renderBreakdown({ container, entries, openCategories, totalSpent
     const isOpen = openCategories.has(g.groupKey);
     const sharePct = totalSpent > 0 ? Math.max(3, Math.round((g.spent / totalSpent) * 100)) : 0;
     const countText = g.pieces === 1 ? '1 Artikel' : `${g.pieces} Artikel`;
-    const savedHtml = g.saved > 0
-      ? `<span class="cat-saved">${formatEuro(g.saved)} gespart</span>`
-      : `<span>${sharePct} % Anteil</span>`;
 
     return `
       <div class="cat-accordion ${isOpen ? 'open' : ''}" data-cat-group="${escapeHtml(g.groupKey)}">
         <button type="button" class="cat-header" data-toggle-cat="${escapeHtml(g.groupKey)}" aria-expanded="${isOpen}">
-          <div class="cat-icon-badge" style="background: color-mix(in srgb, ${g.color} 15%, transparent); color: ${g.color};">
-            ${renderIcon(g.icon, { size: 21 })}
-          </div>
-          <div class="cat-meta">
-            <div class="cat-name-row">
-              <span class="cat-name-wrap">
-                <span class="cat-name">${escapeHtml(g.label)}</span>
-              </span>
-              <span class="cat-total">${formatEuro(g.spent)}</span>
-            </div>
-            <div class="cat-sub-row">
-              <span>${countText}</span>
-              ${savedHtml}
-            </div>
-            <div class="cat-share-bar">
-              <div class="cat-share-fill" style="width:${sharePct}%; background:${g.color}"></div>
-            </div>
-          </div>
-          ${renderIcon('chevronDown', { size: 19, className: 'cat-chevron' })}
+          <span class="cat-name">${escapeHtml(g.label)}</span>
+          <span class="cat-total">${formatEuro(g.spent)}</span>
+          <span class="cat-count">${countText}</span>
+          ${g.saved > 0 ? `<span class="cat-saved">${formatEuro(g.saved)} gespart</span>` : ''}
+          <span class="cat-share" aria-hidden="true"><span style="width:${sharePct}%"></span></span>
         </button>
         <div class="cat-items-wrap">
           <div class="cat-items">
@@ -490,7 +456,6 @@ export function renderProductsList({
     const hasFilter = Boolean(q || categoryFilter || storeFilter);
     container.innerHTML = `
       <div class="empty-state">
-        <div class="empty-icon-wrap" aria-hidden="true">${renderIcon('box', { size: 28 })}</div>
         <h3 class="empty-title">${hasFilter ? 'Kein Produkt gefunden' : 'Noch keine Produkte gespeichert'}</h3>
         <p class="empty-text">${hasFilter
           ? 'Versuche einen anderen Suchbegriff oder setze den Filter zurück.'
@@ -508,11 +473,9 @@ export function renderProductsList({
 
     const thumbHtml = p.imageUrl
       ? `<div class="product-db-thumb"><img src="${escapeHtml(p.imageUrl)}" alt="" /></div>`
-      : `<div class="product-db-thumb" style="background: color-mix(in srgb, ${main.color} 15%, transparent); color: ${main.color};">${renderIcon(main.icon, { size: 20 })}</div>`;
+      : `<div class="product-db-thumb">${renderIcon(main.icon, { size: 22 })}</div>`;
 
-    const metaHtml = favStore
-      ? `<span class="product-fav-tag">${renderIcon('starFilled', { size: 12 })} ${escapeHtml(favStore.name)}</span><span>${escapeHtml(catDisplay)}</span>`
-      : `<span>${escapeHtml(catDisplay)}, ${escapeHtml(p.barcode)}</span>`;
+    const metaHtml = `<span>${escapeHtml(favStore ? favStore.name : catDisplay)}</span>`;
 
     const hasPrice = preferred.normalPrice != null && preferred.normalPrice > 0;
     const unitPriceAttr = hasPrice ? String(preferred.normalPrice) : '0';
@@ -594,15 +557,10 @@ export function renderProductsList({
   });
 
   container.innerHTML = ordered.map(({ cat, items }) => {
-    const badge = cat.custom
-      ? '<span class="cat-origin-tag cat-origin-tag--custom">Eigene</span>'
-      : '<span class="cat-origin-tag">Auto</span>';
     return `
       <div class="products-group">
         <div class="products-group-head">
-          <span class="products-group-dot" style="background:${cat.color}"></span>
           <span class="products-group-title">${escapeHtml(cat.label)}</span>
-          ${badge}
           <span class="products-group-count">${items.length}</span>
         </div>
         <div class="products-group-items">
@@ -643,7 +601,6 @@ export function renderReceiptReviewList({ container, items = [] }) {
   if (!items.length) {
     container.innerHTML = `
       <div class="empty-state receipt-empty-state">
-        <div class="empty-icon-wrap" aria-hidden="true">${renderIcon('receipt', { size: 26 })}</div>
         <h3 class="empty-title">Keine Artikel erkannt</h3>
         <p class="empty-text">Ergänze einen Artikel oder scanne den Bon nochmal.</p>
       </div>

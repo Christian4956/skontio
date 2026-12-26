@@ -9,7 +9,7 @@
  * genauso zuverlässig erkennen wie quer.
  */
 
-import { isProductCode, looksLikeReceipt } from './recognize.js?v=41';
+import { isProductCode, looksLikeReceipt } from './recognize.js?v=42';
 
 const BARCODE_FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'];
 const PONYFILL_URL = new URL('../vendor/barcode/ponyfill.min.js', import.meta.url).href;
@@ -33,6 +33,22 @@ function stopStreamTracks(stream) {
   stream.getTracks().forEach((t) => {
     try { t.stop(); } catch { /* noop */ }
   });
+}
+
+function releaseCamera() {
+  if (activeVideoEl) {
+    try {
+      activeVideoEl.pause();
+      activeVideoEl.srcObject = null;
+    } catch { /* noop */ }
+    activeVideoEl = null;
+  }
+
+  if (activeStream) {
+    stopStreamTracks(activeStream);
+    activeStream = null;
+  }
+  activeTrack = null;
 }
 
 function playScanFeedback() {
@@ -271,22 +287,103 @@ export function captureFrame() {
   return canvas;
 }
 
-export async function startScanner({
-  elementId,
-  onDetected,
-  onStatusChange,
-  onTorchSupport,
-  onReceiptProgress,
-  onReceipt
-}) {
+const FIRST_FRAME_TIMEOUT_MS = 3000;
+const FROZEN_AFTER_MS = 2500;
+const RETRY_DELAYS_MS = [0, 350, 900];
+
+let cameraQueue = Promise.resolve();
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function isPermissionError(err) {
+  return err?.name === 'NotAllowedError' || err?.name === 'SecurityError';
+}
+
+/** Wartet, bis wirklich ein Bild ankommt. iPhones liefern nach dem Wiederöffnen manchmal nur Schwarz. */
+async function waitForFirstFrame(video, track, isCurrent) {
+  video.play().catch(() => {});
+  const deadline = performance.now() + FIRST_FRAME_TIMEOUT_MS;
+  while (isCurrent() && performance.now() < deadline) {
+    if (!track || track.readyState === 'ended') return false;
+    if (video.readyState >= 2 && video.videoWidth > 0 && !track.muted && !video.paused) return true;
+    await wait(60);
+  }
+  return false;
+}
+
+/** Öffnet die Kamera und versucht es bei Fehlern erneut. Liefert null, wenn inzwischen geschlossen wurde. */
+async function openCamera(container, isCurrent) {
+  let lastError = null;
+  for (const delay of RETRY_DELAYS_MS) {
+    if (delay) await wait(delay);
+    if (!isCurrent()) return null;
+
+    let stream = null;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 1920 },
+          height: { ideal: 1080 }
+        },
+        audio: false
+      });
+    } catch (err) {
+      if (isPermissionError(err)) throw err;
+      lastError = err;
+      continue;
+    }
+
+    if (!isCurrent()) {
+      stopStreamTracks(stream);
+      return null;
+    }
+
+    const track = stream.getVideoTracks()[0] || null;
+    const video = document.createElement('video');
+    video.setAttribute('playsinline', '');
+    video.setAttribute('muted', '');
+    video.muted = true;
+    video.autoplay = true;
+    video.srcObject = stream;
+    container.replaceChildren(video);
+    activeStream = stream;
+    activeTrack = track;
+    activeVideoEl = video;
+
+    if (await waitForFirstFrame(video, track, isCurrent)) return { video, track };
+    // Wurde inzwischen geschlossen, hat stopScanner die Kamera schon freigegeben
+    if (!isCurrent()) return null;
+    releaseCamera();
+    lastError = new Error('Kein Kamerabild');
+  }
+  throw lastError || new Error('Kein Kamerabild');
+}
+
+export async function startScanner(options) {
   await stopScanner();
   const sessionId = ++scanSessionId;
   isRunning = true;
-  torchEnabled = false;
+
+  // Erst wenn der vorige Start ganz beendet ist: Zwei Kamerastarts gleichzeitig stören sich gegenseitig
+  const previous = cameraQueue;
+  let done;
+  cameraQueue = new Promise((resolve) => { done = resolve; });
+  try {
+    await previous;
+    if (sessionId === scanSessionId) await runScanner(options, sessionId);
+  } finally {
+    done();
+  }
+}
+
+async function runScanner(options, sessionId) {
+  const { elementId, onDetected, onStatusChange, onTorchSupport, onReceiptProgress, onReceipt } = options;
+  const isCurrent = () => sessionId === scanSessionId && isRunning;
   onTorchSupport?.(false);
 
-  const hasMedia = Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-  if (!hasMedia) {
+  const container = document.getElementById(elementId);
+  if (!container || !navigator.mediaDevices?.getUserMedia) {
     onStatusChange?.('Hier gibt es keine Kamera. Wähle unten links ein Foto aus.', false);
     isRunning = false;
     return;
@@ -295,82 +392,34 @@ export async function startScanner({
   // Detector parallel zur Kamera vorladen
   const detectorPromise = getDetector();
 
-  let stream = null;
+  let camera = null;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      video: {
-        facingMode: { ideal: 'environment' },
-        width: { ideal: 1920 },
-        height: { ideal: 1080 }
-      },
-      audio: false
-    });
+    camera = await openCamera(container, isCurrent);
   } catch (err) {
-    if (sessionId !== scanSessionId) return;
-    const msg = String(err || '').toLowerCase();
-    if (msg.includes('permission') || msg.includes('notallowed')) {
-      onStatusChange?.('Skontio darf die Kamera nicht benutzen. Erlaube sie in den Einstellungen deines Geräts oder wähle unten links ein Foto aus.', false);
-    } else {
-      onStatusChange?.('Die Kamera startet nicht. Wähle unten links ein Foto aus.', false);
-    }
-    isRunning = false;
+    if (!isCurrent()) return;
+    onStatusChange?.(isPermissionError(err)
+      ? 'Skontio darf die Kamera nicht benutzen. Erlaube sie in den Einstellungen deines Geräts oder wähle unten links ein Foto aus.'
+      : 'Die Kamera startet nicht. Schließe das Fenster und öffne es noch einmal oder wähle unten links ein Foto aus.', false);
+    await stopScanner();
     return;
   }
+  if (!camera) return;
+  const { video, track } = camera;
 
-  // Falls Scanner inzwischen gestoppt oder neu gestartet wurde: Stream sofort freigeben!
-  if (sessionId !== scanSessionId || !isRunning) {
-    stopStreamTracks(stream);
-    return;
-  }
-
-  activeStream = stream;
-  activeTrack = activeStream.getVideoTracks()[0] || null;
   try {
-    const caps = activeTrack?.getCapabilities?.();
+    const caps = track.getCapabilities?.();
     if (caps?.torch) onTorchSupport?.(true);
     // Kontinuierlicher Autofokus aktivieren, falls vom Gerät unterstützt
-    if (caps?.focusMode && caps.focusMode.includes('continuous')) {
-      activeTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+    if (caps?.focusMode?.includes('continuous')) {
+      track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
     }
   } catch {
     // Capabilities optional
   }
 
-  const container = document.getElementById(elementId);
-  if (!container) {
-    await stopScanner();
-    return;
-  }
-  container.innerHTML = '';
-
-  const video = document.createElement('video');
-  video.srcObject = activeStream;
-  video.setAttribute('playsinline', 'true');
-  video.muted = true;
-  video.autoplay = true;
-  activeVideoEl = video;
-  container.appendChild(video);
-
-  try {
-    await video.play();
-  } catch {
-    if (sessionId === scanSessionId) {
-      onStatusChange?.('Die Kamera startet nicht. Wähle unten links ein Foto aus.', false);
-      await stopScanner();
-    }
-    return;
-  }
-
-  if (sessionId !== scanSessionId || !isRunning) {
-    await stopScanner();
-    return;
-  }
-
   const engineObj = await detectorPromise;
-  if (sessionId !== scanSessionId || !isRunning) {
-    await stopScanner();
-    return;
-  }
+  // Nur beenden, nicht stoppen: Die laufende Kamera gehört dann schon dem nächsten Start
+  if (!isCurrent()) return;
 
   onStatusChange?.('', true);
 
@@ -395,8 +444,25 @@ export async function startScanner({
     return receiptHold >= RECEIPT_HOLD_CHECKS ? captureFrame() : null;
   };
 
+  let lastVideoTime = -1;
+  let lastVideoChange = performance.now();
+
+  // Bleibt das Bild stehen (Anruf, App-Wechsel), startet die Kamera von selbst neu
+  const isFrozen = () => {
+    const now = performance.now();
+    if (document.hidden || video.currentTime !== lastVideoTime) {
+      lastVideoTime = video.currentTime;
+      lastVideoChange = now;
+    }
+    return track.readyState === 'ended' || now - lastVideoChange > FROZEN_AFTER_MS;
+  };
+
   const scanLoop = async () => {
     if (sessionId !== scanSessionId || !isRunning || handled) return;
+    if (isFrozen()) {
+      startScanner(options);
+      return;
+    }
 
     if (!busy && video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
       busy = true;
@@ -460,19 +526,7 @@ export async function stopScanner() {
     scanTimerId = null;
   }
 
-  if (activeVideoEl) {
-    try {
-      activeVideoEl.pause();
-      activeVideoEl.srcObject = null;
-    } catch { /* noop */ }
-    activeVideoEl = null;
-  }
-
-  if (activeStream) {
-    stopStreamTracks(activeStream);
-    activeStream = null;
-  }
-  activeTrack = null;
+  releaseCamera();
 }
 
 /** Lädt ein Foto als Canvas, damit Barcode-Suche und Bon-Erkennung dasselbe Bild nutzen. */

@@ -1,50 +1,36 @@
 <!DOCTYPE html>
-<html lang="de" data-theme="system" data-accent="midnight" data-motion="normal">
+<html lang="de" data-theme="system" data-motion="normal">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#1a1a1a" media="(prefers-color-scheme: dark)" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Skontio" />
   <title>Skontio – Einkäufe &amp; Rabatte</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=41" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=42" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=42" />
+  <link rel="preload" href="./vendor/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="./styles.css?v=42" />
   <!-- Fallback-Bibliothek für ältere Browser ohne WASM/BarcodeDetector -->
   <script src="./vendor/html5-qrcode.min.js" defer></script>
 </head>
 <body>
-  <!-- CINEMATIC INTERRUPTIBLE LAUNCH SCREEN -->
   <div id="launch-screen" class="launch-screen" aria-hidden="true">
     <div class="launch-mark">
-      <div class="launch-icon-wrap">
-        <svg class="launch-svg" viewBox="0 0 120 120" width="88" height="88" aria-hidden="true">
-          <rect width="120" height="120" rx="28" fill="#12141A"/>
-          <rect x="18" y="28" width="84" height="64" rx="11" fill="#FFFFFF"/>
-          <g class="launch-bars" fill="#12141A">
-            <rect x="28" y="39" width="5" height="42" rx="2" style="--b:0"/>
-            <rect x="36" y="39" width="3" height="42" rx="1.5" style="--b:1"/>
-            <rect x="42" y="39" width="7" height="42" rx="2" style="--b:2"/>
-            <rect x="52" y="39" width="3.5" height="42" rx="1.5" style="--b:3"/>
-            <rect x="59" y="39" width="6" height="42" rx="2" style="--b:4"/>
-            <rect x="68" y="39" width="3" height="42" rx="1.5" style="--b:5"/>
-            <rect x="74" y="39" width="7" height="42" rx="2" style="--b:6"/>
-            <rect x="84" y="39" width="8" height="42" rx="2" style="--b:7"/>
-          </g>
-          <rect class="launch-laser" x="22" y="58" width="76" height="4" rx="2" fill="var(--accent)"/>
-        </svg>
-      </div>
-      <span class="launch-wordmark">Skontio</span>
+      <img src="./assets/icon.svg" alt="" width="84" height="84" />
     </div>
   </div>
 
+  <!-- Deckender Streifen am oberen Rand: Ohne ihn legt iOS ab Version 26 in Homebildschirm-Apps einen unscharfen Verlauf über den Inhalt -->
+  <div class="status-cover" aria-hidden="true"></div>
+
   <div class="app-frame">
-    <!-- WIDE LAYOUT SIDEBAR (≥ 900px, Liquid Glass functional layer) -->
-    <aside class="sidebar glass" aria-label="Hauptnavigation">
+    <!-- WIDE LAYOUT SIDEBAR (≥ 900px) -->
+    <aside class="sidebar" aria-label="Hauptnavigation">
       <div class="sidebar-brand">
         <img src="./assets/icon.svg" alt="" class="brand-icon" width="32" height="32" />
         <span class="brand-name">Skontio</span>
@@ -81,8 +67,8 @@
 
     <!-- MAIN CONTENT PANE -->
     <div class="main-pane">
-      <!-- Top Liquid Glass Toolbar -->
-      <header class="toolbar glass">
+      <!-- Kopfleiste (nur breite Ansicht) -->
+      <header class="toolbar">
         <div class="toolbar-inner">
           <div class="toolbar-leading">
             <img src="./assets/icon.svg" alt="" class="brand-icon toolbar-brand-icon" width="28" height="28" />
@@ -111,66 +97,57 @@
         </div>
       </header>
 
-      <!-- Scrollable Content Layer (pure neutral Apple surfaces) -->
+      <!-- Scrollable Content Layer -->
       <main class="screen" id="app-main">
         <!-- TAB 1: ÜBERSICHT -->
         <section id="view-dashboard" class="view active" aria-label="Ausgabenübersicht">
-          <div class="page-head">
-            <h1 class="t-large-title page-large-title">Übersicht</h1>
-          </div>
-
-          <!-- Sliding Period Segmented Control + Date Stepper -->
+          <h1 class="visually-hidden">Übersicht</h1>
           <div class="dashboard-toolbar">
+            <div class="date-nav">
+              <div class="date-nav-center">
+                <span class="date-label-slot"><span id="date-label" class="date-label">Dezember 2026</span></span>
+              </div>
+              <button type="button" id="btn-date-today" class="btn-today-pill hidden">Heute</button>
+              <button type="button" id="btn-date-prev" class="icon-circle-btn" aria-label="Vorheriger Zeitraum">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+              </button>
+              <button type="button" id="btn-date-next" class="icon-circle-btn" aria-label="Nächster Zeitraum">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+              </button>
+            </div>
+
             <div id="period-segmented" class="segmented" data-active-index="2" role="tablist" aria-label="Zeitraum wählen">
               <span class="segmented-indicator" aria-hidden="true"></span>
               <button type="button" class="period-tab" data-period="day" role="tab" aria-selected="false" aria-pressed="false">Tag</button>
               <button type="button" class="period-tab" data-period="week" role="tab" aria-selected="false" aria-pressed="false">Woche</button>
               <button type="button" class="period-tab active" data-period="month" role="tab" aria-selected="true" aria-pressed="true">Monat</button>
             </div>
-
-            <div class="date-nav">
-              <button type="button" id="btn-date-prev" class="icon-circle-btn" aria-label="Vorheriger Zeitraum">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-              </button>
-              <div class="date-nav-center">
-                <span class="date-label-slot"><span id="date-label" class="date-label">Dezember 2026</span></span>
-                <button type="button" id="btn-date-today" class="btn-today-pill hidden">Heute</button>
-              </div>
-              <button type="button" id="btn-date-next" class="icon-circle-btn" aria-label="Nächster Zeitraum">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
-              </button>
-            </div>
           </div>
 
           <div class="dashboard-layout">
             <!-- Left / Top Summary Column -->
             <div class="dashboard-overview">
-              <!-- Ausgaben, Ersparnis und Budget auf einem Bon -->
-              <div class="slip anim-card">
-                <dl class="slip-lines">
-                  <div id="stat-regular-note" class="slip-line hidden">
-                    <dt>Normalpreis</dt>
-                    <dd id="stat-regular-total">0,00 €</dd>
-                  </div>
-                  <div class="slip-line slip-line--saved">
-                    <dt>Gespart <span id="stat-saved-pct"></span></dt>
-                    <dd id="stat-saved">0,00 €</dd>
-                  </div>
-                  <div class="slip-line slip-line--total">
-                    <dt>Ausgegeben <span id="stat-items-count">0 Artikel</span></dt>
-                    <dd id="stat-spent">0,00 €</dd>
-                  </div>
-                </dl>
+              <!-- Preisschild: Ausgaben, Ersparnis und Budget -->
+              <div class="schild">
+                <div class="schild-kopf">
+                  <span>Ausgegeben</span>
+                  <span id="stat-items-count">0 Artikel</span>
+                </div>
+                <div id="stat-spent" class="preis schild-preis">0,00 €</div>
+                <div id="stat-regular-note" class="schild-rabatt hidden">
+                  <span class="schild-gespart"><span id="stat-saved">0,00 €</span> gespart</span>
+                  <span>statt <s id="stat-regular-total">0,00 €</s></span>
+                </div>
 
-                <button type="button" id="btn-edit-budget" class="slip-budget" aria-label="Monatsbudget ändern">
-                  <span class="slip-budget-row">
+                <button type="button" id="btn-edit-budget" class="schild-budget" aria-label="Monatsbudget ändern">
+                  <span class="schild-budget-row">
                     <span id="budget-title">Monatsbudget</span>
-                    <span class="slip-budget-edit">Ändern</span>
+                    <span class="schild-budget-edit">Ändern</span>
                   </span>
                   <span class="budget-track" role="progressbar" aria-label="Verbrauchtes Budget" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="budget-progressbar">
                     <span class="budget-fill" id="budget-fill" style="width: 0%"></span>
                   </span>
-                  <span class="slip-budget-row slip-budget-row--sub">
+                  <span class="schild-budget-row schild-budget-row--sub">
                     <span id="budget-remaining" class="budget-remaining">Noch 350,00 € übrig</span>
                     <span id="budget-numbers">von 350,00 €</span>
                   </span>
@@ -181,7 +158,7 @@
             <!-- Right / Bottom Breakdown Column -->
             <div class="dashboard-breakdown">
               <div class="section-header">
-                <h2 class="t-title-3 section-title">Wofür ausgegeben</h2>
+                <h2 class="section-title">Wofür</h2>
                 <div id="breakdown-view-segmented" class="segmented segmented--two segmented--compact" data-active-index="0" role="tablist" aria-label="Ausgaben gruppieren">
                   <span class="segmented-indicator" aria-hidden="true"></span>
                   <button type="button" class="breakdown-mode-tab active" data-breakdown-mode="category" role="tab" aria-selected="true" aria-pressed="true" aria-label="Nach Kategorie gruppieren">Kategorien</button>
@@ -264,41 +241,6 @@
 
                   <div class="settings-block">
                     <div class="settings-block-head">
-                      <span class="settings-label">Farbe</span>
-                    </div>
-                    <div class="swatch-grid" role="group" aria-label="Akzentfarbe wählen">
-                      <button type="button" class="swatch-tile active" data-set-accent="midnight" data-label="Nachtblau" aria-label="Nachtblau" aria-pressed="true">
-                        <span class="swatch-orb" style="--dot:#274c77">
-                          <svg class="swatch-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-                        </span>
-                      </button>
-                      <button type="button" class="swatch-tile" data-set-accent="slate" data-label="Schiefer" aria-label="Schiefer" aria-pressed="false">
-                        <span class="swatch-orb" style="--dot:#334155">
-                          <svg class="swatch-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-                        </span>
-                      </button>
-                      <button type="button" class="swatch-tile" data-set-accent="plum" data-label="Pflaume" aria-label="Pflaume" aria-pressed="false">
-                        <span class="swatch-orb" style="--dot:#6b3f69">
-                          <svg class="swatch-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-                        </span>
-                      </button>
-                      <button type="button" class="swatch-tile" data-set-accent="terracotta" data-label="Terrakotta" aria-label="Terrakotta" aria-pressed="false">
-                        <span class="swatch-orb" style="--dot:#9e4431">
-                          <svg class="swatch-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-                        </span>
-                      </button>
-                      <button type="button" class="swatch-tile" data-set-accent="fjord" data-label="Fjord" aria-label="Fjord" aria-pressed="false">
-                        <span class="swatch-orb" style="--dot:#255d6b">
-                          <svg class="swatch-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-                        </span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div class="settings-divider"></div>
-
-                  <div class="settings-block">
-                    <div class="settings-block-head">
                       <span class="settings-label">Animationen</span>
                     </div>
                     <div id="motion-segmented" class="segmented segmented--two segmented--full" data-active-index="1" role="group" aria-label="Animationen einstellen">
@@ -355,7 +297,6 @@
                       <div class="collapsible-inner settings-accordion-body">
                         <div class="settings-sub-heading-row">
                           <span class="settings-sub-heading">Eigene Hauptkategorien</span>
-                          <span class="cat-origin-tag cat-origin-tag--custom">Eigene</span>
                         </div>
                         <div id="settings-custom-cats" class="fav-stores-chips"></div>
                         <form id="form-add-custom-cat" class="custom-cat-form">
@@ -369,7 +310,6 @@
                         <div class="settings-subcat-block">
                           <div class="settings-sub-heading-row">
                             <span class="settings-sub-heading">Eigene Unterkategorien</span>
-                            <span class="cat-origin-tag cat-origin-tag--custom">Eigene</span>
                           </div>
                           <div id="settings-custom-subcats" class="fav-stores-chips"></div>
                           <form id="form-add-custom-subcat" class="custom-subcat-form">
@@ -385,7 +325,6 @@
                           <summary class="auto-cats-summary">
                             <span class="auto-cats-summary-label">
                               <span>Automatische Kategorien (8)</span>
-                              <span class="cat-origin-tag">Auto</span>
                             </span>
                             <svg class="danger-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
                           </summary>
@@ -405,7 +344,7 @@
                 <div class="settings-surface">
                   <div class="settings-block settings-block--tight">
                     <div class="settings-dual-actions">
-                      <button type="button" id="btn-open-pack-builder" class="btn btn--prominent settings-dual-btn">Produkte teilen</button>
+                      <button type="button" id="btn-open-pack-builder" class="btn btn--tinted settings-dual-btn">Produkte teilen</button>
                       <button type="button" id="btn-trigger-import-pack" class="btn btn--tinted settings-dual-btn">Produkte laden</button>
                       <input type="file" id="input-import-pack" accept=".skontio-pack.json,.json,application/json" hidden />
                     </div>
@@ -419,7 +358,7 @@
                 <div class="settings-surface">
                   <div class="settings-block settings-block--tight">
                     <div class="settings-dual-actions">
-                      <button type="button" id="btn-export-json" class="btn btn--prominent settings-dual-btn">Sichern</button>
+                      <button type="button" id="btn-export-json" class="btn btn--tinted settings-dual-btn">Sichern</button>
                       <button type="button" id="btn-trigger-import-json" class="btn btn--tinted settings-dual-btn">Wiederherstellen</button>
                       <input type="file" id="input-import-json" accept="application/json,.json" hidden />
                     </div>
@@ -433,7 +372,7 @@
                 <div class="settings-surface">
                   <div class="settings-block settings-block--tight">
                     <div class="settings-dual-actions">
-                      <button type="button" id="btn-settings-feedback" class="btn btn--prominent settings-dual-btn">Feedback geben</button>
+                      <button type="button" id="btn-settings-feedback" class="btn btn--tinted settings-dual-btn">Feedback geben</button>
                       <button type="button" id="btn-copy-diag" class="btn btn--tinted settings-dual-btn">Fehlerbericht kopieren</button>
                     </div>
                     <p class="settings-note">Klappt etwas nicht? Kopiere den Fehlerbericht und füge ihn ins Formular ein. Deine Einkäufe stehen nicht drin.</p>
@@ -466,17 +405,16 @@
 
           <footer class="settings-legal-footer" aria-label="Rechtliches">
             <button type="button" id="btn-open-impressum" class="legal-footer-link">Impressum</button>
-            <span class="legal-footer-sep" aria-hidden="true">·</span>
-            <button type="button" id="btn-open-privacy" class="legal-footer-link">Datenschutzerklärung</button>
+                        <button type="button" id="btn-open-privacy" class="legal-footer-link">Datenschutzerklärung</button>
           </footer>
         </section>
       </main>
     </div>
   </div>
 
-  <!-- COMPACT FLOATING LIQUID GLASS TAB BAR (iOS) / MATERIAL 3 NAV BAR (Android) (< 900px) -->
+  <!-- Untere Leiste (< 900px) -->
   <div class="floating-dock" aria-label="Mobile Navigation">
-      <nav id="mobile-tabbar" class="tabbar glass" data-active-tab="0" aria-label="Bereiche">
+      <nav id="mobile-tabbar" class="tabbar" data-active-tab="0" aria-label="Bereiche">
         <span class="tabbar-indicator" aria-hidden="true"></span>
         <button type="button" class="tab active" data-tab="dashboard" data-tab-index="0" aria-current="page">
           <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -619,11 +557,6 @@
           <div class="compact-meta-bar">
             <div class="store-control-group">
               <button type="button" id="btn-pick-store" class="pill-toggle-btn pill-store-btn" aria-expanded="false" aria-controls="store-picker-drawer">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M4 10V6.5L5.5 4h13L20 6.5V10"/>
-                  <path d="M4 10a2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 6 0"/>
-                  <path d="M5.5 12v8h13v-8"/>
-                </svg>
                 <span id="store-pill-text">Geschäft</span>
                 <span class="pill-caret" aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
@@ -726,7 +659,7 @@
                 </div>
               </div>
 
-              <div class="link-indicator" aria-hidden="true" title="Rabatt und Endpreis berechnen sich gegenseitig">⇄</div>
+              <div class="link-indicator" aria-hidden="true" >oder</div>
 
               <div class="discount-field">
                 <label class="field-label" for="entry-final-price">Endpreis (Stück)</label>
@@ -745,7 +678,7 @@
             <div class="live-result-banner" id="live-result-banner">
               <div class="live-result-main">
                 <span id="live-total-label" class="live-label">Du zahlst</span>
-                <strong id="live-total-final" class="live-final-amount tabular">0,00 €</strong>
+                <strong id="live-total-final" class="preis live-final-amount">0,00 €</strong>
               </div>
               <div class="live-result-savings" id="live-savings-pill">
                 <span id="live-savings-text">Kein Rabatt</span>
@@ -792,17 +725,6 @@
       </button>
 
       <div class="support-modal-hero">
-        <div class="support-modal-logo" aria-hidden="true">
-          <img src="./assets/icon.svg" alt="" class="support-app-badge" width="54" height="54" />
-          <div class="support-coffee-orb">
-            <svg class="kofi-logo-svg" viewBox="0 0 36 28" width="24" height="19" fill="none">
-              <path d="M4 5.5C4 4.12 5.12 3 6.5 3h17.8c3.98 0 7.2 3.22 7.2 7.2 0 3.74-2.85 6.82-6.5 7.17V18c0 4.42-3.58 8-8 8h-5c-4.42 0-8-3.58-8-8V5.5Z" fill="#FFFFFF"/>
-              <path d="M25.2 7.2h-.9v6.2h.9a3.1 3.1 0 1 0 0-6.2Z" fill="#FF6433"/>
-              <path class="kofi-heart" d="M14.5 19.6c-.28 0-.55-.1-.76-.29-2.85-2.54-4.74-4.47-4.74-6.71 0-1.83 1.43-3.2 3.2-3.2 1.03 0 1.98.5 2.3 1.28.32-.78 1.27-1.28 2.3-1.28 1.77 0 3.2 1.37 3.2 3.2 0 2.24-1.89 4.17-4.74 6.71-.21.19-.48.29-.76.29Z" fill="#FF5E5B"/>
-            </svg>
-          </div>
-        </div>
-
         <span id="coffee-savings-pill" class="support-savings-pill hidden"></span>
         <h2 id="coffee-modal-title" class="support-modal-heading">Gefällt dir Skontio?</h2>
         <p id="coffee-modal-text" class="support-modal-copy">
@@ -833,18 +755,9 @@
       </button>
 
       <div class="support-modal-hero">
-        <div class="support-modal-logo" aria-hidden="true">
-          <img src="./assets/icon.svg" alt="" class="support-app-badge" width="54" height="54" />
-          <div class="support-feedback-orb">
-            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z"/>
-            </svg>
-          </div>
-        </div>
-
         <h2 id="feedback-modal-title" class="support-modal-heading">Feedback oder Fehler?</h2>
         <p class="support-modal-copy">
-          Fehlt dir etwas oder hast du einen Fehler gefunden? Schreib mir kurz – so wird Skontio immer besser.
+          Fehlt dir etwas oder hast du einen Fehler gefunden? Schreib mir kurz.
         </p>
       </div>
 
@@ -1043,6 +956,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=41"></script>
+  <script type="module" src="./js/app.js?v=42"></script>
 </body>
 </html>

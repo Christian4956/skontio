@@ -16,7 +16,7 @@ import {
   mergeCustomCategories,
   mergeCustomSubcategories,
   resolveCategoryHierarchy
-} from './categories.js?v=41';
+} from './categories.js?v=42';
 
 const KEYS = {
   ENTRIES: 'sparscan_entries_v1',
@@ -29,7 +29,6 @@ const KEYS = {
 const MAX_RECEIPT_ALIASES = 500;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const VALID_APPEARANCES = new Set(['system', 'light', 'dark']);
-const VALID_ACCENTS = new Set(['midnight', 'slate', 'plum', 'terracotta', 'fjord']);
 const VALID_MOTIONS = new Set(['off', 'normal']);
 
 export const DEFAULT_STORES = [
@@ -51,7 +50,6 @@ export const DEFAULT_STORES = [
 const DEFAULT_SETTINGS = {
   monthlyBudget: 350,
   appearance: 'system',     // 'system' | 'light' | 'dark'
-  accent: 'midnight',       // 'midnight' | 'slate' | 'plum' | 'terracotta' | 'fjord'
   motion: 'normal',         // 'off' | 'normal'
   showLaunchScreen: true,
   favoriteStoreIds: [],
@@ -863,9 +861,6 @@ export function importBackupJSON(rawText) {
     }
     if (VALID_APPEARANCES.has(incoming.appearance)) {
       safePatch.appearance = incoming.appearance;
-    }
-    if (VALID_ACCENTS.has(incoming.accent)) {
-      safePatch.accent = incoming.accent;
     }
     if (VALID_MOTIONS.has(incoming.motion)) {
       safePatch.motion = incoming.motion;
