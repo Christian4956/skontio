@@ -154,30 +154,8 @@
 :root[data-motion="off"] .product-thumb-btn:active {
   transform: none !important;
   box-shadow: none !important;
-}
-
-:root[data-motion="off"] button:hover,
-:root[data-motion="off"] .settings-pill-btn:hover,
-:root[data-motion="off"] .sidebar-item:hover,
-:root[data-motion="off"] .picker-option:hover,
-:root[data-motion="off"] .danger-disclosure-summary:hover {
-  background-color: var(--fill-2) !important;
-  box-shadow: none !important;
-}
-
-:root[data-motion="off"] .btn--prominent:hover,
-:root[data-motion="off"] .btn--coffee:hover {
-  background-color: var(--accent-fill) !important;
-  filter: saturate(0.75) brightness(0.92);
-  box-shadow: none !important;
-}
-
-:root[data-motion="off"] .btn--coffee:hover {
-  background-color: var(--coffee-fill) !important;
-}
-
-:root[data-motion="off"] .sheet-grabber:hover {
-  background-color: transparent !important;
+  /* Sofort sichtbar, beim Loslassen sofort weg */
+  opacity: 0.6;
 }
 
 :root[data-motion="off"] .app-frame.is-receded {
@@ -433,8 +411,10 @@ button {
   color: var(--accent-on-fill);
 }
 
+@media (hover: hover) and (pointer: fine) {
 .btn--prominent:hover {
   background: var(--accent-fill-hover);
+}
 }
 
 .btn--tinted {
@@ -443,8 +423,10 @@ button {
   border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
 }
 
+@media (hover: hover) and (pointer: fine) {
 .btn--tinted:hover {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
 }
 
 .btn--plain {
@@ -513,8 +495,10 @@ button {
   font-weight: 700;
 }
 
+@media (hover: hover) and (pointer: fine) {
 .btn--coffee:hover {
   background: var(--tag);
+}
 }
 
 @keyframes kofi-heartbeat {
@@ -535,8 +519,10 @@ button {
   transition: color var(--dur-fast) ease;
 }
 
+@media (hover: hover) and (pointer: fine) {
 .support-meta-link:hover {
   color: var(--accent-text);
+}
 }
 
 /* Steaming Coffee Vector Animation */
@@ -585,8 +571,10 @@ button {
   transition: transform var(--dur-ui) var(--ease-spring), background-color var(--dur-fast) ease;
 }
 
+@media (hover: hover) and (pointer: fine) {
 .modal-x-btn:hover {
   background: var(--fill);
+}
 }
 
 .modal-x-btn:active {
@@ -746,8 +734,10 @@ button {
   inset: -4px -2px;
 }
 
+@media (hover: hover) and (pointer: fine) {
 .settings-pill-btn:hover {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
 }
 
 .settings-pill-btn:active {
@@ -760,8 +750,10 @@ button {
   color: var(--red-text);
 }
 
+@media (hover: hover) and (pointer: fine) {
 .settings-pill-btn--danger:hover {
   background: rgba(209, 44, 36, 0.20);
+}
 }
 
 .settings-pill-btn--toggle[aria-expanded="true"] {
@@ -797,9 +789,11 @@ button {
   transition: color var(--dur-fast) ease, background-color var(--dur-fast) ease;
 }
 
+@media (hover: hover) and (pointer: fine) {
 .legal-footer-link:hover {
   color: var(--label);
   background: var(--fill-2);
+}
 }
 
 .sheet-legal {
@@ -889,8 +883,10 @@ button {
   text-underline-offset: 3px;
 }
 
+@media (hover: hover) and (pointer: fine) {
 .inline-help-link:hover {
   background: var(--accent-tint);
+}
 }
 
 .collapsible-panel {
@@ -1015,9 +1011,11 @@ button {
   transition: color var(--dur-fast) ease, background-color var(--dur-fast) ease;
 }
 
+@media (hover: hover) and (pointer: fine) {
 .picker-star-btn:hover {
   background: var(--fill-2);
   color: var(--warn-text);
+}
 }
 
 .picker-star-btn.is-fav {
@@ -1374,9 +1372,11 @@ button {
   inset: -11px;
 }
 
+@media (hover: hover) and (pointer: fine) {
 .cat-chip-del:hover {
   background: var(--fill);
   color: var(--red-text);
+}
 }
 
 .auto-cats-details {
@@ -1569,7 +1569,9 @@ button {
 }
 
 .danger-disclosure-summary::-webkit-details-marker { display: none; }
+@media (hover: hover) and (pointer: fine) {
 .danger-disclosure-summary:hover { background: var(--fill-2); color: var(--label); }
+}
 
 .danger-chevron {
   transition: transform 0.28s var(--ease-glide);
@@ -1702,8 +1704,10 @@ button {
   transition: background-color 0.2s ease, width 0.24s var(--ease-glide), transform 0.24s var(--ease-glide);
 }
 
+@media (hover: hover) and (pointer: fine) {
 .sheet-grabber:hover::after {
   background: var(--label-2);
+}
 }
 
 .sheet-grabber:active,
@@ -2063,7 +2067,9 @@ button {
   color: var(--label);
 }
 
+@media (hover: hover) and (pointer: fine) {
 .picker-option:hover { background: var(--fill-2); }
+}
 .picker-option + .picker-option::before { content: ""; position: absolute; top: 0; left: 12px; right: 0; height: 0.5px; background: var(--separator); }
 .picker-option.selected,
 .picker-option-add { color: var(--accent-text); font-weight: 600; }
@@ -2478,7 +2484,9 @@ button {
     transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease, transform var(--dur-ui) var(--ease-spring);
   }
 
+@media (hover: hover) and (pointer: fine) {
   .sidebar-item:hover { background: var(--fill-2); }
+}
   .sidebar-item:active { transform: scale(0.97); }
   .sidebar-item.active,
 .sidebar-item[aria-current="page"] {
@@ -3131,7 +3139,9 @@ button {
 .support-row .btn { flex-shrink: 0; }
 .danger-disclosure--footer { margin: 28px 0 0; }
 .danger-disclosure-summary, .legal-footer-link { min-height: 56px; line-height: 28px; padding: 14px 0; }
+@media (hover: hover) and (pointer: fine) {
 .danger-disclosure-summary:hover { background: none; }
+}
 .settings-legal-footer { margin: 0; padding: 0; }
 
 .sheet:not(.sheet-scanner) { padding-top: 0; }

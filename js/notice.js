@@ -1,5 +1,5 @@
-import { APP_CONFIG } from './config.js?v=57';
-import { getSettings, saveSettings } from './db.js?v=57';
+import { APP_CONFIG } from './config.js?v=58';
+import { getSettings, saveSettings } from './db.js?v=58';
 
 const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 
