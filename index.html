@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#1c2333" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#24221f" media="(prefers-color-scheme: dark)" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Skontio" />
@@ -14,7 +14,16 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=47" />
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=47" />
   <link rel="preload" href="./vendor/fonts/playpen-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="./styles.css?v=47" />
+  <!-- Vor dem ersten Bild: Sonst startet der dunkle Modus kurz weiß und das iPhone färbt die Uhrzeit-Zeile grau -->
+  <script>
+    try {
+      const look = JSON.parse(localStorage.getItem('sparscan_settings_v1') || '{}').appearance || 'system';
+      document.documentElement.dataset.theme = look;
+      const paper = { light: '#ffffff', dark: '#24221f' }[look];
+      if (paper) document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => { meta.content = paper; });
+    } catch { /* unlesbare Einstellungen: es bleibt bei Hell */ }
+  </script>
+  <link rel="stylesheet" href="./styles.css?v=48" />
   <!-- Fallback-Bibliothek für ältere Browser ohne WASM/BarcodeDetector -->
   <script src="./vendor/html5-qrcode.min.js" defer></script>
 </head>
@@ -24,9 +33,6 @@
       <img src="./assets/icon.svg" alt="" width="84" height="84" />
     </div>
   </div>
-
-  <!-- Deckender Streifen am oberen Rand: Ohne ihn legt iOS ab Version 26 in Homebildschirm-Apps einen unscharfen Verlauf über den Inhalt -->
-  <div class="status-cover" aria-hidden="true"></div>
 
   <div class="app-frame">
     <!-- WIDE LAYOUT SIDEBAR (≥ 900px) -->
@@ -44,7 +50,7 @@
             <rect x="10" y="7" width="4" height="13" rx="1"/>
             <rect x="17" y="4" width="4" height="16" rx="1"/>
           </svg>
-          <span>Übersicht</span>
+          <span>Ausgaben</span>
         </button>
 
         <button type="button" class="sidebar-item" data-tab="shopping" data-tab-index="1">
@@ -77,7 +83,7 @@
         <div class="toolbar-inner">
           <div class="toolbar-leading">
             <img src="./assets/icon.svg" alt="" class="brand-icon toolbar-brand-icon" width="28" height="28" />
-            <span id="toolbar-title" class="toolbar-title">Übersicht</span>
+            <span id="toolbar-title" class="toolbar-title">Ausgaben</span>
           </div>
 
           <div class="toolbar-actions">
@@ -103,10 +109,32 @@
       </header>
 
       <div id="papier" class="papier" aria-hidden="true"></div>
+      <div class="status-cover" aria-hidden="true"></div>
       <main class="screen" id="app-main">
         <!-- TAB 1: ÜBERSICHT -->
         <section id="view-dashboard" class="view active" aria-label="Ausgabenübersicht">
-          <h1 class="visually-hidden">Übersicht</h1>
+          <h1 class="visually-hidden">Ausgaben</h1>
+          <!-- Erster Start: nur, was man jetzt tun kann. Verschwindet mit dem ersten Einkauf -->
+          <div id="erste-schritte" class="erste-schritte hidden">
+            <div class="page-head">
+              <h2 class="page-large-title">So geht’s</h2>
+              <button type="button" class="icon-circle-btn btn-settings" data-tab="settings" aria-label="Einstellungen"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg></button>
+            </div>
+            <p class="schritte-text">Skontio schreibt mit, was du beim Einkaufen ausgibst und sparst.</p>
+            <ol class="schritte">
+              <li><b>Einkauf scannen</b><span>Den Kassenbon oder den Barcode auf einem Produkt.</span></li>
+              <li><b>Kurz prüfen und speichern</b><span>Stimmt etwas nicht, tippst du es an.</span></li>
+              <li><b>Ausgaben ansehen</b><span>Hier steht dann, wofür dein Geld weggeht.</span></li>
+            </ol>
+            <button type="button" class="text-btn" data-empty-action="manual">Lieber von Hand eintragen</button>
+            <div class="los-gehts" aria-hidden="true">
+              <span>Hier geht’s los</span>
+              <svg viewBox="0 0 60 64" width="54" height="58" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8c22-5 42 8 43 46"/><path d="M36 44l11.5 12L57 42"/></svg>
+            </div>
+          </div>
           <div class="dashboard-toolbar">
             <div class="date-nav">
               <div class="date-nav-center">
@@ -138,18 +166,16 @@
           <div class="dashboard-layout">
             <!-- Left / Top Summary Column -->
             <div class="dashboard-overview">
-              <!-- Geschriebene Rechnung: Normalpreis minus Ersparnis, darunter das Budget -->
+              <!-- Erst die Summe, dann wie viel gespart wurde, darunter das Budget -->
               <div class="rechnung">
-                <div id="stat-regular-note" class="hidden">
-                  <div class="rechnung-zeile"><span>Normalpreis</span><span id="stat-regular-total">0,00 €</span></div>
-                  <div class="rechnung-zeile rechnung-rot"><span>Gespart</span><span>−<span id="stat-saved">0,00 €</span></span></div>
-                  <div class="rechnung-strich" aria-hidden="true"></div>
-                </div>
                 <div class="rechnung-summe">
                   <span>Ausgegeben</span>
                   <span id="stat-spent" class="marker">0,00 €</span>
                 </div>
-                <div id="stat-items-count" class="rechnung-klein">0 Artikel</div>
+                <div class="rechnung-klein rechnung-paar">
+                  <span id="stat-items-count">0 Artikel</span>
+                  <span id="stat-regular-note" class="gespart hidden"><span id="stat-saved">0,00 €</span> gespart</span>
+                </div>
                 <div id="stat-compare" class="rechnung-klein hidden"></div>
 
                 <button type="button" id="btn-edit-budget" class="budget" aria-label="Monatsbudget ändern">
@@ -171,7 +197,7 @@
             <!-- Right / Bottom Breakdown Column -->
             <div class="dashboard-breakdown">
               <div class="section-header">
-                <h2 class="section-title">Wofür</h2>
+                <h2 class="section-title">Wofür?</h2>
                 <div id="breakdown-view-segmented" class="segmented segmented--two segmented--compact" data-active-index="0" role="tablist" aria-label="Ausgaben gruppieren">
                   <span class="segmented-indicator" aria-hidden="true"></span>
                   <button type="button" class="breakdown-mode-tab active" data-breakdown-mode="category" role="tab" aria-selected="true" aria-pressed="true" aria-label="Nach Kategorie gruppieren">Kategorien</button>
@@ -193,8 +219,8 @@
           <p id="shopping-empty" class="zettel-leer">Schreib auf, was du brauchst. Was du scannst, hakt Skontio von selbst ab.</p>
           <ul id="shopping-items" class="zettel-liste"></ul>
           <form id="form-shopping" class="zettel-neu">
-            <input type="text" id="shopping-input" placeholder="Was brauchst du?" aria-label="Neuer Artikel für den Einkaufszettel" autocomplete="off" enterkeyhint="done" maxlength="80" />
-            <button type="submit" class="btn btn--prominent">Dazu</button>
+            <input type="text" id="shopping-input" placeholder="Was fehlt?" aria-label="Neuer Artikel für den Einkaufszettel" autocomplete="off" enterkeyhint="done" maxlength="80" />
+            <button type="submit" class="btn btn--tinted">Eintragen</button>
           </form>
           <div id="shopping-total-row" class="hidden">
             <div class="rechnung-zeile zettel-summe"><span>Zusammen etwa</span><b id="shopping-total">0,00 €</b></div>
@@ -297,7 +323,7 @@
                     <div class="settings-item-row">
                       <div class="settings-row-main">
                         <span class="settings-label">Lieblings-Geschäfte</span>
-                        <span class="settings-sub" id="settings-fav-stores-summary">Stehen beim Scannen ganz oben</span>
+                        <span class="settings-sub" id="settings-fav-stores-summary">Stehen immer oben</span>
                       </div>
                       <button type="button" id="btn-toggle-fav-stores" class="settings-pill-btn settings-pill-btn--toggle" aria-expanded="false" aria-controls="panel-fav-stores">
                         <span>Auswählen</span>
@@ -376,12 +402,12 @@
             <!-- RECHTE SPALTE: Produktlisten, Datensicherung & Feedback -->
             <div class="settings-column">
               <div class="settings-group">
-                <h2 class="settings-group-title">Produkte teilen</h2>
+                <h2 class="settings-group-title">Produkte weitergeben</h2>
                 <div class="settings-surface">
                   <div class="settings-block settings-block--tight">
                     <div class="settings-dual-actions">
-                      <button type="button" id="btn-open-pack-builder" class="btn btn--tinted settings-dual-btn">Produkte teilen</button>
-                      <button type="button" id="btn-trigger-import-pack" class="btn btn--tinted settings-dual-btn">Produkte laden</button>
+                      <button type="button" id="btn-open-pack-builder" class="btn btn--tinted settings-dual-btn">Teilen</button>
+                      <button type="button" id="btn-trigger-import-pack" class="btn btn--tinted settings-dual-btn">Laden</button>
                       <input type="file" id="input-import-pack" accept=".skontio-pack.json,.json,application/json" hidden />
                     </div>
                     <p class="settings-note">Gib deine gespeicherten Produkte an andere weiter. Deine Ausgaben sind nicht dabei.</p>
@@ -459,7 +485,7 @@
             <rect x="10" y="7" width="4" height="13" rx="1"/>
             <rect x="17" y="4" width="4" height="16" rx="1"/>
           </svg>
-          <span>Übersicht</span>
+          <span>Ausgaben</span>
         </button>
 
         <button type="button" class="tab" data-tab="shopping" data-tab-index="1">
@@ -872,7 +898,7 @@
 
       <div id="receipt-review" class="receipt-review">
         <div class="receipt-review-top">
-          <span id="receipt-detected-hint" class="receipt-detected-hint">Erkannte Positionen prüfen</span>
+          <span id="receipt-detected-hint" class="receipt-detected-hint">Stimmt alles?</span>
           <button type="button" id="btn-receipt-rescan" class="inline-help-link"><span>Nochmal scannen</span></button>
         </div>
 
@@ -996,6 +1022,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=47"></script>
+  <script type="module" src="./js/app.js?v=48"></script>
 </body>
 </html>

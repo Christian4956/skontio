@@ -3,16 +3,16 @@ import {
   getCustomCategories,
   getSubcategoriesFor,
   resolveCategoryHierarchy
-} from './categories.js?v=47';
+} from './categories.js?v=48';
 import {
   formatEuro,
   formatInputMoney,
   formatPercent,
   roundMoney,
   roundPercent
-} from './calculator.js?v=47';
-import { getProductPreferredDefaults, getStoreById } from './db.js?v=47';
-import { renderIcon } from './icons.js?v=47';
+} from './calculator.js?v=48';
+import { getProductPreferredDefaults, getStoreById } from './db.js?v=48';
+import { renderIcon } from './icons.js?v=48';
 
 export function escapeHtml(str) {
   return String(str || '')
@@ -260,11 +260,7 @@ export function renderBreakdown({ container, entries, openCategories, totalSpent
     container.innerHTML = `
       <div class="empty-state">
         <h3 class="empty-title">Hier steht noch nichts</h3>
-        <p class="empty-text">Halte einen Barcode oder deinen Kassenbon vor die Kamera.</p>
-        <div class="empty-actions">
-          <button type="button" class="btn btn--prominent" data-empty-action="scan">Scannen</button>
-          <button type="button" class="btn btn--tinted" data-empty-action="manual">Von Hand eintragen</button>
-        </div>
+        <button type="button" class="text-btn text-btn--eng" data-empty-action="manual">Von Hand eintragen</button>
       </div>
     `;
     return;
@@ -466,7 +462,7 @@ export function renderProductsList({
 
     const thumbHtml = p.imageUrl
       ? `<div class="product-db-thumb"><img src="${escapeHtml(p.imageUrl)}" alt="" /></div>`
-      : `<div class="product-db-thumb">${renderIcon(main.icon, { size: 22 })}</div>`;
+      : '';
 
     const metaHtml = `<span>${escapeHtml(favStore ? favStore.name : catDisplay)}</span>`;
 

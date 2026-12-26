@@ -16,7 +16,7 @@ import {
   mergeCustomCategories,
   mergeCustomSubcategories,
   resolveCategoryHierarchy
-} from './categories.js?v=47';
+} from './categories.js?v=48';
 
 const KEYS = {
   ENTRIES: 'sparscan_entries_v1',
@@ -49,7 +49,7 @@ export const DEFAULT_STORES = [
 ];
 
 const DEFAULT_SETTINGS = {
-  monthlyBudget: 350,
+  monthlyBudget: 0,
   appearance: 'system',     // 'system' | 'light' | 'dark'
   motion: 'normal',         // 'off' | 'normal'
   showLaunchScreen: true,

@@ -1,9 +1,9 @@
 /** Einkaufszettel: aufschreiben, abhaken, beim Scannen von selbst abhaken. */
 
-import { formatEuro, roundMoney } from './calculator.js?v=47';
-import { SUBCATEGORIES, detectCategory } from './categories.js?v=47';
-import { generateId, getEntries, getProductsList, getShoppingList, saveShoppingList } from './db.js?v=47';
-import { escapeHtml } from './ui.js?v=47';
+import { formatEuro, roundMoney } from './calculator.js?v=48';
+import { SUBCATEGORIES, detectCategory } from './categories.js?v=48';
+import { generateId, getEntries, getProductsList, getShoppingList, saveShoppingList } from './db.js?v=48';
+import { escapeHtml } from './ui.js?v=48';
 
 const MAX_SUGGESTIONS = 5;
 

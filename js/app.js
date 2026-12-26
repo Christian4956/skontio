@@ -1,5 +1,5 @@
-import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=47';
-import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=47';
+import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=48';
+import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=48';
 import {
   CATEGORIES,
   CUSTOM_CATEGORY_COLORS,
@@ -14,7 +14,7 @@ import {
   resolveCategoryHierarchy,
   restoreCustomCategory,
   restoreCustomSubcategory
-} from './categories.js?v=47';
+} from './categories.js?v=48';
 import {
   calcFromFinalPrice,
   calcFromPercent,
@@ -24,7 +24,7 @@ import {
   parseDecimal,
   roundMoney,
   roundPercent
-} from './calculator.js?v=47';
+} from './calculator.js?v=48';
 import {
   addCustomStore,
   clearAllEntries,
@@ -54,10 +54,10 @@ import {
   saveSettings,
   toggleFavoriteStore,
   upsertProduct
-} from './db.js?v=47';
-import { renderIcon } from './icons.js?v=47';
-import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=47';
-import { initShopping, tickOffPurchased } from './shopping.js?v=47';
+} from './db.js?v=48';
+import { renderIcon } from './icons.js?v=48';
+import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=48';
+import { initShopping, tickOffPurchased } from './shopping.js?v=48';
 import {
   animateStretchBubble,
   closeModalToOrigin,
@@ -66,11 +66,11 @@ import {
   pulsePop,
   resolveMotionLevel,
   swapDateLabel
-} from './motion.js?v=47';
-import { lookupBarcode } from './openfoodfacts.js?v=47';
-import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=47';
-import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=47';
-import { isReadableReceipt } from './recognize.js?v=47';
+} from './motion.js?v=48';
+import { lookupBarcode } from './openfoodfacts.js?v=48';
+import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=48';
+import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=48';
+import { isReadableReceipt } from './recognize.js?v=48';
 import {
   computeReceiptReviewSummary,
   computeSummary,
@@ -88,7 +88,7 @@ import {
   renderReceiptReviewList,
   renderStorePickerList,
   toISODate
-} from './ui.js?v=47';
+} from './ui.js?v=48';
 
 // --- App State ---
 const state = {
@@ -155,7 +155,6 @@ const els = {
   statSaved: document.getElementById('stat-saved'),
   statItemsCount: document.getElementById('stat-items-count'),
   statRegularNote: document.getElementById('stat-regular-note'),
-  statRegularTotal: document.getElementById('stat-regular-total'),
 
   budgetTitle: document.getElementById('budget-title'),
   budgetNumbers: document.getElementById('budget-numbers'),
@@ -361,6 +360,12 @@ function applyPreferences(settings = getSettings()) {
 
   root.dataset.theme = appearance;
   root.dataset.motion = motion;
+  // Die Uhrzeit-Zeile bekommt dieselbe Papierfarbe, auch wenn hier anders gewählt ist als im Handy
+  const paperColor = { light: '#ffffff', dark: '#24221f' };
+  document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+    const system = meta.media.includes('dark') ? 'dark' : 'light';
+    meta.content = paperColor[appearance] || paperColor[system];
+  });
 
   // Sync Settings UI controls
   const appIdx = { system: '0', light: '1', dark: '2' };
@@ -504,6 +509,13 @@ function renderDashboard({ animate = false, labelTransition = null } = {}) {
   const settings = getSettings();
   const filtered = filterEntriesByPeriod(allEntries, state.anchorDate, state.period);
   const summary = computeSummary(filtered);
+  const firstStart = !allEntries.length;
+  document.getElementById('erste-schritte').classList.toggle('hidden', !firstStart);
+  const dashboard = document.getElementById('view-dashboard');
+  const wasFirstStart = dashboard.classList.contains('erster-start');
+  dashboard.classList.toggle('erster-start', firstStart);
+  // Versteckte Auswahlen haben keine Breite, ihre Markierung erst jetzt ausmessen
+  if (wasFirstStart && !firstStart) requestAnimationFrame(() => syncStretchIndicators());
 
   const nextLabel = formatPeriodLabel(state.anchorDate, state.period);
   if (labelTransition) {
@@ -535,7 +547,6 @@ function renderDashboard({ animate = false, labelTransition = null } = {}) {
 
   if (summary.saved > 0) {
     els.statRegularNote.classList.remove('hidden');
-    els.statRegularTotal.textContent = formatEuro(summary.regular);
   } else {
     els.statRegularNote.classList.add('hidden');
   }
@@ -725,7 +736,7 @@ function renderSettingsFavoriteStores() {
   const favCount = stores.filter((s) => s.isFavorite).length;
   if (els.settingsFavStoresSummary) {
     els.settingsFavStoresSummary.textContent = favCount === 0
-      ? 'Stehen beim Scannen ganz oben'
+      ? 'Stehen immer oben'
       : `${favCount} ausgewählt`;
   }
   els.settingsFavStores.innerHTML = stores
@@ -1736,7 +1747,7 @@ function setActiveTab(target) {
 
   state.tab = target;
   const tabIdxMap = { dashboard: '0', shopping: '1', products: '2', settings: '3' };
-  const titleMap = { dashboard: 'Übersicht', shopping: 'Einkaufszettel', products: 'Produkte', settings: 'Einstellungen' };
+  const titleMap = { dashboard: 'Ausgaben', shopping: 'Einkaufszettel', products: 'Produkte', settings: 'Einstellungen' };
 
   if (els.mobileTabbar) {
     els.mobileTabbar.dataset.activeTab = tabIdxMap[target] ?? '0';
@@ -1766,7 +1777,7 @@ function setActiveTab(target) {
   document.getElementById('app-main').scrollTop = 0;
 
   if (els.toolbarTitle) {
-    els.toolbarTitle.textContent = titleMap[target] || 'Übersicht';
+    els.toolbarTitle.textContent = titleMap[target] || 'Ausgaben';
   }
 
   renderAll();
@@ -1834,6 +1845,10 @@ function setBreakdownMode(mode) {
 
 // --- Event Wiring ---
 function initEvents() {
+  document.addEventListener('click', (e) => {
+    const manual = e.target.closest('[data-empty-action="manual"]');
+    if (manual) openEntryForm({ triggerEl: manual });
+  });
   els.navItems.forEach((btn) => {
     btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
   });
@@ -1904,11 +1919,6 @@ function initEvents() {
       return;
     }
 
-    const emptyAction = e.target.closest('[data-empty-action]');
-    if (emptyAction) {
-      if (emptyAction.dataset.emptyAction === 'scan') openScannerModal(emptyAction);
-      else openEntryForm({ triggerEl: emptyAction });
-    }
   });
 
   // Top & Floating Actions -> EVERY trigger morphs its window cleanly out of itself!
@@ -3397,6 +3407,21 @@ function initPlatformAdaptation() {
 
   if (platform === 'android') initBackButton();
 
+  // Das iPhone legt die Tastatur über die Seite, statt sie kleiner zu machen: Fenster und Blatt rücken darüber
+  if (window.visualViewport) {
+    const vv = window.visualViewport;
+    let open = false;
+    const liftAboveKeyboard = () => {
+      const height = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      const isOpen = height > 80;
+      document.documentElement.style.setProperty('--tastatur', `${isOpen ? height : 0}px`);
+      if (isOpen && !open) requestAnimationFrame(() => document.activeElement?.scrollIntoView({ block: 'nearest' }));
+      open = isOpen;
+    };
+    vv.addEventListener('resize', liftAboveKeyboard);
+    vv.addEventListener('scroll', liftAboveKeyboard);
+  }
+
   // Toast bleibt bei geöffneter iOS/Android-Tastatur sichtbar
   if (window.visualViewport && els.toast) {
     const syncToastKeyboardOffset = () => {
@@ -3449,7 +3474,7 @@ function init() {
   maybeTriggerPeriodicSupportPopup({ reason: 'launch' });
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=47').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=48').catch(() => {});
   }
 }
 
