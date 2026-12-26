@@ -239,6 +239,29 @@ function areScrollableAncestorsAtTop(target, sheet) {
  * - Schließt ab > 95px oder schneller Abwärts-Geste (> 0.45 px/ms), sonst sanftes Zurückgleiten
  * - Bei data-motion="off": schließt sauber & sofort ohne Animation
  */
+/** Das Fenster beim Ziehen: folgt dem Finger, wird etwas kleiner und rundherum rund. */
+function sheetPose(offsetY, progress) {
+  return {
+    transform: `translate3d(0, ${offsetY.toFixed(1)}px, 0) scale(${(1 - progress * 0.14).toFixed(4)})`,
+    clipPath: `inset(0px round ${(12 + progress * 44).toFixed(1)}px)`
+  };
+}
+
+function clearSheetPose(modalEl, sheet) {
+  modalEl.style.opacity = '';
+  modalEl.style.backgroundColor = '';
+  if (!sheet) return;
+  sheet.style.transform = '';
+  sheet.style.transformOrigin = '';
+  sheet.style.clipPath = '';
+}
+
+/** Nur den Hintergrund aufhellen. Mit opacity würde auch das Fenster selbst durchsichtig. */
+function backdropColor(modalEl, strength) {
+  const [r = 0, g = 0, b = 0, a = 1] = (getComputedStyle(modalEl).backgroundColor.match(/[\d.]+/g) || []).map(Number);
+  return `rgba(${r}, ${g}, ${b}, ${(a * strength).toFixed(3)})`;
+}
+
 export function enableSheetSwipeDismiss(modalEl, { onClose, getMotionSetting } = {}) {
   if (!modalEl || !(modalEl instanceof Element)) return () => {};
   if (modalEl.dataset.closeOnlyX === 'true') return () => {};
@@ -306,7 +329,7 @@ export function enableSheetSwipeDismiss(modalEl, { onClose, getMotionSetting } =
       velocity: 0,
       currentDy: 0,
       currentOffsetY: 0,
-      currentOpacity: 1,
+      progress: 0,
       sheetHeight: Math.max(240, sheetRect.height),
       fromGrabber,
       fromNav,
@@ -342,6 +365,8 @@ export function enableSheetSwipeDismiss(modalEl, { onClose, getMotionSetting } =
         cancelElAnims(modalEl);
         cancelElAnims(sheet);
         sheet.classList.add('is-sheet-dragging');
+        sheet.style.transformOrigin = '50% 0';
+        drag.backdrop = [1, 0.4].map((strength) => backdropColor(modalEl, strength));
         try {
           sheet.setPointerCapture(e.pointerId);
           drag.captured = true;
@@ -362,17 +387,14 @@ export function enableSheetSwipeDismiss(modalEl, { onClose, getMotionSetting } =
     drag.currentDy = dy;
     drag.currentOffsetY = offsetY;
 
-    sheet.style.transform = `translate3d(0, ${offsetY.toFixed(1)}px, 0)`;
-
     const level = resolveMotionLevel(resolveSetting());
-    if (level !== 'off') {
-      const progress = Math.min(1, Math.max(0, offsetY / Math.max(260, drag.sheetHeight * 0.55)));
-      drag.currentOpacity = Number((1 - progress * 0.55).toFixed(3));
-      modalEl.style.opacity = String(drag.currentOpacity);
-    } else {
-      drag.currentOpacity = 1;
-      modalEl.style.opacity = '';
+    if (level === 'off') {
+      sheet.style.transform = `translate3d(0, ${offsetY.toFixed(1)}px, 0)`;
+      return;
     }
+    drag.progress = Math.min(1, Math.max(0, offsetY / Math.max(260, drag.sheetHeight * 0.55)));
+    Object.assign(sheet.style, sheetPose(offsetY, drag.progress));
+    modalEl.style.backgroundColor = `color-mix(in srgb, ${drag.backdrop[1]} ${(drag.progress * 100).toFixed(1)}%, ${drag.backdrop[0]})`;
   };
 
   const onTouchMove = (e) => {
@@ -404,60 +426,24 @@ export function enableSheetSwipeDismiss(modalEl, { onClose, getMotionSetting } =
       (state.currentOffsetY > 95 || (state.currentOffsetY > 24 && state.velocity > 0.45));
 
     if (shouldDismiss) {
-      if (level === 'off') {
-        sheet.style.transform = '';
-        modalEl.style.opacity = '';
-        swipeDismissState.delete(modalEl);
-      } else {
-        swipeDismissState.set(modalEl, {
-          dy: state.currentOffsetY,
-          opacity: state.currentOpacity
-        });
-      }
+      if (level === 'off') clearSheetPose(modalEl, sheet);
+      else swipeDismissState.set(modalEl, { dy: state.currentOffsetY, progress: state.progress });
       invokeClose(setting);
       return;
     }
 
     // Sanft zurück an die Ausgangsposition gleiten
-    if (level === 'off') {
-      sheet.style.transform = '';
-      modalEl.style.opacity = '';
-      return;
-    }
+    const fromBackdrop = getComputedStyle(modalEl).backgroundColor;
+    clearSheetPose(modalEl, sheet);
+    if (level === 'off') return;
 
-    const fromY = state.currentOffsetY;
-    const fromOpacity = state.currentOpacity;
-    sheet.style.transform = '';
-    modalEl.style.opacity = '';
-
-    trackAnim(
-      sheet,
-      sheet.animate(
-        [
-          { transform: `translate3d(0, ${fromY.toFixed(1)}px, 0)` },
-          { transform: 'translate3d(0, 0, 0)' }
-        ],
-        {
-          duration: 420,
-          easing: 'cubic-bezier(0.25, 0.9, 0.3, 1)',
-          fill: 'none'
-        }
-      )
-    );
-
-    if (fromOpacity < 0.999) {
-      trackAnim(
-        modalEl,
-        modalEl.animate(
-          [{ opacity: fromOpacity }, { opacity: 1 }],
-          {
-            duration: 320,
-            easing: 'cubic-bezier(0.25, 0.9, 0.3, 1)',
-            fill: 'none'
-          }
-        )
-      );
-    }
+    const back = { duration: 420, easing: 'cubic-bezier(0.25, 0.9, 0.3, 1)', fill: 'none' };
+    trackAnim(sheet, sheet.animate(
+      [sheetPose(state.currentOffsetY, state.progress), sheetPose(0, 0)]
+        .map((pose) => ({ ...pose, transformOrigin: '50% 0' })),
+      back
+    ));
+    trackAnim(modalEl, modalEl.animate({ backgroundColor: [fromBackdrop, getComputedStyle(modalEl).backgroundColor] }, back));
   };
 
   const onSheetClickCapture = (e) => {
@@ -508,14 +494,13 @@ export function openModalWithOrigin(modalEl, triggerEl, settingLevel = 'strong')
   bumpModalGeneration(modalEl);
   delete modalEl.dataset.closing;
   modalEl.style.pointerEvents = '';
-  modalEl.style.opacity = '';
+  clearSheetPose(modalEl, sheet);
   swipeDismissState.delete(modalEl);
 
   cleanupMorphShell(modalEl);
   cancelElAnims(modalEl);
   if (sheet) {
     cancelElAnims(sheet);
-    sheet.style.transform = '';
     sheet.classList.remove('is-sheet-dragging');
     if (!sheet.hasAttribute('tabindex')) {
       sheet.setAttribute('tabindex', '-1');
@@ -808,11 +793,8 @@ export async function closeModalToOrigin(modalEl, settingLevel = 'strong') {
 
     delete modalEl.dataset.closing;
     modalEl.style.pointerEvents = '';
-    modalEl.style.opacity = '';
-    if (sheet) {
-      sheet.style.transform = '';
-      sheet.classList.remove('is-sheet-dragging');
-    }
+    clearSheetPose(modalEl, sheet);
+    sheet?.classList.remove('is-sheet-dragging');
 
     modalEl.classList.add('hidden');
     removeModalStack(modalEl);
@@ -848,6 +830,8 @@ export async function closeModalToOrigin(modalEl, settingLevel = 'strong') {
     setAppDepth(false, level);
   }
 
+  const fromBackdrop = getComputedStyle(modalEl).backgroundColor;
+  clearSheetPose(modalEl, sheet);
   const sheetRect = sheet.getBoundingClientRect();
   const triggerEl = modalTriggers.get(modalEl);
   const validTrigger = triggerEl && triggerEl.isConnected ? triggerEl : null;
@@ -855,153 +839,54 @@ export async function closeModalToOrigin(modalEl, settingLevel = 'strong') {
   const hasVisibleTrigger = Boolean(
     triggerRect && triggerRect.width > 0 && triggerRect.height > 0 && sheetRect.width > 0
   );
+  const dur = isStrong ? 460 : 400;
 
-  // Wurde per Wischen nach unten ausgelöst und es gibt KEINEN Ursprungs-Button -> weich ausgleiten
-  if (swipeState && !hasVisibleTrigger) {
-    const startY = swipeState.dy || 0;
-    const startOpacity = typeof swipeState.opacity === 'number' ? swipeState.opacity : 1;
-    const endY = Math.max(sheetRect.height + 48, 360);
+  if (swipeState || hasVisibleTrigger) {
+    const start = sheetPose(swipeState?.dy || 0, swipeState?.progress || 0);
+    let end;
+    if (hasVisibleTrigger) {
+      // Das Fenster selbst schrumpft samt Inhalt zu einer runden Form und landet auf seinem Knopf
+      const scale = triggerRect.width / sheetRect.width;
+      const cut = Math.max(0, (sheetRect.height - triggerRect.height / scale) / 2);
+      const x = triggerRect.left + triggerRect.width / 2 - sheetRect.left - sheetRect.width / 2;
+      const y = triggerRect.top + triggerRect.height / 2 - sheetRect.top - (scale * sheetRect.height) / 2;
+      end = {
+        transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(4)})`,
+        clipPath: `inset(${cut.toFixed(1)}px 0px round ${(Math.min(28, triggerRect.height / 2) / scale).toFixed(1)}px)`
+      };
+    } else {
+      end = sheetPose(window.innerHeight - sheetRect.top + 24, 1);
+    }
 
-    sheet.style.transform = '';
-    modalEl.style.opacity = '';
+    const timing = { duration: dur, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'forwards' };
+    // Der Hintergrund bleibt zuerst dunkel, damit man die Form auf dem weißen Papier sieht
+    trackAnim(modalEl, modalEl.animate(
+      { backgroundColor: [fromBackdrop, backdropColor(modalEl, 0)] },
+      { ...timing, easing: 'ease-in' }
+    ));
+    if (hasVisibleTrigger) {
+      trackAnim(sheet, sheet.animate({ opacity: [1, 1, 0], offset: [0, 0.45, 1] }, { ...timing, easing: 'linear' }));
+    }
+    const closeAnim = trackAnim(sheet, sheet.animate(
+      [start, end].map((pose) => ({ ...pose, transformOrigin: '50% 0' })),
+      timing
+    ));
 
-    trackAnim(
-      modalEl,
-      modalEl.animate(
-        [{ opacity: startOpacity }, { opacity: 0 }],
-        { duration: 280, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'forwards' }
-      )
-    );
-
-    const swipeOutAnim = trackAnim(
-      sheet,
-      sheet.animate(
-        [
-          { transform: `translate3d(0, ${startY.toFixed(1)}px, 0)`, opacity: 1 },
-          { transform: `translate3d(0, ${endY.toFixed(0)}px, 0)`, opacity: 0.92 }
-        ],
-        { duration: 280, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'forwards' }
-      )
-    );
-
-    try { await swipeOutAnim.finished; } catch { /* noop */ }
+    try { await closeAnim.finished; } catch { /* abgebrochen */ }
     if (!isCurrent()) return;
+    finishClose();
     cancelElAnims(modalEl);
     cancelElAnims(sheet);
-    finishClose();
     return;
-  }
-
-  const sheetCS = getComputedStyle(sheet);
-  const sheetBg = sheetCS.backgroundColor || '#ffffff';
-  const sheetRadius = sheetCS.borderRadius || '22px';
-  const triggerCS = validTrigger ? getComputedStyle(validTrigger) : null;
-
-  const startBackdropOpacity = swipeState && typeof swipeState.opacity === 'number' ? swipeState.opacity : 1;
-  const dur = swipeState ? 340 : (isStrong ? 460 : 320);
-
-  if (swipeState) {
-    sheet.style.transform = '';
-    modalEl.style.opacity = '';
   }
 
   trackAnim(
     modalEl,
     modalEl.animate(
-      [{ opacity: startBackdropOpacity }, { opacity: 0 }],
+      [{ opacity: 1 }, { opacity: 0 }],
       { duration: dur, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' }
     )
   );
-
-  if (hasVisibleTrigger) {
-    const triggerBg = parseColorOrFallback(triggerCS?.backgroundColor, sheetBg);
-    const triggerRadius = triggerCS?.borderRadius || '24px';
-
-    validTrigger.style.visibility = 'hidden';
-
-    // Sheet schnell ausblenden, während die Morph-Hülle übernimmt
-    trackAnim(
-      sheet,
-      sheet.animate(
-        [
-          { opacity: 1, transform: 'scale(1)' },
-          { opacity: 0, transform: 'scale(0.96)' }
-        ],
-        { duration: 110, easing: 'ease-out', fill: 'forwards' }
-      )
-    );
-
-    const shell = document.createElement('div');
-    shell.className = 'morph-shell';
-    shell.style.left = `${sheetRect.left}px`;
-    shell.style.top = `${sheetRect.top}px`;
-    shell.style.width = `${sheetRect.width}px`;
-    shell.style.height = `${sheetRect.height}px`;
-    shell.style.borderRadius = sheetRadius;
-    shell.style.backgroundColor = sheetBg;
-    document.body.appendChild(shell);
-
-    activeShells.set(modalEl, { shell, hiddenTrigger: validTrigger });
-
-    const shellAnim = shell.animate(
-      [
-        {
-          left: `${sheetRect.left}px`,
-          top: `${sheetRect.top}px`,
-          width: `${sheetRect.width}px`,
-          height: `${sheetRect.height}px`,
-          borderRadius: sheetRadius,
-          backgroundColor: sheetBg,
-          boxShadow: '0 24px 70px rgba(0, 0, 0, 0.24)',
-          opacity: 1
-        },
-        {
-          left: `${triggerRect.left}px`,
-          top: `${triggerRect.top}px`,
-          width: `${triggerRect.width}px`,
-          height: `${triggerRect.height}px`,
-          borderRadius: triggerRadius,
-          backgroundColor: triggerBg,
-          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.12)',
-          opacity: 0.96
-        }
-      ],
-      {
-        duration: dur,
-        easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
-        fill: 'forwards'
-      }
-    );
-
-    try {
-      await shellAnim.finished;
-    } catch {
-      // Abgebrochen
-    }
-
-    if (!isCurrent()) return;
-
-    cleanupMorphShell(modalEl);
-    cancelElAnims(modalEl);
-    cancelElAnims(sheet);
-    finishClose();
-
-    // Sanftes Re-Dock-Settle auf dem Ursprungs-Button
-    if (isStrong && validTrigger.isConnected) {
-      validTrigger.animate(
-        [
-          { transform: 'scale(0.95)' },
-          { transform: 'scale(1.03)', offset: 0.54 },
-          { transform: 'scale(1)' }
-        ],
-        {
-          duration: 440,
-          easing: 'cubic-bezier(0.25, 0.9, 0.3, 1)'
-        }
-      );
-    }
-    return;
-  }
 
   // Fallback ohne Trigger (Drop-Top fährt weich nach oben wieder raus)
   const closeEndTransform = modalEl.dataset.dropTop === 'true'

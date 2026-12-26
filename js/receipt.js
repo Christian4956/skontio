@@ -15,8 +15,8 @@
  *    Speicherfreigabe (`worker.terminate()` & Canvas-Cleanup im `finally`-Block).
  */
 
-import { detectCategory } from './categories.js?v=50';
-import { getAllStores, findReceiptAlias, getProductByBarcode } from './db.js?v=50';
+import { detectCategory } from './categories.js?v=51';
+import { getAllStores, findReceiptAlias, getProductByBarcode } from './db.js?v=51';
 
 // Alle OCR-Dateien liegen in vendor/ (siehe scripts/build-vendor.mjs) – kein Internet nötig
 const TESSERACT_DIR = new URL('../vendor/tesseract', import.meta.url).href;
