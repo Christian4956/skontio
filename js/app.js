@@ -1,5 +1,5 @@
-import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=36';
-import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js';
+import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=41';
+import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=41';
 import {
   CATEGORIES,
   CUSTOM_CATEGORY_COLORS,
@@ -14,7 +14,7 @@ import {
   resolveCategoryHierarchy,
   restoreCustomCategory,
   restoreCustomSubcategory
-} from './categories.js';
+} from './categories.js?v=41';
 import {
   calcFromFinalPrice,
   calcFromPercent,
@@ -24,7 +24,7 @@ import {
   parseDecimal,
   roundMoney,
   roundPercent
-} from './calculator.js';
+} from './calculator.js?v=41';
 import {
   addCustomStore,
   clearAllEntries,
@@ -50,8 +50,8 @@ import {
   saveSettings,
   toggleFavoriteStore,
   upsertProduct
-} from './db.js';
-import { renderIcon } from './icons.js';
+} from './db.js?v=41';
+import { renderIcon } from './icons.js?v=41';
 import {
   animateNavIcon,
   animateStretchBubble,
@@ -65,11 +65,11 @@ import {
   resolveMotionLevel,
   staggerReveal,
   swapDateLabel
-} from './motion.js';
-import { lookupBarcode } from './openfoodfacts.js';
-import { parseGermanReceiptText, scanReceiptImage } from './receipt.js';
-import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js';
-import { isReadableReceipt } from './recognize.js';
+} from './motion.js?v=41';
+import { lookupBarcode } from './openfoodfacts.js?v=41';
+import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=41';
+import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=41';
+import { isReadableReceipt } from './recognize.js?v=41';
 import {
   computeReceiptReviewSummary,
   computeSummary,
@@ -87,7 +87,7 @@ import {
   renderReceiptReviewList,
   renderStorePickerList,
   toISODate
-} from './ui.js';
+} from './ui.js?v=41';
 
 // --- App State ---
 const state = {
@@ -3339,7 +3339,7 @@ function init() {
   maybeTriggerPeriodicSupportPopup({ reason: 'launch' });
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=41').catch(() => {});
   }
 }
 
