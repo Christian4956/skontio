@@ -1,8 +1,8 @@
 /** Preisverlauf, Grundpreis, Vergleich mit dem Zeitraum davor und Tabelle zum Mitnehmen. */
 
-import { formatEuro, roundMoney } from './calculator.js?v=49';
-import { resolveCategoryHierarchy } from './categories.js?v=49';
-import { escapeHtml } from './ui.js?v=49';
+import { formatEuro, roundMoney } from './calculator.js?v=50';
+import { resolveCategoryHierarchy } from './categories.js?v=50';
+import { escapeHtml } from './ui.js?v=50';
 
 const UNITS = {
   kg: ['kg', 1], g: ['kg', 0.001], gr: ['kg', 0.001],

@@ -3233,3 +3233,12 @@ button {
  * behält die Farbe. Mit fixed blieb sie nach jedem Fenster grau und wirkte milchig.
  */
 :root[data-homescreen] .modal-overlay { position: absolute; }
+
+/* Hinweis ohne App-Update: gelber Notizzettel über den Ausgaben */
+.hinweis { margin: 0 0 28px; padding: 14px 16px; background: var(--tag); color: var(--auf-gelb); border-radius: 3px 5px 4px 6px; }
+.erster-start .hinweis { display: none; }
+.hinweis p { margin: 0; line-height: 28px; font-size: var(--text-callout); overflow-wrap: anywhere; }
+.hinweis b { display: block; font-weight: 700; }
+.hinweis-knoepfe { display: flex; flex-wrap: wrap; justify-content: flex-end; column-gap: 24px; }
+.hinweis .text-btn { min-height: 56px; padding: 14px 0; line-height: 28px; font-weight: 600; color: inherit; }
+.legal-doc a { color: var(--label); text-underline-offset: 4px; }

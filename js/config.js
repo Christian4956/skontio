@@ -14,6 +14,9 @@ export const APP_CONFIG = {
   // Ko-fi-Link für Kaffeespenden:
   coffeeUrl: 'https://ko-fi.com/christians3ddruck',
 
+  // Hinweis, der ohne App-Update erscheint. Volle Adresse, weil die Store-Apps ihre Dateien selbst mitbringen:
+  noticeUrl: 'https://skontio.lehr.homes/hinweis.json',
+
   // Fester Wochen-Zeitplan (lokale Gerätezeit, erscheinen NIE gemeinsam):
   // Wochentage: 0 = So, 1 = Mo, 2 = Di, 3 = Mi, 4 = Do, 5 = Fr, 6 = Sa
   coffeeSchedule: { dayOfWeek: 3, hour: 12 },    // jeden Mittwoch ab 12:00 Uhr

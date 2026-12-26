@@ -23,7 +23,7 @@
       if (paper) document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => { meta.content = paper; });
     } catch { /* unlesbare Einstellungen: es bleibt bei Hell */ }
   </script>
-  <link rel="stylesheet" href="./styles.css?v=49" />
+  <link rel="stylesheet" href="./styles.css?v=50" />
   <!-- Fallback-Bibliothek für ältere Browser ohne WASM/BarcodeDetector -->
   <script src="./vendor/html5-qrcode.min.js" defer></script>
 </head>
@@ -132,6 +132,14 @@
               <svg viewBox="0 0 60 64" width="54" height="58" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8c22-5 42 8 43 46"/><path d="M36 44l11.5 12L57 42"/></svg>
             </div>
           </div>
+          <!-- Kurzer Hinweis von skontio.lehr.homes (hinweis.json), erscheint ohne App-Update -->
+          <aside id="hinweis" class="hinweis hidden" aria-label="Hinweis">
+            <p><b id="hinweis-titel"></b><span id="hinweis-text"></span></p>
+            <div class="hinweis-knoepfe">
+              <a id="hinweis-link" class="text-btn hidden" target="_blank" rel="noopener noreferrer"></a>
+              <button type="button" id="btn-hinweis-zu" class="text-btn">Verstanden</button>
+            </div>
+          </aside>
           <div class="dashboard-toolbar">
             <div class="date-nav">
               <div class="date-nav-center">
@@ -989,14 +997,14 @@
           E-Mail: <span data-legal-field="email">151christian151@gmail.com</span>
         </p>
 
-        <h3>2. Grundsatz: 100 % lokale Datenspeicherung</h3>
-        <p>Die App <strong>Skontio</strong> funktioniert ohne Benutzerkonto, ohne Werbung, ohne Tracking und ohne eigene Server. Alle deine Einkäufe, Preise, Rabatte, Produktfotos, Geschäfte, Kategorien und Einstellungen werden ausschließlich lokal auf deinem Gerät gespeichert und nicht an uns übertragen.</p>
+        <h3>2. Deine Daten bleiben auf deinem Gerät</h3>
+        <p>Die App <strong>Skontio</strong> funktioniert ohne Benutzerkonto, ohne Werbung und ohne Tracking. Alle deine Einkäufe, Preise, Rabatte, Produktfotos, Geschäfte, Kategorien und Einstellungen werden ausschließlich lokal auf deinem Gerät gespeichert und nicht an uns übertragen. Sie bleiben dort, bis du sie in den Einstellungen löschst oder die App entfernst.</p>
 
         <h3>3. Geräteberechtigungen (Kamera &amp; Fotos)</h3>
         <p>Wenn du den Barcode- oder Kassenbon-Scanner oder eigene Produktfotos nutzt, greift die App ausschließlich lokal auf Kamera bzw. Fotomediathek zu. Kassenbon-Fotos werden vollständig lokal auf deinem Gerät ausgewertet und nicht an Server übertragen.</p>
 
         <h3>4. Produkterkennung über Open Food Facts</h3>
-        <p>Beim Scannen oder Eingeben eines Barcodes sendet die App die Barcode-Nummer an die offene Produktdatenbank <strong>Open Food Facts</strong> (<code>world.openfoodfacts.org</code>), um Produktname, Kategorie und ggf. ein Produktbild abzurufen. Das Produktbild wird einmal geladen und danach auf deinem Gerät gespeichert. Dabei wird technisch bedingt deine IP-Adresse an Open Food Facts übermittelt (Art. 6 Abs. 1 lit. f DSGVO – berechtigtes Interesse an der automatischen Produkterkennung). Wenn du Artikel ohne Barcode erfasst, findet kein Internetzugriff statt.</p>
+        <p>Beim Scannen oder Eingeben eines Barcodes sendet die App die Barcode-Nummer an die offene Produktdatenbank <strong>Open Food Facts</strong> (<code>world.openfoodfacts.org</code>), um Produktname, Kategorie und ggf. ein Produktbild abzurufen. Das Produktbild wird einmal geladen und danach auf deinem Gerät gespeichert. Dabei wird technisch bedingt deine IP-Adresse an Open Food Facts übermittelt (Art. 6 Abs. 1 lit. f DSGVO – berechtigtes Interesse an der automatischen Produkterkennung). Wenn du Artikel ohne Barcode erfasst, wird nichts an Open Food Facts gesendet.</p>
 
         <h3>5. Freiwilliges Feedback &amp; Unterstützung</h3>
         <p><strong>Feedback &amp; Fehler (Google Forms):</strong> Erst wenn du aktiv auf „Feedback geben“ tippst, öffnet sich ein externes Google-Formular. Nur die von dir dort eingegebenen Angaben (sowie optional eingefügte Fehlerberichte ohne Einkaufsdaten) werden über Google an uns übermittelt (Art. 6 Abs. 1 lit. a und f DSGVO).</p>
@@ -1005,10 +1013,15 @@
         <h3>6. Datensicherung (Backup) &amp; Produktpakete</h3>
         <p>Wenn du in der App ein Backup oder ein Produktpaket erstellst, wird die Datei ausschließlich lokal auf deinem Gerät erzeugt. Du allein entscheidest, wo du diese Datei speicherst oder teilst. Bei automatischen Geräte-Backups (z. B. iCloud oder Google Drive) gelten die Datenschutzbestimmungen von Apple bzw. Google.</p>
 
-        <h3>7. Download über App Stores</h3>
+        <h3>7. Webseite und Hinweise in der App</h3>
+        <p>Die Webseite <code>skontio.lehr.homes</code> liegt bei <strong>GitHub Pages</strong> (GitHub, Inc., USA) und wird über <strong>Cloudflare</strong> (Cloudflare, Inc., USA) ausgeliefert. Beim Aufruf verarbeiten beide technisch notwendige Daten wie IP-Adresse, Zeitpunkt, aufgerufene Datei und Browser. Die Daten können dabei in die USA übertragen werden. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO, unser berechtigtes Interesse ist eine sichere und schnelle Auslieferung.</p>
+        <p>Auch die installierte App lädt beim Start eine kleine Textdatei von dieser Webseite, um dir wichtige Hinweise zeigen zu können. Dabei fallen dieselben technischen Daten an. Einkäufe, Preise oder andere Eingaben werden nicht mitgeschickt. Ohne Internet funktioniert die App weiter, nur ohne neue Hinweise.</p>
+        <p>Mehr dazu: <a href="https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">Datenschutz bei GitHub</a> und <a href="https://www.cloudflare.com/de-de/privacypolicy/" target="_blank" rel="noopener noreferrer">Datenschutz bei Cloudflare</a>.</p>
+
+        <h3>8. Download über App Stores</h3>
         <p>Beim Herunterladen der App über den Apple App Store oder Google Play Store werden erforderliche Daten (z. B. Konto-, Geräte- und Downloaddaten) allein durch den jeweiligen Store-Betreiber in dessen eigener Verantwortung verarbeitet.</p>
 
-        <h3>8. Deine Rechte nach der DSGVO</h3>
+        <h3>9. Deine Rechte nach der DSGVO</h3>
         <p>Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit, Widerspruch sowie auf Beschwerde bei einer Datenschutz-Aufsichtsbehörde. Alle lokal gespeicherten Daten kannst du jederzeit direkt in den Einstellungen sichern oder löschen.</p>
 
         <p class="legal-stand">Stand: Dezember 2026</p>
@@ -1019,6 +1032,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=49"></script>
+  <script type="module" src="./js/app.js?v=50"></script>
 </body>
 </html>
