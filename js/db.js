@@ -16,7 +16,7 @@ import {
   mergeCustomCategories,
   mergeCustomSubcategories,
   resolveCategoryHierarchy
-} from './categories.js?v=48';
+} from './categories.js?v=49';
 
 const KEYS = {
   ENTRIES: 'sparscan_entries_v1',
@@ -394,8 +394,8 @@ export function saveEntry(entry, { setAsFavorite = false } = {}) {
     updatedAt: Date.now()
   };
 
-  // Bei Barcode-Produkten kein redundantes Base64-Foto in jeden Kauf-Eintrag kopieren (spart Speicher)
-  const entryToStore = record.barcode && typeof record.imageUrl === 'string' && record.imageUrl.startsWith('data:')
+  // Das Bild eines Barcode-Produkts liegt einmal beim Produkt, nicht in jedem Kauf (spart Speicher)
+  const entryToStore = record.barcode
     ? { ...record, imageUrl: '' }
     : record;
 
@@ -768,6 +768,45 @@ export async function compressProductPhoto(file, maxSize = 240, quality = 0.78) 
   } finally {
     bitmap.close?.();
   }
+}
+
+const isRemoteImage = (url) => typeof url === 'string' && url.startsWith('https://');
+let cachingImages = false;
+
+/**
+ * Lädt Produktbilder aus dem Internet einmal herunter und speichert sie auf dem Gerät. Danach braucht das Bild
+ * kein Internet mehr. Ohne Netz oder bei vollem Speicher bleibt der Link stehen. Liefert die Zahl der neuen Bilder.
+ */
+export async function storeProductImagesLocally() {
+  if (cachingImages || navigator.onLine === false) return 0;
+  cachingImages = true;
+  let stored = 0;
+  try {
+    for (const { barcode, imageUrl } of Object.values(getProductsMap())) {
+      if (!isRemoteImage(imageUrl)) continue;
+      try {
+        const res = await fetch(imageUrl);
+        if (!res.ok) continue;
+        const local = await compressProductPhoto(await res.blob(), 160, 0.72);
+        // Frisch lesen: Während des Ladens kann das Produkt geändert oder gelöscht worden sein
+        const map = getProductsMap();
+        if (map[barcode]?.imageUrl !== imageUrl) continue;
+        map[barcode].imageUrl = local;
+        writeJSON(KEYS.PRODUCTS, map);
+        stored += 1;
+      } catch (err) {
+        if (err?.message?.startsWith('Gerätespeicher voll')) break;
+      }
+    }
+    // Ältere Käufe hatten den Link zusätzlich gespeichert
+    const map = getProductsMap();
+    const entries = getEntries();
+    const isDuplicate = (e) => e.barcode && isRemoteImage(e.imageUrl) && map[e.barcode];
+    if (entries.some(isDuplicate)) writeJSON(KEYS.ENTRIES, entries.map((e) => (isDuplicate(e) ? { ...e, imageUrl: '' } : e)));
+  } finally {
+    cachingImages = false;
+  }
+  return stored;
 }
 
 // --- Smart Backup Export & Import (Handywechsel mit automatischer Zuordnung) ---

@@ -1,5 +1,5 @@
-import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=48';
-import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=48';
+import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=49';
+import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=49';
 import {
   CATEGORIES,
   CUSTOM_CATEGORY_COLORS,
@@ -14,7 +14,7 @@ import {
   resolveCategoryHierarchy,
   restoreCustomCategory,
   restoreCustomSubcategory
-} from './categories.js?v=48';
+} from './categories.js?v=49';
 import {
   calcFromFinalPrice,
   calcFromPercent,
@@ -24,11 +24,12 @@ import {
   parseDecimal,
   roundMoney,
   roundPercent
-} from './calculator.js?v=48';
+} from './calculator.js?v=49';
 import {
   addCustomStore,
   clearAllEntries,
   compressProductPhoto,
+  storeProductImagesLocally,
   deleteEntry,
   deleteProduct,
   exportBackupJSON,
@@ -54,10 +55,10 @@ import {
   saveSettings,
   toggleFavoriteStore,
   upsertProduct
-} from './db.js?v=48';
-import { renderIcon } from './icons.js?v=48';
-import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=48';
-import { initShopping, tickOffPurchased } from './shopping.js?v=48';
+} from './db.js?v=49';
+import { renderIcon } from './icons.js?v=49';
+import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=49';
+import { initShopping, tickOffPurchased } from './shopping.js?v=49';
 import {
   animateStretchBubble,
   closeModalToOrigin,
@@ -66,11 +67,11 @@ import {
   pulsePop,
   resolveMotionLevel,
   swapDateLabel
-} from './motion.js?v=48';
-import { lookupBarcode } from './openfoodfacts.js?v=48';
-import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=48';
-import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=48';
-import { isReadableReceipt } from './recognize.js?v=48';
+} from './motion.js?v=49';
+import { lookupBarcode } from './openfoodfacts.js?v=49';
+import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=49';
+import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=49';
+import { isReadableReceipt } from './recognize.js?v=49';
 import {
   computeReceiptReviewSummary,
   computeSummary,
@@ -88,7 +89,7 @@ import {
   renderReceiptReviewList,
   renderStorePickerList,
   toISODate
-} from './ui.js?v=48';
+} from './ui.js?v=49';
 
 // --- App State ---
 const state = {
@@ -497,7 +498,13 @@ async function closeModal(modalEl) {
 // --- Render Dashboard, Products & Settings ---
 let shopping = null;
 
+/** Bilder aus dem Internet im Hintergrund aufs Gerät holen, die Seite bleibt dabei bedienbar. */
+function keepProductImages() {
+  storeProductImagesLocally().then((stored) => { if (stored) renderProductsTab(); }).catch(() => {});
+}
+
 function renderAll({ animate = false } = {}) {
+  keepProductImages();
   renderDashboard({ animate });
   shopping?.render();
   renderProductsTab({ animate });
@@ -509,7 +516,7 @@ function renderDashboard({ animate = false, labelTransition = null } = {}) {
   const settings = getSettings();
   const filtered = filterEntriesByPeriod(allEntries, state.anchorDate, state.period);
   const summary = computeSummary(filtered);
-  const firstStart = !allEntries.length;
+  const firstStart = !allEntries.length && !settings.introSkipped;
   document.getElementById('erste-schritte').classList.toggle('hidden', !firstStart);
   const dashboard = document.getElementById('view-dashboard');
   const wasFirstStart = dashboard.classList.contains('erster-start');
@@ -1199,6 +1206,8 @@ function setScanState(name, hint = '') {
 async function openScannerModal(triggerEl = null) {
   state.scanTrigger = triggerEl;
   els.inputManualBarcode.value = '';
+  // Sonst springt beim nächsten Öffnen gleich die Tastatur auf
+  els.formManualBarcode.closest('details').open = false;
   openModal(els.modalScanner, triggerEl);
   await startCamera();
 }
@@ -1848,6 +1857,10 @@ function initEvents() {
   document.addEventListener('click', (e) => {
     const manual = e.target.closest('[data-empty-action="manual"]');
     if (manual) openEntryForm({ triggerEl: manual });
+  });
+  document.getElementById('btn-skip-intro').addEventListener('click', () => {
+    saveSettings({ introSkipped: true });
+    renderDashboard();
   });
   els.navItems.forEach((btn) => {
     btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
@@ -3474,7 +3487,7 @@ function init() {
   maybeTriggerPeriodicSupportPopup({ reason: 'launch' });
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=48').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=49').catch(() => {});
   }
 }
 

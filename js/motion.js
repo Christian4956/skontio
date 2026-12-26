@@ -69,7 +69,10 @@ function trackAnim(el, anim) {
     if (next.length) activeAnims.set(el, next);
     else activeAnims.delete(el);
   };
-  anim.onfinish = cleanup;
+  // Mit fill 'forwards' wirkt eine Animation nach dem Ende weiter. Sie muss abbrechbar bleiben, sonst ist das
+  // Fenster beim nächsten Öffnen unsichtbar (Safari meldet das Ende früher als Chrome).
+  const fill = anim.effect?.getTiming?.().fill;
+  if (fill !== 'forwards' && fill !== 'both') anim.onfinish = cleanup;
   anim.oncancel = cleanup;
   return anim;
 }

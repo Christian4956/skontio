@@ -12,7 +12,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=47" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=47" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=49" />
   <link rel="preload" href="./vendor/fonts/playpen-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Vor dem ersten Bild: Sonst startet der dunkle Modus kurz weiß und das iPhone färbt die Uhrzeit-Zeile grau -->
   <script>
@@ -23,7 +23,7 @@
       if (paper) document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => { meta.content = paper; });
     } catch { /* unlesbare Einstellungen: es bleibt bei Hell */ }
   </script>
-  <link rel="stylesheet" href="./styles.css?v=48" />
+  <link rel="stylesheet" href="./styles.css?v=49" />
   <!-- Fallback-Bibliothek für ältere Browser ohne WASM/BarcodeDetector -->
   <script src="./vendor/html5-qrcode.min.js" defer></script>
 </head>
@@ -118,10 +118,7 @@
           <div id="erste-schritte" class="erste-schritte hidden">
             <div class="page-head">
               <h2 class="page-large-title">So geht’s</h2>
-              <button type="button" class="icon-circle-btn btn-settings" data-tab="settings" aria-label="Einstellungen"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="3"/>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-          </svg></button>
+              <button type="button" id="btn-skip-intro" class="text-btn">Überspringen</button>
             </div>
             <p class="schritte-text">Skontio schreibt mit, was du beim Einkaufen ausgibst und sparst.</p>
             <ol class="schritte">
@@ -999,7 +996,7 @@
         <p>Wenn du den Barcode- oder Kassenbon-Scanner oder eigene Produktfotos nutzt, greift die App ausschließlich lokal auf Kamera bzw. Fotomediathek zu. Kassenbon-Fotos werden vollständig lokal auf deinem Gerät ausgewertet und nicht an Server übertragen.</p>
 
         <h3>4. Produkterkennung über Open Food Facts</h3>
-        <p>Beim Scannen oder Eingeben eines Barcodes sendet die App die Barcode-Nummer an die offene Produktdatenbank <strong>Open Food Facts</strong> (<code>world.openfoodfacts.org</code>), um Produktname, Kategorie und ggf. ein Produktbild abzurufen. Dabei wird technisch bedingt deine IP-Adresse an Open Food Facts übermittelt (Art. 6 Abs. 1 lit. f DSGVO – berechtigtes Interesse an der automatischen Produkterkennung). Wenn du Artikel ohne Barcode erfasst, findet kein Internetzugriff statt.</p>
+        <p>Beim Scannen oder Eingeben eines Barcodes sendet die App die Barcode-Nummer an die offene Produktdatenbank <strong>Open Food Facts</strong> (<code>world.openfoodfacts.org</code>), um Produktname, Kategorie und ggf. ein Produktbild abzurufen. Das Produktbild wird einmal geladen und danach auf deinem Gerät gespeichert. Dabei wird technisch bedingt deine IP-Adresse an Open Food Facts übermittelt (Art. 6 Abs. 1 lit. f DSGVO – berechtigtes Interesse an der automatischen Produkterkennung). Wenn du Artikel ohne Barcode erfasst, findet kein Internetzugriff statt.</p>
 
         <h3>5. Freiwilliges Feedback &amp; Unterstützung</h3>
         <p><strong>Feedback &amp; Fehler (Google Forms):</strong> Erst wenn du aktiv auf „Feedback geben“ tippst, öffnet sich ein externes Google-Formular. Nur die von dir dort eingegebenen Angaben (sowie optional eingefügte Fehlerberichte ohne Einkaufsdaten) werden über Google an uns übermittelt (Art. 6 Abs. 1 lit. a und f DSGVO).</p>
@@ -1022,6 +1019,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=48"></script>
+  <script type="module" src="./js/app.js?v=49"></script>
 </body>
 </html>

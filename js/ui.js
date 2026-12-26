@@ -3,16 +3,16 @@ import {
   getCustomCategories,
   getSubcategoriesFor,
   resolveCategoryHierarchy
-} from './categories.js?v=48';
+} from './categories.js?v=49';
 import {
   formatEuro,
   formatInputMoney,
   formatPercent,
   roundMoney,
   roundPercent
-} from './calculator.js?v=48';
-import { getProductPreferredDefaults, getStoreById } from './db.js?v=48';
-import { renderIcon } from './icons.js?v=48';
+} from './calculator.js?v=49';
+import { getProductPreferredDefaults, getStoreById } from './db.js?v=49';
+import { renderIcon } from './icons.js?v=49';
 
 export function escapeHtml(str) {
   return String(str || '')
@@ -260,6 +260,7 @@ export function renderBreakdown({ container, entries, openCategories, totalSpent
     container.innerHTML = `
       <div class="empty-state">
         <h3 class="empty-title">Hier steht noch nichts</h3>
+        <p class="schritte-text leer-text">Sobald du einen Einkauf speicherst, siehst du hier, wofür du Geld ausgibst.</p>
         <button type="button" class="text-btn text-btn--eng" data-empty-action="manual">Von Hand eintragen</button>
       </div>
     `;

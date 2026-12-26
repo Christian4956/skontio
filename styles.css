@@ -2949,15 +2949,10 @@ button {
 .budget-fill[style*="width: 0%"] { border: 0; }
 .btn-instant-rebuy { background: var(--tag); color: var(--auf-gelb); }
 /*
- * Oben läuft dasselbe Blatt weiter, nur unter der Uhrzeit blendet der Text aus. Das Milchglas vom iPhone
- * kam von farbigen Flächen am oberen Rand (gelbes Startbild, gelbe Kante): dort nur die Papierfarbe verwenden.
+ * Oben endet der Text ohne Strich und ohne Verlauf genau unter der Uhrzeit. Das Milchglas vom iPhone kam von
+ * farbigen Flächen am oberen Rand (gelbes Startbild, gelbe Kante): dort nur die Papierfarbe verwenden.
  */
-.status-cover {
-  height: calc(var(--safe-top) + 12px);
-  background:
-    linear-gradient(var(--rand), var(--rand)) calc(max((100vw - 760px) / 2, 0px) + var(--rand-breite)) 0 / 2px 100% no-repeat,
-    linear-gradient(var(--bg) var(--safe-top), transparent);
-}
+.status-cover { height: var(--safe-top); background: linear-gradient(var(--rand), var(--rand)) calc(max((100vw - 760px) / 2, 0px) + var(--rand-breite)) 0 / 2px 100% no-repeat var(--bg); }
 :root[data-platform="ios"][data-homescreen] .main-pane { --oben: calc(var(--safe-top) + 8px); }
 /* Marker liegt über dem Papier, aber unter dem Wort */
 .segmented, .tabbar { isolation: isolate; }
@@ -3229,3 +3224,12 @@ button {
 .modal-overlay { bottom: var(--tastatur, 0px); }
 .sheet { max-height: min(92dvh, 100%); }
 .main-pane { height: calc(100dvh - var(--tastatur, 0px)); }
+
+/* Leerer Zeitraum: Text direkt unter der Überschrift, auf den Linien */
+.empty-state .leer-text { margin: 0; color: var(--label-2); }
+
+/*
+ * App vom Homebildschirm: Das iPhone färbt die Uhrzeit-Zeile nach festen (fixed) Flächen am oberen Rand und
+ * behält die Farbe. Mit fixed blieb sie nach jedem Fenster grau und wirkte milchig.
+ */
+:root[data-homescreen] .modal-overlay { position: absolute; }
