@@ -1,6 +1,6 @@
-import { APP_CONFIG } from './config.js?v=75';
-import { getSettings, saveSettings } from './db.js?v=75';
-import { isDue, noticeCardHtml, readNotice } from './hinweis-karte.js?v=75';
+import { APP_CONFIG } from './config.js?v=76';
+import { getSettings, saveSettings } from './db.js?v=76';
+import { isDue, noticeCardHtml, readNotice } from './hinweis-karte.js?v=76';
 
 const CHECK_AGAIN = 60 * 1000;
 const today = () => new Intl.DateTimeFormat('sv-SE').format(new Date());

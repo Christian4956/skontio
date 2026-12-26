@@ -1,8 +1,8 @@
-import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=75';
-import { initNotice } from './notice.js?v=75';
-import { initMonthReview } from './monat.js?v=75';
-import { initPullToReload } from './ziehen.js?v=75';
-import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=75';
+import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=76';
+import { initNotice } from './notice.js?v=76';
+import { initMonthReview } from './monat.js?v=76';
+import { initPullToReload } from './ziehen.js?v=76';
+import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=76';
 import {
   CATEGORIES,
   CUSTOM_CATEGORY_COLORS,
@@ -17,7 +17,7 @@ import {
   resolveCategoryHierarchy,
   restoreCustomCategory,
   restoreCustomSubcategory
-} from './categories.js?v=75';
+} from './categories.js?v=76';
 import {
   calcFromFinalPrice,
   calcFromPercent,
@@ -27,7 +27,7 @@ import {
   parseDecimal,
   roundMoney,
   roundPercent
-} from './calculator.js?v=75';
+} from './calculator.js?v=76';
 import {
   addCustomStore,
   setProductPrices,
@@ -59,15 +59,15 @@ import {
   saveSettings,
   toggleFavoriteStore,
   upsertProduct
-} from './db.js?v=75';
-import { renderIcon } from './icons.js?v=75';
-import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=75';
-import { initShopping, tickOffPurchased } from './shopping.js?v=75';
-import { chainLabel, storesForProduct } from './housebrands.js?v=75';
-import { groupStores } from './stores.js?v=75';
-import { fetchMissingWords, learnWord } from './suche.js?v=75';
-import { initSwipeDelete } from './wischen.js?v=75';
-import { catchUp, placeholderName, waitFor, waitingBarcodes } from './nachholen.js?v=75';
+} from './db.js?v=76';
+import { renderIcon } from './icons.js?v=76';
+import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=76';
+import { initShopping, tickOffPurchased } from './shopping.js?v=76';
+import { chainLabel, storesForProduct } from './housebrands.js?v=76';
+import { groupStores } from './stores.js?v=76';
+import { fetchMissingWords, learnWord } from './suche.js?v=76';
+import { initSwipeDelete } from './wischen.js?v=76';
+import { catchUp, placeholderName, waitFor, waitingBarcodes } from './nachholen.js?v=76';
 import {
   animateStretchBubble,
   closeModalToOrigin,
@@ -76,14 +76,14 @@ import {
   pulsePop,
   resolveMotionLevel,
   swapDateLabel
-} from './motion.js?v=75';
-import { closePostit, openPostit } from './postit.js?v=75';
-import { startTutorial } from './anleitung.js?v=75';
-import { initTripDiscount } from './rabatt.js?v=75';
-import { lookupBarcode } from './openfoodfacts.js?v=75';
-import { parseGermanReceiptText, scanReceiptImage, spreadBasketDiscount } from './receipt.js?v=75';
-import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=75';
-import { isReadableReceipt } from './recognize.js?v=75';
+} from './motion.js?v=76';
+import { closePostit, openPostit } from './postit.js?v=76';
+import { startTutorial } from './anleitung.js?v=76';
+import { initTripDiscount } from './rabatt.js?v=76';
+import { lookupBarcode } from './openfoodfacts.js?v=76';
+import { parseGermanReceiptText, scanReceiptImage, spreadBasketDiscount } from './receipt.js?v=76';
+import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=76';
+import { isReadableReceipt } from './recognize.js?v=76';
 import {
   computeReceiptReviewSummary,
   computeSummary,
@@ -101,7 +101,7 @@ import {
   renderReceiptReviewList,
   renderStorePickerList,
   toISODate
-} from './ui.js?v=75';
+} from './ui.js?v=76';
 
 // --- App State ---
 const state = {
@@ -455,6 +455,14 @@ function animateEuroValue(el, fromVal, toVal) {
 }
 
 // --- Launch Screen (immer aktiv; bei Animationen = Aus komplett statisch ohne jede Animation) ---
+/** Erst starten, wenn das Handy wirklich zeichnet: Beim Kaltstart liefe die Animation sonst unsichtbar ab. */
+function whenVisible(start) {
+  let started = false;
+  const once = () => { if (!started) { started = true; start(); } };
+  requestAnimationFrame(() => requestAnimationFrame(once));
+  setTimeout(once, 2000);
+}
+
 function playLaunchScreen() {
   const settings = getSettings();
   const level = resolveMotionLevel(settings.motion);
@@ -471,7 +479,7 @@ function playLaunchScreen() {
       screen.classList.add('hidden');
     };
     screen.addEventListener('pointerdown', hideNow, { once: true });
-    setTimeout(hideNow, 1800);
+    whenVisible(() => { screen.classList.add('laeuft'); setTimeout(hideNow, 1800); });
     return;
   }
 
@@ -489,7 +497,7 @@ function playLaunchScreen() {
   };
 
   screen.addEventListener('pointerdown', dismiss, { once: true });
-  setTimeout(dismiss, 3000);
+  whenVisible(() => { screen.classList.add('laeuft'); setTimeout(dismiss, 3000); });
 }
 
 // --- Toast (mit optionalem Rückgängig-Knopf) ---
@@ -4041,7 +4049,7 @@ function init() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) catchUpWaiting(); });
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=75').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=76').catch(() => {});
   }
 }
 

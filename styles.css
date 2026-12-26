@@ -3925,11 +3925,12 @@ body:has(.postit-overlay:not(.hidden)) .toast { bottom: calc(var(--safe-bottom) 
 .laesst-los .view.active { transition: transform 0.25s var(--ease-glide); }
 :root[data-gezogen] .launch-screen { display: none; }
 
-/* Startbild: Erst steht da „Skontio“. Dann kippt das i zum Schrägstrich, sein Punkt und das o werden die Augen,
-   und die schauen den Namen an. Das erste Bild ist dasselbe wie in assets/start und den App-Startbildern. */
+/* Startbild: Die Buchstaben springen herein, bis da „Skontio“ steht. Dann kippt das i zum Schrägstrich, sein Punkt und das o werden die Augen,
+   und die schauen den Namen an. Davor zeigt das Handy assets/start bzw. das App-Startbild: nur die Farbe, ohne Logo. */
 .launch-screen { background: #fbd35a; color: #1b1a17; }
 .launch-mark { display: flex; width: min(66vw, 300px); }
 .launch-mark svg { display: block; min-width: 0; overflow: visible; }
+.launch-screen:not(.laeuft) .launch-mark { visibility: hidden; }
 .launch-mark .wort { flex: 282.2; }
 .launch-mark .zeichen { flex: 97; }
 .brand-logo { display: block; height: 34px; width: auto; }
@@ -3937,7 +3938,7 @@ body:has(.postit-overlay:not(.hidden)) .toast { bottom: calc(var(--safe-bottom) 
 .launch-mark .strich { transform: rotate(22.07deg); }
 .launch-mark .blick { transform-origin: 48px -38px; }
 .launch-mark .pupille { transform-box: fill-box; transform-origin: center; }
-@keyframes start-hops { 40% { transform: translateY(-9px) scale(0.97, 1.05); } 75% { transform: scale(1.04, 0.95); } }
+@keyframes start-rein { from { opacity: 0; transform: translateY(14px) scale(0.3); } 30% { opacity: 1; } 55% { transform: translateY(-9px) scale(0.97, 1.06); } 80% { transform: scale(1.04, 0.95); } }
 @keyframes start-strich {
   from { transform: translate(-27px, 10px) rotate(5deg); x: -11px; y: -27px; width: 22px; height: 54px; rx: 2px; }
   60% { transform: rotate(30deg); }
@@ -3952,19 +3953,20 @@ body:has(.postit-overlay:not(.hidden)) .toast { bottom: calc(var(--safe-bottom) 
   from { transform: translate(-7px, -3px); r: 19px; stroke-width: 20px; }
   60% { transform: translate(4px, 1px); }
 }
-@keyframes start-pupille { from { transform: scale(0); } 70% { transform: scale(1.25); } }
+@keyframes start-pupille { from { opacity: 0; transform: scale(0.2); } 30% { opacity: 1; } 70% { transform: scale(1.25); } }
 @keyframes start-blick {
   0%, 18% { transform: translate(4px, 0.5px); }
   30%, 58% { transform: none; }
   64% { transform: scaleY(0.1); }
   70%, 100% { transform: none; }
 }
-:root:not([data-motion="off"]) .launch-mark .b { animation: start-hops 0.36s calc(0.62s + var(--i) * 0.07s) ease-in-out backwards; }
-:root:not([data-motion="off"]) .launch-mark .strich { animation: start-strich 0.55s 1s var(--ease-glide) backwards; }
-:root:not([data-motion="off"]) .launch-mark .punkt { animation: start-punkt 0.55s 1.04s var(--ease-glide) backwards; }
-:root:not([data-motion="off"]) .launch-mark .ring { animation: start-ring 0.5s 1.08s var(--ease-glide) backwards; }
-:root:not([data-motion="off"]) .launch-mark .pupille { animation: start-pupille 0.24s 1.5s ease-out backwards; }
-:root:not([data-motion="off"]) .launch-mark .blick { animation: start-blick 1.3s 1.6s ease-in-out backwards; }
+:root:not([data-motion="off"]) .laeuft .launch-mark .b { animation: start-rein 0.42s calc(var(--i) * 0.07s) ease-out backwards; }
+:root:not([data-motion="off"]) .laeuft .launch-mark .zeichen { transform-origin: 40% 90%; animation: start-rein 0.42s 0.35s ease-out backwards; }
+:root:not([data-motion="off"]) .laeuft .launch-mark .strich { animation: start-strich 0.55s 1s var(--ease-glide) backwards; }
+:root:not([data-motion="off"]) .laeuft .launch-mark .punkt { animation: start-punkt 0.55s 1.04s var(--ease-glide) backwards; }
+:root:not([data-motion="off"]) .laeuft .launch-mark .ring { animation: start-ring 0.5s 1.08s var(--ease-glide) backwards; }
+:root:not([data-motion="off"]) .laeuft .launch-mark .pupille { animation: start-pupille 0.24s 1.5s ease-out backwards; }
+:root:not([data-motion="off"]) .laeuft .launch-mark .blick { animation: start-blick 1.3s 1.6s ease-in-out backwards; }
 @media (prefers-color-scheme: dark) { :root[data-theme="system"] .launch-screen { background: #161512; color: #fbd35a; } }
 :root[data-theme="dark"] .launch-screen { background: #161512; color: #fbd35a; }
 @media (prefers-reduced-motion: reduce) { .launch-mark * { animation: none !important; } }
