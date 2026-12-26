@@ -3,8 +3,10 @@
  * - Was die App druckt (Preise, Menüs, Knöpfe), steht in der Schrift des Handys (--font).
  * - Was ein Mensch schreibt (Einkaufszettel, Titel der Post-its), steht in Handschrift (--hand).
  * - Eine Linie trennt immer zwei echte Zeilen. Es gibt keine Linien als Hintergrundmuster.
- * - Gelb: Summe, wichtigster Knopf, Anteile. Rot: Löschen und Budget überschritten. Grün: gespart.
- * - Ein Radius für Knöpfe und Felder. Nichts ist absichtlich schief.
+ * - Gelb: das Blatt mit der Summe und der wichtigste Knopf. Rot: Löschen und Budget überschritten. Grün: gespart.
+ * - Tintenblau trägt die untere Leiste. Kategorien haben je eine Farbe, überall dieselbe.
+ * - Zwei eigene Formen: das Blatt mit umgeknickter Ecke und der Registerreiter am Rand. Sonst ein Radius.
+ * - Bewegt wird nur, was sich ändert: Ziffern, Anteile, Häkchen, Zeilen, Seiten.
  */
 @font-face {
   font-family: "Playpen Sans";
@@ -3613,3 +3615,116 @@ body:has(.postit-overlay:not(.hidden)) .toast { bottom: calc(var(--safe-bottom) 
 
 /* Das X liegt auf der abgedunkelten Seite: immer hell, auch im dunklen Modus */
 .postit-zu { background: #ffffff; color: #1b2a52; }
+
+/* =========================================================
+   FARBFLÄCHEN, FORMEN, BEWEGUNG
+   ========================================================= */
+:root { --leiste: #1b2a52; --leiste-text: #c5cde2; --leiste-aktiv: #fbd35a; --knick: #dba92c; --knick-groesse: 30px; }
+:root[data-theme="dark"] { --leiste: #181714; --leiste-text: #bdb6a8; --leiste-aktiv: #e9bd4f; --knick: #b98f2c; }
+@media (prefers-color-scheme: dark) { :root[data-theme="system"] { --leiste: #181714; --leiste-text: #bdb6a8; --leiste-aktiv: #e9bd4f; --knick: #b98f2c; } }
+
+/* Das gelbe Blatt: auf die Seite geklebt, über den roten Rand, untere Ecke umgeknickt */
+.rechnung {
+  --label: var(--auf-gelb); --label-2: color-mix(in srgb, var(--auf-gelb) 82%, var(--tag)); --label-3: var(--label-2);
+  --save-text: #14532f; --red-text: #9c0d22; --fill: color-mix(in srgb, var(--auf-gelb) 20%, var(--tag));
+  position: relative; margin: 14px 0 0 -40px; padding: 18px 20px 20px; color: var(--label); background: var(--tag);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--knick-groesse)), calc(100% - var(--knick-groesse)) 100%, 0 100%);
+}
+.rechnung::after { content: ""; position: absolute; right: 0; bottom: 0; width: var(--knick-groesse); height: var(--knick-groesse); background: linear-gradient(135deg, var(--knick) 50%, transparent 50%); }
+.rechnung-summe .marker { margin: 2px 0 6px; padding: 0; font-size: clamp(2.75rem, 15vw, 3.75rem); line-height: 1.05; }
+.rechnung-summe .marker.lange-summe { font-size: clamp(2.25rem, 12vw, 3.25rem); }
+.rechnung .marker::before { display: none; }
+.rechnung .gespart { font-weight: 600; }
+.budget { margin-top: 18px; }
+.budget-track { height: 18px; }
+.budget-track::before { height: 10px; margin-bottom: -10px; border-radius: 0; }
+.budget-fill, .budget-fill.warn { height: 10px; border-radius: 0; background: var(--label); transition: width 0.6s var(--ease-spring); }
+.budget-fill.over { height: 10px; border-radius: 0; background: var(--red-text); }
+.budget-row--sub { padding-right: 24px; }
+
+/* Ziffern rollen wie im Zählwerk */
+.rolle { display: inline-block; height: 1.05em; overflow: hidden; vertical-align: bottom; }
+.rolle > span { display: block; }
+.rolle i { display: block; height: 1.05em; line-height: 1.05; font-style: normal; }
+#stat-saved .rolle, #stat-saved .rolle i { height: 28px; line-height: 28px; }
+
+/* Registerreiter: ragt links aus dem Block */
+.register { position: absolute; left: 0; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 0 9px 9px 0; background: var(--reg); color: #fff; font-size: 1.0625rem; font-weight: 700; line-height: 1; }
+.cat-header .register { left: calc((var(--rand-breite) + 12px) * -1); top: 14px; }
+.cat-header { padding: 11px 0; }
+.cat-name { display: flex; align-items: center; gap: 6px; }
+.cat-name > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cat-pfeil { flex: none; color: var(--label-3); }
+.anteile { display: flex; gap: 2px; height: 22px; margin: 6px 0 10px; }
+.anteile span { flex: 1 1 0; min-width: 4px; }
+.anteile.waechst { animation: waechst 0.6s var(--ease-spring) both; }
+@keyframes waechst { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+
+/* Produkte: Zeile geht bis zum Blattrand, damit der Reiter dort sitzt */
+.product-swipe-row { margin-left: calc((var(--rand-breite) + 12px) * -1); }
+.product-db-card { padding-left: calc(var(--rand-breite) + 12px); background: linear-gradient(var(--rand), var(--rand)) var(--rand-breite) 0 / 1px 100% no-repeat var(--bg); }
+.product-db-card .register { top: 15px; }
+@media (min-width: 700px) {
+  .product-swipe-row { margin: 0; }
+  .product-db-card { padding-left: 48px; background: var(--bg); }
+  .product-db-card .register { border-radius: 9px; }
+}
+
+/* Einkaufszettel: Reiter wie an einem Ordner */
+.zettel-reiter { gap: 4px; align-items: flex-end; margin-left: -12px; margin-bottom: 0; height: 52px; border-bottom: 2px solid var(--label); }
+.reiter { height: 42px; padding: 0 14px; line-height: 42px; border-radius: 9px 9px 0 0; background: var(--fill-2); transition: height 0.18s var(--ease-spring), background-color 0.12s; }
+.reiter::before { inset: -6px 0 0; }
+.reiter[aria-pressed="true"] { height: 48px; line-height: 48px; box-shadow: none; background: var(--tag); color: var(--auf-gelb); }
+.reiter[aria-pressed="true"] small { color: inherit; }
+.reiter-neu { background: none; }
+
+/* Abhaken: Der Stift macht das Häkchen und streicht dann durch */
+[aria-checked="true"] .zettel-text { text-decoration: none; }
+.zettel-text > span { background: linear-gradient(currentColor, currentColor) 0 56% / 0% 2px no-repeat; }
+[aria-checked="true"] .zettel-text > span { background-size: 100% 2px; }
+.gerade-abgehakt .zettel-text > span { animation: durch 0.26s 0.16s ease-out backwards; }
+@keyframes durch { from { background-size: 0% 2px; } }
+.ist-neu { animation: neu 1.1s ease-out; }
+@keyframes neu { from, 35% { background-color: color-mix(in srgb, var(--tag) 70%, transparent); } to { background-color: transparent; } }
+
+/* Untere Leiste und Seitenleiste in Tinte */
+.floating-dock { border-top: 0; background: var(--leiste); }
+.tab { color: var(--leiste-text); }
+.tabbar .tab[aria-current="page"], .tabbar .tab[aria-current="page"] > span { color: var(--leiste-aktiv); }
+.sidebar { background: var(--leiste); border-right: 0; }
+.sidebar .brand-name { color: #fff; }
+.sidebar-item { color: var(--leiste-text); }
+.sidebar-item.active, .sidebar-item[aria-current="page"] { color: var(--leiste-aktiv); }
+.sidebar-indicator { background: rgba(255, 255, 255, 0.1); }
+@media (hover: hover) and (pointer: fine) { .sidebar-item:hover { background: rgba(255, 255, 255, 0.06); } }
+
+/* Drücken: Der Knopf gibt sofort nach */
+.dock-scan-btn, .btn, .reiter, .postit-zu { transition: transform 0.12s ease-out, background-color 0.12s; }
+.dock-scan-btn:active, .btn:active, .postit-zu:active { transform: scale(0.97); opacity: 1; }
+
+/* Hinweis: nicht noch eine gelbe Fläche über dem gelben Blatt */
+.hinweis { margin: 0 0 14px; background: var(--fill-2); color: var(--label); border-radius: var(--radius-md); }
+
+/* Leere Seiten */
+.leer-bild { display: block; margin: 0 0 12px -12px; stroke: var(--auf-gelb); }
+.leer-blatt { fill: var(--tag); stroke: none; }
+.leer-ecke { fill: var(--knick); stroke: none; }
+.zettel-leer { padding: 20px 0 8px; }
+@media (max-width: 380px) { .rechnung { padding-bottom: 34px; } .budget-row--sub { padding-right: 0; } }
+@media (min-width: 900px) { .cat-header .register { border-radius: 9px; } }
+/* Ohne Budget steht „Festlegen“ in der letzten Zeile: Platz für die Ecke lassen */
+.rechnung:has(.ohne-budget) { padding-bottom: 38px; }
+.period-row .btn-today-pill { min-height: 48px; padding: 8px 8px 0; }
+/* Beim Wischen bleiben roter Rand und Reiter liegen, nur Preis und Knopf gehen mit */
+@media (max-width: 699px) {
+  .product-db-card { background-position: calc(var(--rand-breite) - var(--zug, 0px)) 0; transition: transform 0.3s var(--ease-glide), background-position 0.3s var(--ease-glide); }
+}
+.product-db-card .register { transform: translateX(calc(-1 * var(--zug, 0px))); transition: transform 0.3s var(--ease-glide); }
+.is-dragging .product-db-card .register { transition: none; }
+/* Safari malt vom unsichtbaren Häkchen sonst einen Punkt */
+[aria-checked="false"] .haken-strich { visibility: hidden; }
+/* Nach rechts gewischt: Reiter macht Platz für „Bearbeiten“ */
+.product-swipe-row[data-swipe-dir="right"] .register { opacity: 0; }
+.product-swipe-row[data-swipe-dir="right"] .product-db-card { clip-path: inset(0 0 0 46px); }
+/* Lange Beträge: „von …“ rutscht in die nächste Zeile statt abgeschnitten zu werden */
+.budget-row--sub { flex-wrap: wrap; row-gap: 2px; }

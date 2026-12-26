@@ -23,7 +23,7 @@
       if (paper) document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => { meta.content = paper; });
     } catch { /* unlesbare Einstellungen: es bleibt bei Hell */ }
   </script>
-  <link rel="stylesheet" href="./styles.css?v=65" />
+  <link rel="stylesheet" href="./styles.css?v=66" />
   <!-- Fallback-Bibliothek für ältere Browser ohne WASM/BarcodeDetector -->
   <script src="./vendor/html5-qrcode.min.js" defer></script>
 </head>
@@ -223,7 +223,7 @@
             <button type="button" id="btn-shopping-share" class="text-btn hidden">Teilen</button>
           </div>
           <div id="zettel-reiter" class="zettel-reiter" role="group" aria-label="Einkaufszettel wählen"></div>
-          <p id="shopping-empty" class="zettel-leer">Schreib auf, was du brauchst. Was du scannst, hakt Skontio von selbst ab.</p>
+          <div id="shopping-empty" class="zettel-leer"><svg class="leer-bild" viewBox="0 0 104 116" width="104" height="116" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="leer-blatt" d="M12 10h80v72L70 106H12z"/><path class="leer-ecke" d="M92 82H70v24z"/><path d="M30 34h8v8h-8zM30 52h8v8h-8zM30 70h8v8h-8zM46 38h28M46 56h20M46 74h24"/><path d="M31 37l3 4 7-9" stroke-width="3.4"/></svg><span></span></div>
           <ul id="shopping-items" class="zettel-liste"></ul>
           <form id="form-shopping" class="zettel-neu">
             <input type="text" id="shopping-input" placeholder="Was fehlt?" aria-label="Neuer Artikel für den Einkaufszettel" autocomplete="off" enterkeyhint="done" maxlength="80" />
@@ -1098,6 +1098,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=65"></script>
+  <script type="module" src="./js/app.js?v=66"></script>
 </body>
 </html>

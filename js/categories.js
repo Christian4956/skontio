@@ -9,7 +9,7 @@ export const CATEGORIES = [
     id: 'lebensmittel',
     label: 'Lebensmittel',
     icon: 'lebensmittel',
-    color: '#2E7D5B',
+    color: '#288345',
     custom: false,
     subcategories: [
       'obst-gemuese',
@@ -26,7 +26,7 @@ export const CATEGORIES = [
     id: 'drogerie',
     label: 'Drogerie & Haushalt',
     icon: 'drogerie',
-    color: '#4A6E75',
+    color: '#14818F',
     custom: false,
     subcategories: ['drogerie-pflege', 'haushalt-reinigung']
   },
@@ -34,7 +34,7 @@ export const CATEGORIES = [
     id: 'elektronik',
     label: 'Elektronik & Technik',
     icon: 'elektronik',
-    color: '#356293',
+    color: '#2B69C4',
     custom: false,
     subcategories: ['elektronik-zubehoer', 'elektronik-geraete']
   },
@@ -42,7 +42,7 @@ export const CATEGORIES = [
     id: 'kleidung',
     label: 'Kleidung & Schuhe',
     icon: 'kleidung',
-    color: '#8A5174',
+    color: '#BE3F7B',
     custom: false,
     subcategories: ['kleidung-alltag', 'kleidung-schuhe']
   },
@@ -50,7 +50,7 @@ export const CATEGORIES = [
     id: 'wohnen',
     label: 'Wohnen & Baumarkt',
     icon: 'wohnen',
-    color: '#9A653A',
+    color: '#B4602A',
     custom: false,
     subcategories: ['wohnen-einrichtung', 'wohnen-werkzeug', 'wohnen-garten']
   },
@@ -58,7 +58,7 @@ export const CATEGORIES = [
     id: 'mobilitaet',
     label: 'Auto & Mobilität',
     icon: 'mobilitaet',
-    color: '#556084',
+    color: '#55617F',
     custom: false,
     subcategories: ['mobilitaet-tanken', 'mobilitaet-zubehoer']
   },
@@ -66,7 +66,7 @@ export const CATEGORIES = [
     id: 'freizeit',
     label: 'Freizeit & Hobby',
     icon: 'freizeit',
-    color: '#A45256',
+    color: '#CC4636',
     custom: false,
     subcategories: ['freizeit-hobby', 'freizeit-gastro']
   },
@@ -74,7 +74,7 @@ export const CATEGORIES = [
     id: 'medien',
     label: 'Bücher, Musik & Filme',
     icon: 'medien',
-    color: '#5B5A9E',
+    color: '#6A54B8',
     custom: false,
     subcategories: ['medien-buecher', 'medien-musik']
   },
@@ -82,7 +82,7 @@ export const CATEGORIES = [
     id: 'kinder',
     label: 'Baby & Spielzeug',
     icon: 'kinder',
-    color: '#A8622B',
+    color: '#A96500',
     custom: false,
     subcategories: ['kinder-baby', 'kinder-spielzeug']
   },
@@ -90,7 +90,7 @@ export const CATEGORIES = [
     id: 'tier',
     label: 'Haustier',
     icon: 'tier',
-    color: '#6B6A2E',
+    color: '#74721C',
     custom: false,
     subcategories: ['tier-futter', 'tier-zubehoer']
   },
@@ -98,7 +98,7 @@ export const CATEGORIES = [
     id: 'gesundheit',
     label: 'Gesundheit & Apotheke',
     icon: 'gesundheit',
-    color: '#2B7A78',
+    color: '#0E8068',
     custom: false,
     subcategories: ['gesundheit-medikamente', 'gesundheit-vitamine']
   },
@@ -106,7 +106,7 @@ export const CATEGORIES = [
     id: 'buero',
     label: 'Büro, Schule & Geschenke',
     icon: 'buero',
-    color: '#4F6B8A',
+    color: '#4675A3',
     custom: false,
     subcategories: ['buero-schreibwaren', 'buero-geschenke']
   },
@@ -132,40 +132,40 @@ export const SUBCATEGORIES = [
   { id: 'snacks', parentId: 'lebensmittel', label: 'Snacks & Süßes', icon: 'snacks', color: '#B0467A', custom: false },
 
   // Drogerie & Haushalt
-  { id: 'drogerie-pflege', parentId: 'drogerie', label: 'Körperpflege & Hygiene', icon: 'drogerie', color: '#4A6E75', custom: false },
-  { id: 'haushalt-reinigung', parentId: 'drogerie', label: 'Haushalt & Reinigung', icon: 'drogerie', color: '#4A6E75', custom: false },
+  { id: 'drogerie-pflege', parentId: 'drogerie', label: 'Körperpflege & Hygiene', icon: 'drogerie', color: '#14818F', custom: false },
+  { id: 'haushalt-reinigung', parentId: 'drogerie', label: 'Haushalt & Reinigung', icon: 'drogerie', color: '#14818F', custom: false },
 
   // Elektronik & Technik
-  { id: 'elektronik-zubehoer', parentId: 'elektronik', label: 'Kabel & Zubehör', icon: 'elektronik', color: '#356293', custom: false },
-  { id: 'elektronik-geraete', parentId: 'elektronik', label: 'Geräte & Technik', icon: 'elektronik', color: '#356293', custom: false },
+  { id: 'elektronik-zubehoer', parentId: 'elektronik', label: 'Kabel & Zubehör', icon: 'elektronik', color: '#2B69C4', custom: false },
+  { id: 'elektronik-geraete', parentId: 'elektronik', label: 'Geräte & Technik', icon: 'elektronik', color: '#2B69C4', custom: false },
 
   // Kleidung & Schuhe
-  { id: 'kleidung-alltag', parentId: 'kleidung', label: 'Bekleidung & Alltag', icon: 'kleidung', color: '#8A5174', custom: false },
-  { id: 'kleidung-schuhe', parentId: 'kleidung', label: 'Schuhe', icon: 'kleidung', color: '#8A5174', custom: false },
+  { id: 'kleidung-alltag', parentId: 'kleidung', label: 'Bekleidung & Alltag', icon: 'kleidung', color: '#BE3F7B', custom: false },
+  { id: 'kleidung-schuhe', parentId: 'kleidung', label: 'Schuhe', icon: 'kleidung', color: '#BE3F7B', custom: false },
 
   // Wohnen & Baumarkt
-  { id: 'wohnen-einrichtung', parentId: 'wohnen', label: 'Einrichtung & Deko', icon: 'wohnen', color: '#9A653A', custom: false },
-  { id: 'wohnen-werkzeug', parentId: 'wohnen', label: 'Baumarkt & Werkzeug', icon: 'wohnen', color: '#9A653A', custom: false },
-  { id: 'wohnen-garten', parentId: 'wohnen', label: 'Garten & Pflanzen', icon: 'wohnen', color: '#9A653A', custom: false },
+  { id: 'wohnen-einrichtung', parentId: 'wohnen', label: 'Einrichtung & Deko', icon: 'wohnen', color: '#B4602A', custom: false },
+  { id: 'wohnen-werkzeug', parentId: 'wohnen', label: 'Baumarkt & Werkzeug', icon: 'wohnen', color: '#B4602A', custom: false },
+  { id: 'wohnen-garten', parentId: 'wohnen', label: 'Garten & Pflanzen', icon: 'wohnen', color: '#B4602A', custom: false },
 
   // Auto & Mobilität
-  { id: 'mobilitaet-tanken', parentId: 'mobilitaet', label: 'Tanken & Laden', icon: 'mobilitaet', color: '#556084', custom: false },
-  { id: 'mobilitaet-zubehoer', parentId: 'mobilitaet', label: 'Auto, ÖPNV & Zubehör', icon: 'mobilitaet', color: '#556084', custom: false },
+  { id: 'mobilitaet-tanken', parentId: 'mobilitaet', label: 'Tanken & Laden', icon: 'mobilitaet', color: '#55617F', custom: false },
+  { id: 'mobilitaet-zubehoer', parentId: 'mobilitaet', label: 'Auto, ÖPNV & Zubehör', icon: 'mobilitaet', color: '#55617F', custom: false },
 
   // Freizeit & Hobby
-  { id: 'freizeit-hobby', parentId: 'freizeit', label: 'Hobby, Sport & Kultur', icon: 'freizeit', color: '#A45256', custom: false },
-  { id: 'freizeit-gastro', parentId: 'freizeit', label: 'Café & Gastronomie', icon: 'freizeit', color: '#A45256', custom: false },
+  { id: 'freizeit-hobby', parentId: 'freizeit', label: 'Hobby, Sport & Kultur', icon: 'freizeit', color: '#CC4636', custom: false },
+  { id: 'freizeit-gastro', parentId: 'freizeit', label: 'Café & Gastronomie', icon: 'freizeit', color: '#CC4636', custom: false },
 
-  { id: 'medien-buecher', parentId: 'medien', label: 'Bücher & Zeitschriften', icon: 'medien', color: '#5B5A9E', custom: false },
-  { id: 'medien-musik', parentId: 'medien', label: 'Musik, Filme & Games', icon: 'medien', color: '#5B5A9E', custom: false },
-  { id: 'kinder-baby', parentId: 'kinder', label: 'Baby', icon: 'kinder', color: '#A8622B', custom: false },
-  { id: 'kinder-spielzeug', parentId: 'kinder', label: 'Spielzeug', icon: 'kinder', color: '#A8622B', custom: false },
-  { id: 'tier-futter', parentId: 'tier', label: 'Futter', icon: 'tier', color: '#6B6A2E', custom: false },
-  { id: 'tier-zubehoer', parentId: 'tier', label: 'Streu & Zubehör', icon: 'tier', color: '#6B6A2E', custom: false },
-  { id: 'gesundheit-medikamente', parentId: 'gesundheit', label: 'Medikamente', icon: 'gesundheit', color: '#2B7A78', custom: false },
-  { id: 'gesundheit-vitamine', parentId: 'gesundheit', label: 'Vitamine & Verbandszeug', icon: 'gesundheit', color: '#2B7A78', custom: false },
-  { id: 'buero-schreibwaren', parentId: 'buero', label: 'Schreibwaren', icon: 'buero', color: '#4F6B8A', custom: false },
-  { id: 'buero-geschenke', parentId: 'buero', label: 'Karten & Geschenke', icon: 'buero', color: '#4F6B8A', custom: false }
+  { id: 'medien-buecher', parentId: 'medien', label: 'Bücher & Zeitschriften', icon: 'medien', color: '#6A54B8', custom: false },
+  { id: 'medien-musik', parentId: 'medien', label: 'Musik, Filme & Games', icon: 'medien', color: '#6A54B8', custom: false },
+  { id: 'kinder-baby', parentId: 'kinder', label: 'Baby', icon: 'kinder', color: '#A96500', custom: false },
+  { id: 'kinder-spielzeug', parentId: 'kinder', label: 'Spielzeug', icon: 'kinder', color: '#A96500', custom: false },
+  { id: 'tier-futter', parentId: 'tier', label: 'Futter', icon: 'tier', color: '#74721C', custom: false },
+  { id: 'tier-zubehoer', parentId: 'tier', label: 'Streu & Zubehör', icon: 'tier', color: '#74721C', custom: false },
+  { id: 'gesundheit-medikamente', parentId: 'gesundheit', label: 'Medikamente', icon: 'gesundheit', color: '#0E8068', custom: false },
+  { id: 'gesundheit-vitamine', parentId: 'gesundheit', label: 'Vitamine & Verbandszeug', icon: 'gesundheit', color: '#0E8068', custom: false },
+  { id: 'buero-schreibwaren', parentId: 'buero', label: 'Schreibwaren', icon: 'buero', color: '#4675A3', custom: false },
+  { id: 'buero-geschenke', parentId: 'buero', label: 'Karten & Geschenke', icon: 'buero', color: '#4675A3', custom: false }
 ];
 
 export const CUSTOM_CATEGORY_COLORS = [

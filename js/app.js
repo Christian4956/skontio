@@ -1,6 +1,6 @@
-import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=65';
-import { initNotice } from './notice.js?v=65';
-import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=65';
+import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=66';
+import { initNotice } from './notice.js?v=66';
+import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=66';
 import {
   CATEGORIES,
   CUSTOM_CATEGORY_COLORS,
@@ -15,7 +15,7 @@ import {
   resolveCategoryHierarchy,
   restoreCustomCategory,
   restoreCustomSubcategory
-} from './categories.js?v=65';
+} from './categories.js?v=66';
 import {
   calcFromFinalPrice,
   calcFromPercent,
@@ -25,7 +25,7 @@ import {
   parseDecimal,
   roundMoney,
   roundPercent
-} from './calculator.js?v=65';
+} from './calculator.js?v=66';
 import {
   addCustomStore,
   setProductPrices,
@@ -57,13 +57,13 @@ import {
   saveSettings,
   toggleFavoriteStore,
   upsertProduct
-} from './db.js?v=65';
-import { renderIcon } from './icons.js?v=65';
-import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=65';
-import { initShopping, tickOffPurchased } from './shopping.js?v=65';
-import { chainLabel, storesForProduct } from './housebrands.js?v=65';
-import { groupStores } from './stores.js?v=65';
-import { catchUp, placeholderName, waitFor, waitingBarcodes } from './nachholen.js?v=65';
+} from './db.js?v=66';
+import { renderIcon } from './icons.js?v=66';
+import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=66';
+import { initShopping, tickOffPurchased } from './shopping.js?v=66';
+import { chainLabel, storesForProduct } from './housebrands.js?v=66';
+import { groupStores } from './stores.js?v=66';
+import { catchUp, placeholderName, waitFor, waitingBarcodes } from './nachholen.js?v=66';
 import {
   animateStretchBubble,
   closeModalToOrigin,
@@ -72,12 +72,12 @@ import {
   pulsePop,
   resolveMotionLevel,
   swapDateLabel
-} from './motion.js?v=65';
-import { closePostit, openPostit } from './postit.js?v=65';
-import { lookupBarcode } from './openfoodfacts.js?v=65';
-import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=65';
-import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=65';
-import { isReadableReceipt } from './recognize.js?v=65';
+} from './motion.js?v=66';
+import { closePostit, openPostit } from './postit.js?v=66';
+import { lookupBarcode } from './openfoodfacts.js?v=66';
+import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=66';
+import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=66';
+import { isReadableReceipt } from './recognize.js?v=66';
 import {
   computeReceiptReviewSummary,
   computeSummary,
@@ -95,7 +95,7 @@ import {
   renderReceiptReviewList,
   renderStorePickerList,
   toISODate
-} from './ui.js?v=65';
+} from './ui.js?v=66';
 
 // --- App State ---
 const state = {
@@ -400,8 +400,10 @@ function applyPreferences(settings = getSettings()) {
 const activeNumberAnims = new WeakMap();
 
 function animateEuroValue(el, fromVal, toVal) {
-  const prevRaf = activeNumberAnims.get(el);
-  if (prevRaf) cancelAnimationFrame(prevRaf);
+  // Zwischendurch neu gezeichnet, Zahl aber gleich: die laufende Rolle zu Ende bringen
+  if (activeNumberAnims.has(el) && Math.abs(toVal - fromVal) < 0.01) return;
+  activeNumberAnims.get(el)?.cancel();
+  activeNumberAnims.delete(el);
 
   const level = resolveMotionLevel(getMotionSetting());
   if (level === 'off' || Math.abs(toVal - fromVal) < 0.01) {
@@ -409,20 +411,40 @@ function animateEuroValue(el, fromVal, toVal) {
     return;
   }
 
-  const duration = level === 'strong' ? 420 : 240;
-  const start = performance.now();
-  const step = (now) => {
-    const t = Math.min(1, (now - start) / duration);
-    const eased = 1 - Math.pow(1 - t, 3);
-    const val = fromVal + (toVal - fromVal) * eased;
-    el.textContent = formatEuro(t < 1 ? val : toVal);
-    if (t < 1) {
-      activeNumberAnims.set(el, requestAnimationFrame(step));
-    } else {
-      activeNumberAnims.delete(el);
+  // Wie ein Zählwerk: Nur geänderte Ziffern rollen, bei mehr nach oben, bei weniger nach unten
+  const target = formatEuro(toVal);
+  const before = formatEuro(fromVal).padStart(target.length, ' ').slice(-target.length);
+  const up = toVal > fromVal;
+  const rolls = [];
+  el.textContent = '';
+  [...target].forEach((char, i) => {
+    const slot = document.createElement('span');
+    el.append(slot);
+    const to = Number(char);
+    const from = /\d/.test(before[i]) ? Number(before[i]) : 0;
+    if (!/\d/.test(char) || from === to) {
+      slot.textContent = char;
+      return;
     }
-  };
-  activeNumberAnims.set(el, requestAnimationFrame(step));
+    const digits = [from];
+    while (digits.at(-1) !== to) digits.push((digits.at(-1) + (up ? 1 : 9)) % 10);
+    if (!up) digits.reverse();
+    slot.className = 'rolle';
+    slot.innerHTML = `<span>${digits.map((d) => `<i>${d}</i>`).join('')}</span>`;
+    const away = `translateY(${-100 * (digits.length - 1) / digits.length}%)`;
+    rolls.push({ strip: slot.firstChild, frames: up ? ['none', away] : [away, 'none'] });
+  });
+  const anims = rolls.map(({ strip, frames }, i) => strip.animate(
+    { transform: frames },
+    { duration: 520, delay: i * 45, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' }
+  ));
+  const run = { cancel: () => anims.forEach((a) => a.cancel()) };
+  activeNumberAnims.set(el, run);
+  Promise.all(anims.map((a) => a.finished)).then(() => {
+    if (activeNumberAnims.get(el) !== run) return;
+    activeNumberAnims.delete(el);
+    el.textContent = target;
+  }).catch(() => { /* von einer neueren Zahl abgelöst */ });
 }
 
 // --- Launch Screen (immer aktiv; bei Animationen = Aus komplett statisch ohne jede Animation) ---
@@ -676,7 +698,6 @@ function renderDashboard({ animate = false, labelTransition = null } = {}) {
     container: els.breakdownContainer,
     entries: filtered,
     openCategories: state.openCategories,
-    totalSpent: summary.spent,
     groupBy: state.breakdownMode
   });
 
@@ -2136,6 +2157,16 @@ function setActiveTab(target) {
     section.classList.toggle('active', key === target);
   });
   document.getElementById('app-main').scrollTop = 0;
+  // Der Inhalt kommt von der Seite, zu der man blättert. Das Papier selbst bleibt liegen.
+  if (resolveMotionLevel(motion) !== 'off') {
+    const side = Number(tabIdxMap[target]) > Number(tabIdxMap[prevTab]) ? 1 : -1;
+    for (const part of els.views[target].children) {
+      part.animate(
+        [{ transform: `translateX(${side * 36}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }],
+        { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+      );
+    }
+  }
 
   if (els.toolbarTitle) {
     els.toolbarTitle.textContent = titleMap[target] || 'Ausgaben';
@@ -3908,7 +3939,7 @@ function init() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) catchUpWaiting(); });
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=65').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=66').catch(() => {});
   }
 }
 

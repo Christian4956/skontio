@@ -1,14 +1,14 @@
 /** Einkaufszettel: aufschreiben, abhaken, beim Scannen von selbst abhaken. */
 
-import { formatEuro, roundMoney } from './calculator.js?v=65';
-import { SUBCATEGORIES, detectCategory } from './categories.js?v=65';
+import { formatEuro, roundMoney } from './calculator.js?v=66';
+import { SUBCATEGORIES, detectCategory } from './categories.js?v=66';
 import {
   addShoppingList, generateId, getAllStores, getEntries, getProductsList, getShoppingList,
   getShoppingLists, saveShoppingList, saveShoppingLists
-} from './db.js?v=65';
-import { storesForProduct } from './housebrands.js?v=65';
-import { groupStores } from './stores.js?v=65';
-import { escapeHtml } from './ui.js?v=65';
+} from './db.js?v=66';
+import { storesForProduct } from './housebrands.js?v=66';
+import { groupStores } from './stores.js?v=66';
+import { escapeHtml } from './ui.js?v=66';
 
 const MAX_SUGGESTIONS = 5;
 const MAX_RESULTS = 20;
@@ -203,7 +203,7 @@ export function initShopping({ showToast, openNote, closeNote }) {
         <li>
           <button type="button" class="zettel-row" role="checkbox" aria-checked="${item.done}" data-tick="${escapeHtml(item.id)}">
             <span class="haken" aria-hidden="true"><svg viewBox="0 0 28 28" width="28" height="28" fill="none" stroke-linecap="round" stroke-linejoin="round"><path class="haken-box" d="M5 6.5 22 5.6l.7 16.8L5.7 23z"/><path class="haken-strich" pathLength="1" d="M8.5 13.5l5 6L25 3"/></svg></span>
-            <span class="zettel-text">${escapeHtml(item.text)}</span>
+            <span class="zettel-text"><span>${escapeHtml(item.text)}</span></span>
             ${price != null ? `<span class="zettel-preis">${formatEuro(price)}</span>` : ''}
           </button>
         </li>`;
@@ -211,7 +211,7 @@ export function initShopping({ showToast, openNote, closeNote }) {
 
     const doneCount = list.filter((it) => it.done).length;
     emptyEl.classList.toggle('hidden', list.length > 0);
-    emptyEl.textContent = listId
+    emptyEl.querySelector('span').textContent = listId
       ? `Schreib auf, was du ${storeId ? `bei ${listName} brauchst` : `für „${listName}“ brauchst`}.`
       : 'Schreib auf, was du brauchst. Was du scannst, hakt Skontio von selbst ab.';
     removeBtn.classList.toggle('hidden', !listId);
@@ -243,6 +243,19 @@ export function initShopping({ showToast, openNote, closeNote }) {
       </button>`).join('');
   }
 
+  /** Zeichnet neu und lässt die Zeilen an ihren neuen Platz rutschen, eine neue wird kurz gelb. */
+  function renderMoved(newId = '') {
+    const rows = () => [...itemsEl.querySelectorAll('[data-tick]')];
+    const before = new Map(rows().map((r) => [r.dataset.tick, r.getBoundingClientRect().top]));
+    render();
+    if (document.documentElement.dataset.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    for (const row of rows()) {
+      const shift = (before.get(row.dataset.tick) ?? NaN) - row.getBoundingClientRect().top;
+      if (shift) row.animate([{ transform: `translateY(${shift}px)` }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+      if (row.dataset.tick === newId) row.classList.add('ist-neu');
+    }
+  }
+
   function add(text) {
     const clean = text.trim().slice(0, 80);
     if (!clean) return;
@@ -250,16 +263,18 @@ export function initShopping({ showToast, openNote, closeNote }) {
     const all = lists();
     const listId = active().id;
     const known = list.find((it) => listOf(it, all) === listId && it.text.toLowerCase() === clean.toLowerCase());
+    let newId = '';
     if (known) known.done = false;
     else {
+      newId = generateId();
       const place = shelf(clean);
       const at = list.findIndex((it) => listOf(it, all) === listId && shelf(it.text) > place);
-      list.splice(at < 0 ? list.length : at, 0, { id: generateId(), text: clean, done: false, listId });
+      list.splice(at < 0 ? list.length : at, 0, { id: newId, text: clean, done: false, listId });
     }
     saveShoppingList(list);
     input.value = '';
     searchInput.value = '';
-    render();
+    renderMoved(newId);
   }
 
   $('form-shopping').addEventListener('submit', (e) => {
@@ -293,7 +308,7 @@ export function initShopping({ showToast, openNote, closeNote }) {
     const before = getShoppingList();
     const done = new Set(itemsOn(active().id).filter((it) => it.done).map((it) => it.id));
     saveShoppingList(before.filter((it) => !done.has(it.id)));
-    render();
+    renderMoved();
     showToast('Abgehakte entfernt', {
       actionLabel: 'Rückgängig',
       onAction: () => {
