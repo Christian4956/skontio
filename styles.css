@@ -208,6 +208,11 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+html,
+body {
+  touch-action: pan-x pan-y;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
   font-size: 100%;
@@ -2892,3 +2897,6 @@ button {
   .sheet-nav-title { font-size: var(--text-callout); font-stretch: 80%; }
 }
 #modal-coffee button[aria-label], #modal-feedback button[aria-label] { border: 0; border-radius: 6px; background: var(--fill-2); }
+
+/* Unter 16px zoomt das iPhone beim Antippen in das Feld */
+#entry-qty, .receipt-mini-field .field, .receipt-item-cats .field, .receipt-final-input { font-size: 1rem; }

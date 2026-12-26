@@ -1,5 +1,5 @@
-import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=42';
-import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=42';
+import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=43';
+import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=43';
 import {
   CATEGORIES,
   CUSTOM_CATEGORY_COLORS,
@@ -14,7 +14,7 @@ import {
   resolveCategoryHierarchy,
   restoreCustomCategory,
   restoreCustomSubcategory
-} from './categories.js?v=42';
+} from './categories.js?v=43';
 import {
   calcFromFinalPrice,
   calcFromPercent,
@@ -24,7 +24,7 @@ import {
   parseDecimal,
   roundMoney,
   roundPercent
-} from './calculator.js?v=42';
+} from './calculator.js?v=43';
 import {
   addCustomStore,
   clearAllEntries,
@@ -50,8 +50,8 @@ import {
   saveSettings,
   toggleFavoriteStore,
   upsertProduct
-} from './db.js?v=42';
-import { renderIcon } from './icons.js?v=42';
+} from './db.js?v=43';
+import { renderIcon } from './icons.js?v=43';
 import {
   animateNavIcon,
   animateStretchBubble,
@@ -62,11 +62,11 @@ import {
   pulsePop,
   resolveMotionLevel,
   swapDateLabel
-} from './motion.js?v=42';
-import { lookupBarcode } from './openfoodfacts.js?v=42';
-import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=42';
-import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=42';
-import { isReadableReceipt } from './recognize.js?v=42';
+} from './motion.js?v=43';
+import { lookupBarcode } from './openfoodfacts.js?v=43';
+import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=43';
+import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=43';
+import { isReadableReceipt } from './recognize.js?v=43';
 import {
   computeReceiptReviewSummary,
   computeSummary,
@@ -85,7 +85,7 @@ import {
   writePriceTag,
   renderStorePickerList,
   toISODate
-} from './ui.js?v=42';
+} from './ui.js?v=43';
 
 // --- App State ---
 const state = {
@@ -3247,7 +3247,16 @@ function initPlatformAdaptation() {
 }
 
 // --- Bootstrap ---
+// iPhones beachten das Zoom-Verbot im Viewport nicht immer
+function preventPageZoom() {
+  const stop = (e) => { if (e.cancelable) e.preventDefault(); };
+  document.addEventListener('gesturestart', stop, { passive: false });
+  document.addEventListener('gesturechange', stop, { passive: false });
+  document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) stop(e); }, { passive: false });
+}
+
 function init() {
+  preventPageZoom();
   initPlatformAdaptation();
   initErrorCapture();
   applyPreferences();
@@ -3259,7 +3268,7 @@ function init() {
   maybeTriggerPeriodicSupportPopup({ reason: 'launch' });
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=42').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=43').catch(() => {});
   }
 }
 
