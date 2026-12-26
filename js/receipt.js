@@ -249,6 +249,9 @@ export async function preprocessReceiptImage(fileOrBlob, options = {}) {
       }
     }
 
+    // Bei wenig Schrift auf hellem Papier liegt auch das 2. Perzentil auf dem Papier.
+    // Ohne Mindestabstand würde das Papier selbst schwarz gerechnet.
+    minVal = Math.max(0, Math.min(minVal, maxVal - 80));
     const range = Math.max(12, maxVal - minVal);
     const stretched = new Uint8Array(count);
     const stretchedHist = new Uint32Array(256);
