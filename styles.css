@@ -3254,3 +3254,13 @@ button {
   .view.active { padding-bottom: calc(178px + var(--safe-bottom)); }
   .toast { bottom: calc(150px + var(--safe-bottom)); }
 }
+
+/* iPhone-App vom Homebildschirm: iOS macht alles unter der Uhrzeit bis etwa 30px
+   in die Seite hinein unscharf. safe-area-inset-top ist dort 0, der normale Streifen
+   also unsichtbar. Dieser ist fest, deckend und volle Breite: Damit schaltet iOS den
+   Effekt ab, und in der Zone liegt ohnehin nur leeres Papier. */
+:root[data-platform="ios"][data-homescreen] .status-cover {
+  position: fixed;
+  height: calc(var(--safe-top) + 32px);
+  background: var(--bg);
+}
