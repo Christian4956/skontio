@@ -2880,7 +2880,6 @@ button {
    ========================================================= */
 .launch-screen { position: fixed; inset: 0; z-index: 120; display: flex; align-items: center; justify-content: center; background: var(--bg); transition: opacity 0.2s ease; }
 .launch-screen.is-leaving { opacity: 0; pointer-events: none; }
-.launch-mark img { display: block; border-radius: 20px; }
 .status-cover { position: absolute; top: 0; left: 0; right: 0; z-index: 19; height: max(var(--safe-top), 12px); background: var(--bg); pointer-events: none; }
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -3869,3 +3868,28 @@ body:has(.postit-overlay:not(.hidden)) .toast { bottom: calc(var(--safe-bottom) 
 .toolbar #btn-header-scan { background: var(--tag); color: var(--auf-gelb); }
 .currency-input::placeholder { font-weight: 400; }
 .pack-pick-item input[type="checkbox"], .receipt-item-card input[type="checkbox"] { accent-color: var(--label); }
+
+/* Oben nach unten ziehen: Der Kreis schließt sich, beim Loslassen lädt die App neu (js/ziehen.js) */
+.ziehen { position: absolute; z-index: 1; left: 0; right: 0; top: calc(var(--oben) - 16px); height: 56px; display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--label-2); font-size: 1rem; opacity: 0; visibility: hidden; pointer-events: none; }
+.wird-gezogen .ziehen { visibility: visible; opacity: var(--ziehen-anteil, 0); }
+.ziehen path { stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--ziehen-anteil, 0)); }
+.ziehen.ist-bereit, .ziehen.laedt { color: var(--label); }
+.ziehen.laedt svg { animation: spin 0.7s linear infinite; }
+.wird-gezogen .view.active:not(.erster-start) { transform: translate3d(0, var(--ziehen, 0px), 0); }
+.laesst-los .view.active { transition: transform 0.25s var(--ease-glide); }
+:root[data-gezogen] .launch-screen { display: none; }
+
+/* Startbild: Erst steht das Prozentzeichen da, dann schiebt sich der Name heraus */
+.launch-screen { background: #fbd35a; color: #1b1a17; }
+.launch-mark { display: flex; width: min(66vw, 300px); }
+.launch-mark svg { display: block; min-width: 0; }
+.launch-mark .wort { flex: 260.1; }
+.launch-mark .zeichen { flex: 97; }
+.brand-logo { display: block; height: 30px; width: auto; }
+@keyframes start-mitte { from { transform: translateX(-36.42%); } }
+@keyframes start-name { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
+:root:not([data-motion="off"]) .launch-mark { animation: start-mitte 0.45s 0.2s var(--ease-glide) backwards; }
+:root:not([data-motion="off"]) .launch-mark .wort { animation: start-name 0.45s 0.2s var(--ease-glide) backwards; }
+@media (prefers-color-scheme: dark) { :root[data-theme="system"] .launch-screen { background: #161512; color: #fbd35a; } }
+:root[data-theme="dark"] .launch-screen { background: #161512; color: #fbd35a; }
+@media (prefers-reduced-motion: reduce) { .launch-mark, .launch-mark .wort { animation: none !important; } }

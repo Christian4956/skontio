@@ -1,6 +1,7 @@
-import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=67';
-import { initNotice } from './notice.js?v=67';
-import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=67';
+import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=68';
+import { initNotice } from './notice.js?v=68';
+import { initPullToReload } from './ziehen.js?v=68';
+import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=68';
 import {
   CATEGORIES,
   CUSTOM_CATEGORY_COLORS,
@@ -15,7 +16,7 @@ import {
   resolveCategoryHierarchy,
   restoreCustomCategory,
   restoreCustomSubcategory
-} from './categories.js?v=67';
+} from './categories.js?v=68';
 import {
   calcFromFinalPrice,
   calcFromPercent,
@@ -25,7 +26,7 @@ import {
   parseDecimal,
   roundMoney,
   roundPercent
-} from './calculator.js?v=67';
+} from './calculator.js?v=68';
 import {
   addCustomStore,
   setProductPrices,
@@ -57,13 +58,13 @@ import {
   saveSettings,
   toggleFavoriteStore,
   upsertProduct
-} from './db.js?v=67';
-import { renderIcon } from './icons.js?v=67';
-import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=67';
-import { initShopping, tickOffPurchased } from './shopping.js?v=67';
-import { chainLabel, storesForProduct } from './housebrands.js?v=67';
-import { groupStores } from './stores.js?v=67';
-import { catchUp, placeholderName, waitFor, waitingBarcodes } from './nachholen.js?v=67';
+} from './db.js?v=68';
+import { renderIcon } from './icons.js?v=68';
+import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=68';
+import { initShopping, tickOffPurchased } from './shopping.js?v=68';
+import { chainLabel, storesForProduct } from './housebrands.js?v=68';
+import { groupStores } from './stores.js?v=68';
+import { catchUp, placeholderName, waitFor, waitingBarcodes } from './nachholen.js?v=68';
 import {
   animateStretchBubble,
   closeModalToOrigin,
@@ -72,12 +73,12 @@ import {
   pulsePop,
   resolveMotionLevel,
   swapDateLabel
-} from './motion.js?v=67';
-import { closePostit, openPostit } from './postit.js?v=67';
-import { lookupBarcode } from './openfoodfacts.js?v=67';
-import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=67';
-import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=67';
-import { isReadableReceipt } from './recognize.js?v=67';
+} from './motion.js?v=68';
+import { closePostit, openPostit } from './postit.js?v=68';
+import { lookupBarcode } from './openfoodfacts.js?v=68';
+import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=68';
+import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=68';
+import { isReadableReceipt } from './recognize.js?v=68';
 import {
   computeReceiptReviewSummary,
   computeSummary,
@@ -95,7 +96,7 @@ import {
   renderReceiptReviewList,
   renderStorePickerList,
   toISODate
-} from './ui.js?v=67';
+} from './ui.js?v=68';
 
 // --- App State ---
 const state = {
@@ -464,7 +465,7 @@ function playLaunchScreen() {
       screen.classList.add('hidden');
     };
     screen.addEventListener('pointerdown', hideNow, { once: true });
-    setTimeout(hideNow, 380);
+    setTimeout(hideNow, 700);
     return;
   }
 
@@ -482,7 +483,7 @@ function playLaunchScreen() {
   };
 
   screen.addEventListener('pointerdown', dismiss, { once: true });
-  setTimeout(dismiss, 380);
+  setTimeout(dismiss, 1050);
 }
 
 // --- Toast (mit optionalem Rückgängig-Knopf) ---
@@ -3926,12 +3927,13 @@ function init() {
   maybeTriggerPeriodicSupportPopup({ reason: 'launch' });
   initNotice();
   initToastSwipe();
+  initPullToReload({ getTab: () => state.tab, setTab: setActiveTab });
   catchUpWaiting();
   window.addEventListener('online', catchUpWaiting);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) catchUpWaiting(); });
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=67').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=68').catch(() => {});
   }
 }
 
