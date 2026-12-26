@@ -8,6 +8,7 @@ const ICONS = {
 
 const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 const day = (value) => (/^\d{4}-\d\d-\d\d$/.test(text(value, 10)) ? value.trim() : '');
+const https = (value) => (text(value, 300).startsWith('https://') ? text(value, 300) : '');
 const safe = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** Macht aus hinweis.json eine geprüfte Mitteilung. null, wenn keine da ist. */
@@ -17,14 +18,15 @@ export function readNotice(data) {
     kind: ICONS[data?.art] ? data.art : 'neuigkeit',
     title: text(data?.titel, 60),
     body: text(data?.text, 240),
-    link: text(data?.link, 300),
+    link: https(data?.link),
+    // Update: eigene Adresse je Store, denn eine Mitteilung geht an iPhone und Android
+    stores: { ios: https(data?.appStore), android: https(data?.playStore) },
     linkLabel: text(data?.linkText, 30) || 'Ansehen',
     from: day(data?.ab),
     until: day(data?.bis),
     // Update: gilt für alle, deren App älter ist als diese Nummer
     build: Number.parseInt(data?.version, 10) || 0
   };
-  if (!notice.link.startsWith('https://')) notice.link = '';
   return notice.id && notice.body ? notice : null;
 }
 

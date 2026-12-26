@@ -1,20 +1,20 @@
-import { createSearch } from './suche.js?v=74';
+import { createSearch } from './suche.js?v=75';
 import {
   CATEGORIES,
   getCustomCategories,
   getSubcategoriesFor,
   resolveCategoryHierarchy
-} from './categories.js?v=74';
+} from './categories.js?v=75';
 import {
   formatEuro,
   formatInputMoney,
   formatPercent,
   roundMoney,
   roundPercent
-} from './calculator.js?v=74';
-import { getProductPreferredDefaults, getStoreById } from './db.js?v=74';
-import { renderIcon } from './icons.js?v=74';
-import { groupStores } from './stores.js?v=74';
+} from './calculator.js?v=75';
+import { getProductPreferredDefaults, getStoreById } from './db.js?v=75';
+import { renderIcon } from './icons.js?v=75';
+import { groupStores } from './stores.js?v=75';
 
 export function escapeHtml(str) {
   return String(str || '')

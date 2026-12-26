@@ -52,6 +52,8 @@
     .knopf { width: 100%; min-height: 56px; border-radius: 14px; background: #efeeea; color: #b3261e; font-weight: 600; }
     .gross:active, .knopf:active { opacity: 0.7; }
     .abschluss { display: grid; gap: 14px; padding-top: 24px; }
+    #store-feld { gap: 20px; }
+    #store-feld > .leise { margin-top: -12px; }
     .fehler { color: #b3261e; font-weight: 600; }
     .gerade { padding-top: 40px; }
     .karte { display: grid; gap: 4px; margin-top: 12px; padding: 20px; border-radius: 20px; background: #ffffff; overflow-wrap: anywhere; }
@@ -68,15 +70,14 @@
       <div class="feld">
         <span class="name" id="art-name">Art</span>
         <div class="wahl" role="group" aria-labelledby="art-name" id="art">
-          <button type="button" data-art="neuigkeit" aria-pressed="true">Neuigkeit</button>
-          <button type="button" data-art="event" aria-pressed="false">Event</button>
+          <button type="button" data-art="neuigkeit" aria-pressed="true">Neuigkeit / Event</button>
           <button type="button" data-art="update" aria-pressed="false">Update nötig</button>
         </div>
       </div>
       <div class="feld" id="version-feld" hidden>
         <label for="version">Neue Version</label>
         <input id="version" inputmode="numeric" maxlength="6" autocomplete="off" />
-        <p class="leise">Nur wer eine ältere Version hat, sieht die Mitteilung. Sende sie erst, wenn die neue Version im Store ist.</p>
+        <p class="leise" id="version-hilfe"></p>
       </div>
       <div class="feld">
         <label for="titel">Überschrift</label>
@@ -92,6 +93,11 @@
           <div class="feld"><label for="bis">Bis wann?</label><input id="bis" type="date" /></div>
         </div>
         <p class="leise">Beides kannst du leer lassen.</p>
+      </div>
+      <div class="feld" id="store-feld" hidden>
+        <div class="feld"><label for="appStore">Link zum App Store (iPhone)</label><input id="appStore" type="url" maxlength="300" placeholder="https://apps.apple.com/…" autocomplete="off" /></div>
+        <div class="feld"><label for="playStore">Link zu Google Play (Android)</label><input id="playStore" type="url" maxlength="300" placeholder="https://play.google.com/…" autocomplete="off" /></div>
+        <p class="leise">Dahin führt „Aktualisieren“. Ohne Link fehlt der Knopf auf diesem Handy. Die Web-App lädt sich einfach neu.</p>
       </div>
       <details id="link-feld">
         <summary>Link hinzufügen <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></summary>
@@ -116,7 +122,7 @@
     <div class="abschluss">
       <p id="fehler" class="fehler" role="alert" hidden></p>
       <button form="formular" class="gross">Senden</button>
-      <p class="leise">Danach öffnet sich GitHub mit deinem Text. Tippe dort auf „Create“. Nach ein paar Minuten ist die Mitteilung in der App.</p>
+      <p class="leise" id="stand" role="status">Danach öffnet sich GitHub mit deinem Text. Tippe dort auf „Create“ und komm hierher zurück.</p>
     </div>
 
     <section class="gerade">
@@ -132,10 +138,9 @@
 
   <script type="module">
     const REPO = 'https://github.com/Christian4956/skontio';
-    const NAMEN = { neuigkeit: 'Neuigkeit', event: 'Event', update: 'Update nötig' };
+    const NAMEN = { neuigkeit: 'Neuigkeit / Event', event: 'Neuigkeit / Event', update: 'Update nötig' };
     const VORLAGE = {
-      neuigkeit: ['Neu in Skontio', 'Was gibt es Neues?'],
-      event: ['Gewinnspiel', 'Was passiert und wann?'],
+      neuigkeit: ['Neu in Skontio', 'Was gibt es Neues oder was passiert?'],
       update: ['Bitte aktualisieren', 'Es gibt eine neue Version von Skontio.']
     };
     const feld = (id) => document.getElementById(id);
@@ -147,12 +152,20 @@
     // Mit der Nummer der neuesten Version laden, sonst käme die Karte aus einem alten Zwischenspeicher
     const nummer = await fetch(`./sw.js?t=${Date.now()}`, { cache: 'no-store' }).then((r) => r.text()).then((t) => t.match(/skontio-v(\d+)/)[1]).catch(() => '');
     const { isDue, noticeCardHtml, readNotice } = await import(`./js/hinweis-karte.js?v=${nummer}`);
+    const { APP_CONFIG } = await import(`./js/config.js?v=${nummer}`);
+
+    // „Update nötig“ ist schon ausgefüllt, alles lässt sich ändern. Jede Art behält ihren eigenen Text.
+    const texte = { neuigkeit: ['', ''], update: [...VORLAGE.update] };
     feld('version').value = nummer;
+    feld('appStore').value = APP_CONFIG.storeUrls.ios;
+    feld('playStore').value = APP_CONFIG.storeUrls.android;
 
     const daten = () => ({
       id: `m-${Date.now()}`, art, titel: wert('titel'), text: wert('text'), ab: wert('ab'), bis: wert('bis'),
       link: art === 'update' ? '' : wert('link'), linkText: art === 'update' ? '' : wert('linkText'),
-      version: art === 'update' ? wert('version') : ''
+      version: art === 'update' ? wert('version') : '',
+      appStore: art === 'update' ? wert('appStore') : '',
+      playStore: art === 'update' ? wert('playStore') : ''
     });
 
     const rahmen = feld('vorschau');
@@ -165,7 +178,11 @@
       feld('text').placeholder = text;
       feld('zahl').textContent = `${feld('text').value.length} von 240`;
       feld('version-feld').hidden = art !== 'update';
+      feld('store-feld').hidden = art !== 'update';
       feld('link-feld').hidden = art === 'update';
+      const neu = Number(wert('version'));
+      feld('version-hilfe').textContent = !neu ? 'Trag die Nummer der neuen Version ein.'
+        : `Diese Mitteilung sehen alle mit Version ${neu - 1} oder älter. Wer schon ${neu} hat, sieht nichts.${neu > Number(nummer) ? ` Online ist gerade Version ${nummer}, also sehen es alle.` : ''}`;
       document.querySelectorAll('[data-art]').forEach((k) => k.setAttribute('aria-pressed', String(k.dataset.art === art)));
       const karte = rahmen.contentDocument?.querySelector('.hinweis');
       if (!karte) return;
@@ -181,7 +198,9 @@
     feld('art').addEventListener('click', (e) => {
       const knopf = e.target.closest('[data-art]');
       if (!knopf) return;
+      texte[art] = [feld('titel').value, feld('text').value];
       art = knopf.dataset.art;
+      [feld('titel').value, feld('text').value] = texte[art];
       feld('fehler').hidden = true;
       zeichnen();
     });
@@ -195,6 +214,7 @@
     function anGitHub(titel, inhalt) {
       const adresse = `${REPO}/issues/new?${new URLSearchParams({ title: titel, body: '```json\n' + JSON.stringify(inhalt, null, 2) + '\n```' })}`;
       window.open(adresse, '_blank', 'noopener');
+      warten(inhalt.id);
     }
 
     feld('formular').addEventListener('submit', (e) => {
@@ -203,6 +223,8 @@
       const [fehler, wo] = !d.text ? ['Schreib zuerst einen Text.', 'text']
         : art === 'update' && !/^\d+$/.test(d.version) ? ['Die Version muss eine Zahl sein.', 'version']
         : d.link && !d.link.startsWith('https://') ? ['Der Link muss mit https:// anfangen.', 'link']
+        : d.appStore && !d.appStore.startsWith('https://') ? ['Der Link muss mit https:// anfangen.', 'appStore']
+        : d.playStore && !d.playStore.startsWith('https://') ? ['Der Link muss mit https:// anfangen.', 'playStore']
         : d.bis && d.bis < heute() ? ['„Bis wann?“ ist schon vorbei.', 'bis']
         : d.ab && d.bis && d.ab > d.bis ? ['„Ab wann?“ liegt nach „Bis wann?“.', 'ab'] : [''];
       feld('fehler').textContent = fehler;
@@ -216,7 +238,28 @@
     });
     feld('entfernen').addEventListener('click', () => anGitHub('Mitteilung aus der App nehmen', { id: '', text: '' }));
 
-    fetch(`./hinweis.json?t=${Date.now()}`, { cache: 'no-store' }).then((r) => r.json()).then((h) => {
+    const holen = () => fetch(`./hinweis.json?t=${Date.now()}`, { cache: 'no-store' }).then((r) => r.json());
+
+    /** Nach dem Senden nachsehen, bis die Mitteilung wirklich online ist. */
+    let uhr = 0;
+    function warten(id) {
+      clearInterval(uhr);
+      const seit = Date.now();
+      feld('stand').textContent = 'Wartet auf dich: Tippe bei GitHub auf „Create“. Danach dauert es etwa eine Minute.';
+      uhr = setInterval(async () => {
+        const h = await holen().catch(() => null);
+        if (h && h.id === id) {
+          clearInterval(uhr);
+          feld('stand').textContent = id ? 'Ist online. In der App siehst du sie, sobald du Skontio öffnest.' : 'Ist aus der App genommen.';
+          zeigen(h);
+        } else if (Date.now() - seit > 10 * 60 * 1000) {
+          clearInterval(uhr);
+          feld('stand').textContent = 'Noch nicht online. Hast du bei GitHub auf „Create“ getippt?';
+        }
+      }, 5000);
+    }
+
+    function zeigen(h) {
       const m = readNotice(h);
       const da = m && !(m.until && m.until < heute());
       feld('live-text').textContent = da ? m.body : 'Keine Mitteilung.';
@@ -224,8 +267,9 @@
       feld('live-titel').hidden = !da || !m.title;
       if (!da) return;
       feld('live-titel').textContent = m.title;
-      feld('live-art').textContent = [NAMEN[m.kind], !isDue(m, heute(), 0) && `erst ab ${datum(m.from)}`, m.until && `bis ${datum(m.until)}`].filter(Boolean).join(', ');
-    }).catch(() => { feld('live-text').textContent = 'Konnte nicht geladen werden. Bist du online?'; });
+      feld('live-art').textContent = [NAMEN[m.kind], !isDue(m, heute(), 0) && `erst ab ${datum(m.from)}`, m.until && `bis ${datum(m.until)}`, m.kind === 'update' && m.build && `für alle vor Version ${m.build}`].filter(Boolean).join(', ');
+    }
+    holen().then(zeigen).catch(() => { feld('live-text').textContent = 'Konnte nicht geladen werden. Bist du online?'; });
   </script>
 </body>
 </html>

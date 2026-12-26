@@ -1,13 +1,13 @@
-import { APP_CONFIG } from './config.js?v=74';
-import { getSettings, saveSettings } from './db.js?v=74';
-import { isDue, noticeCardHtml, readNotice } from './hinweis-karte.js?v=74';
+import { APP_CONFIG } from './config.js?v=75';
+import { getSettings, saveSettings } from './db.js?v=75';
+import { isDue, noticeCardHtml, readNotice } from './hinweis-karte.js?v=75';
 
-const CHECK_AGAIN = 60 * 60 * 1000;
+const CHECK_AGAIN = 60 * 1000;
 const today = () => new Intl.DateTimeFormat('sv-SE').format(new Date());
 const platform = () => (window.Capacitor?.isNativePlatform?.() ? window.Capacitor.getPlatform() : 'web');
 
 /** Adresse im Store. Leer heißt: hier gibt es keinen Knopf „Aktualisieren“. */
-const storeUrl = (notice) => notice.link || APP_CONFIG.storeUrls[platform()] || '';
+const storeUrl = (notice) => notice.stores[platform()] || notice.link || APP_CONFIG.storeUrls[platform()] || '';
 
 /** Webseite: neue Dateien holen und neu starten. App: den Store öffnen. */
 async function update(notice) {
@@ -56,7 +56,12 @@ export function initNotice() {
   box.addEventListener('click', (e) => {
     const action = e.target.closest('[data-hinweis]')?.dataset.hinweis;
     if (!action) return;
-    if (action === 'update') { update(notice); return; }
+    if (action === 'update') {
+      // Webseite: nach dem Neuladen nicht gleich wieder fragen, falls es noch nichts Neueres gibt
+      if (platform() === 'web') saveSettings({ noticeLater: `${notice.id} ${today()}` });
+      update(notice);
+      return;
+    }
     // „Später“ gilt bis morgen, „Verstanden“ für immer
     saveSettings(notice.kind === 'update' ? { noticeLater: `${notice.id} ${today()}` } : { seenNoticeId: notice.id });
     box.classList.add('hidden');

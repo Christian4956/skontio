@@ -11,8 +11,8 @@
   <title>Skontio – Einkäufe &amp; Rabatte</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=74" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=74" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=75" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=75" />
   <!-- iPhone vom Homebildschirm: gleich das Zeichen statt einer weißen Fläche, bis die App geladen ist -->
   <link rel="apple-touch-startup-image" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)" href="./assets/start/hell-640x1136.png" />
   <link rel="apple-touch-startup-image" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)" href="./assets/start/nacht-640x1136.png" />
@@ -52,7 +52,7 @@
       if (paper) document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => { meta.content = paper; });
     } catch { /* unlesbare Einstellungen: es bleibt bei Hell */ }
   </script>
-  <link rel="stylesheet" href="./styles.css?v=74" />
+  <link rel="stylesheet" href="./styles.css?v=75" />
   <!-- Fallback-Bibliothek für ältere Browser ohne WASM/BarcodeDetector -->
   <script src="./vendor/html5-qrcode.min.js" defer></script>
 </head>
@@ -1120,7 +1120,7 @@
 
         <h3>7. Webseite und Mitteilungen in der App</h3>
         <p>Die Webseite <code>skontio.lehr.homes</code> liegt bei <strong>GitHub Pages</strong> (GitHub, Inc., USA) und wird über <strong>Cloudflare</strong> (Cloudflare, Inc., USA) ausgeliefert. Beim Aufruf verarbeiten beide technisch notwendige Daten wie IP-Adresse, Zeitpunkt, aufgerufene Datei und Browser. Die Daten können dabei in die USA übertragen werden. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO, unser berechtigtes Interesse ist eine sichere und schnelle Auslieferung.</p>
-        <p>Auch die installierte App lädt beim Öffnen und danach höchstens einmal pro Stunde eine kleine Textdatei von dieser Webseite. Darin stehen Neuigkeiten, Events oder der Hinweis, dass ein Update nötig ist. Dabei fallen dieselben technischen Daten an. Einkäufe, Preise, andere Eingaben oder die Versionsnummer deiner App werden nicht mitgeschickt: Ob eine Mitteilung für dich gilt, prüft die App selbst auf deinem Gerät. Dort speichert sie auch die letzte Mitteilung und ob du sie geschlossen hast. Ohne Internet funktioniert die App weiter, nur ohne neue Mitteilungen.</p>
+        <p>Auch die installierte App lädt beim Öffnen und wenn du zu ihr zurückkehrst eine kleine Textdatei von dieser Webseite, höchstens einmal pro Minute. Darin stehen Neuigkeiten, Events oder der Hinweis, dass ein Update nötig ist. Dabei fallen dieselben technischen Daten an. Einkäufe, Preise, andere Eingaben oder die Versionsnummer deiner App werden nicht mitgeschickt: Ob eine Mitteilung für dich gilt, prüft die App selbst auf deinem Gerät. Dort speichert sie auch die letzte Mitteilung und ob du sie geschlossen hast. Ohne Internet funktioniert die App weiter, nur ohne neue Mitteilungen.</p>
         <p>Tippst du bei einem Update auf „Aktualisieren“, öffnet die installierte App den App Store oder Google Play. Der Monatsabschluss mit deinen Ausgaben wird nur auf deinem Gerät berechnet und nirgendwohin gesendet.</p>
         <p>Mehr dazu: <a href="https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">Datenschutz bei GitHub</a> und <a href="https://www.cloudflare.com/de-de/privacypolicy/" target="_blank" rel="noopener noreferrer">Datenschutz bei Cloudflare</a>.</p>
 
@@ -1138,6 +1138,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=74"></script>
+  <script type="module" src="./js/app.js?v=75"></script>
 </body>
 </html>
