@@ -1,6 +1,6 @@
-import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=58';
-import { initNotice } from './notice.js?v=58';
-import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=58';
+import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=59';
+import { initNotice } from './notice.js?v=59';
+import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=59';
 import {
   CATEGORIES,
   CUSTOM_CATEGORY_COLORS,
@@ -15,7 +15,7 @@ import {
   resolveCategoryHierarchy,
   restoreCustomCategory,
   restoreCustomSubcategory
-} from './categories.js?v=58';
+} from './categories.js?v=59';
 import {
   calcFromFinalPrice,
   calcFromPercent,
@@ -25,7 +25,7 @@ import {
   parseDecimal,
   roundMoney,
   roundPercent
-} from './calculator.js?v=58';
+} from './calculator.js?v=59';
 import {
   addCustomStore,
   setProductPrices,
@@ -57,13 +57,13 @@ import {
   saveSettings,
   toggleFavoriteStore,
   upsertProduct
-} from './db.js?v=58';
-import { renderIcon } from './icons.js?v=58';
-import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=58';
-import { initShopping, tickOffPurchased } from './shopping.js?v=58';
-import { chainLabel, storesForProduct } from './housebrands.js?v=58';
-import { groupStores } from './stores.js?v=58';
-import { catchUp, placeholderName, waitFor, waitingBarcodes } from './nachholen.js?v=58';
+} from './db.js?v=59';
+import { renderIcon } from './icons.js?v=59';
+import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=59';
+import { initShopping, tickOffPurchased } from './shopping.js?v=59';
+import { chainLabel, storesForProduct } from './housebrands.js?v=59';
+import { groupStores } from './stores.js?v=59';
+import { catchUp, placeholderName, waitFor, waitingBarcodes } from './nachholen.js?v=59';
 import {
   animateStretchBubble,
   closeModalToOrigin,
@@ -72,11 +72,12 @@ import {
   pulsePop,
   resolveMotionLevel,
   swapDateLabel
-} from './motion.js?v=58';
-import { lookupBarcode } from './openfoodfacts.js?v=58';
-import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=58';
-import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=58';
-import { isReadableReceipt } from './recognize.js?v=58';
+} from './motion.js?v=59';
+import { closePostit, openPostit } from './postit.js?v=59';
+import { lookupBarcode } from './openfoodfacts.js?v=59';
+import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=59';
+import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=59';
+import { isReadableReceipt } from './recognize.js?v=59';
 import {
   computeReceiptReviewSummary,
   computeSummary,
@@ -94,7 +95,7 @@ import {
   renderReceiptReviewList,
   renderStorePickerList,
   toISODate
-} from './ui.js?v=58';
+} from './ui.js?v=59';
 
 // --- App State ---
 const state = {
@@ -133,7 +134,6 @@ const state = {
   scanTrigger: null
 };
 
-const MOTION_LABELS = { off: 'Aus', normal: 'An' };
 
 // --- DOM References ---
 const els = {
@@ -189,14 +189,14 @@ const els = {
   appearanceBtns: document.querySelectorAll('[data-set-appearance]'),
   motionSegmented: document.getElementById('motion-segmented'),
   motionBtns: document.querySelectorAll('[data-set-motion]'),
-  btnToggleFavStores: document.getElementById('btn-toggle-fav-stores'),
-  panelFavStores: document.getElementById('panel-fav-stores'),
   settingsFavStoresSummary: document.getElementById('settings-fav-stores-summary'),
   settingsFavStores: document.getElementById('settings-fav-stores'),
   formAddFavStore: document.getElementById('form-add-fav-store'),
   inputFavStoreAdd: document.getElementById('input-fav-store-add'),
-  btnToggleCategories: document.getElementById('btn-toggle-categories'),
-  panelCategories: document.getElementById('panel-categories'),
+  settingsLookSummary: document.getElementById('settings-look-summary'),
+  settingsBudgetSummary: document.getElementById('settings-budget-summary'),
+  settingsBackupSummary: document.getElementById('settings-backup-summary'),
+  settingsProductsSummary: document.getElementById('settings-products-summary'),
   settingsCustomCatCount: document.getElementById('settings-custom-cat-count'),
   settingsCustomCats: document.getElementById('settings-custom-cats'),
   settingsCustomSubcats: document.getElementById('settings-custom-subcats'),
@@ -393,6 +393,7 @@ function applyPreferences(settings = getSettings()) {
   els.motionBtns.forEach((btn) => {
     btn.setAttribute('aria-pressed', String(btn.dataset.setMotion === motion));
   });
+  els.settingsLookSummary.textContent = { system: 'System', light: 'Hell', dark: 'Dunkel' }[appearance] + (motion === 'off' ? ', ohne Animationen' : '');
 }
 
 // --- Number Roll Animation ---
@@ -554,6 +555,11 @@ function initToastSwipe() {
 // --- Origin-Morph Modal Helpers ---
 function openModal(modalEl, triggerEl = null) {
   els.toast.classList.add('hidden');
+  if ('postit' in modalEl.dataset) {
+    openPostit(modalEl, triggerEl, getMotionSetting(), closeModal);
+    syncSegmentedIndicators();
+    return;
+  }
   openModalWithOrigin(modalEl, triggerEl, getMotionSetting());
 }
 
@@ -565,7 +571,8 @@ async function closeModal(modalEl) {
   if (modalEl === els.modalEntry) {
     state.barcodeLookupToken += 1;
   }
-  await closeModalToOrigin(modalEl, getMotionSetting());
+  if ('postit' in modalEl.dataset) await closePostit(modalEl, getMotionSetting());
+  else await closeModalToOrigin(modalEl, getMotionSetting());
 }
 
 // --- Render Dashboard, Products & Settings ---
@@ -732,8 +739,8 @@ function refreshCategoryControls() {
     const totalCustom = customCats.length + customSubs.length;
     if (els.settingsCustomCatCount) {
       els.settingsCustomCatCount.textContent = totalCustom
-        ? `${CATEGORIES.length} Kategorien, dazu ${totalCustom} eigene`
-        : `${CATEGORIES.length} Kategorien`;
+        ? `${CATEGORIES.length} und ${totalCustom} eigene`
+        : `${CATEGORIES.length}`;
     }
     if (!customCats.length) {
       els.settingsCustomCats.innerHTML = '<span class="settings-desc-note">Noch keine eigenen Hauptkategorien angelegt.</span>';
@@ -813,8 +820,6 @@ function renderProductsTab({ animate = false } = {}) {
     storeFilter: state.productStoreFilter,
     groupByCategory: state.productGroupByCategory
   });
-  if (animate && state.tab === 'products') {
-  }
 }
 
 function renderSettingsFavoriteStores() {
@@ -823,8 +828,8 @@ function renderSettingsFavoriteStores() {
   const favCount = stores.filter((s) => s.isFavorite).length;
   if (els.settingsFavStoresSummary) {
     els.settingsFavStoresSummary.textContent = favCount === 0
-      ? 'Stehen immer oben'
-      : `${favCount} ausgewählt`;
+      ? 'Keine'
+      : `${favCount}`;
   }
   const open = new Set([...els.settingsFavStores.querySelectorAll('details[open]')].map((d) => d.dataset.group));
   const chip = (s) => `<span class="laden-chip">
@@ -851,6 +856,9 @@ function renderBackupNote() {
   els.backupNote.textContent = last
     ? `Zuletzt gesichert am ${new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long' }).format(new Date(last))}.`
     : 'Noch nie gesichert.';
+  els.settingsBackupSummary.textContent = last
+    ? new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long' }).format(new Date(last))
+    : 'Noch nie';
 }
 
 /** Erinnert höchstens alle zwei Wochen, wenn etwas zu verlieren wäre. */
@@ -873,6 +881,8 @@ function renderSettingsTab() {
   applyPreferences(settings);
   renderSettingsFavoriteStores();
   renderBackupNote();
+  els.settingsBudgetSummary.textContent = settings.monthlyBudget ? formatEuro(settings.monthlyBudget) : 'Keins';
+  els.settingsProductsSummary.textContent = String(getProductsList().length);
   refreshCategoryControls();
 }
 
@@ -1763,7 +1773,7 @@ async function saveCheckedReceiptItems() {
       totalSavings,
       date
     });
-    tickOffPurchased([saved.name]);
+    tickOffPurchased([saved.name], saved.storeId);
 
     savedEntries.push(saved);
     state.openCategories.add(saved.categoryId);
@@ -2204,6 +2214,10 @@ function initEvents() {
   els.btnHeaderScan?.addEventListener('click', (e) => openScannerModal(e.currentTarget));
   els.btnOpenScanner.addEventListener('click', (e) => openScannerModal(e.currentTarget));
   els.btnEditBudget.addEventListener('click', (e) => openBudgetModal(e.currentTarget));
+  document.getElementById('btn-settings-budget').addEventListener('click', (e) => openBudgetModal(e.currentTarget));
+  document.querySelectorAll('[data-open-postit]').forEach((btn) => {
+    btn.addEventListener('click', () => openModal(document.getElementById(btn.dataset.openPostit), btn));
+  });
 
   // Settings Controls (Appearance, Accent, Motion, Launch Screen)
   els.appearanceBtns.forEach((btn) => {
@@ -2223,25 +2237,10 @@ function initEvents() {
       const updated = saveSettings({ motion: btn.dataset.setMotion });
       applyPreferences(updated);
       if (ind) animateStretchBubble(ind, prevBtn, btn, getMotionSetting(), { axis: 'x' });
-      showToast(`Animationen: ${MOTION_LABELS[updated.motion]}`);
     });
   });
 
   window.addEventListener('resize', syncStretchIndicators);
-
-  // Aufklappbare Sektionen in Einstellungen (Lieblings-Geschäfte & Kategorien)
-  function wireSettingsAccordion(btnEl, panelEl) {
-    if (!btnEl || !panelEl) return;
-    btnEl.addEventListener('click', () => {
-      const willOpen = !panelEl.classList.contains('open');
-      panelEl.classList.toggle('open', willOpen);
-      btnEl.setAttribute('aria-expanded', String(willOpen));
-      panelEl.setAttribute('aria-hidden', String(!willOpen));
-    });
-  }
-
-  wireSettingsAccordion(els.btnToggleFavStores, els.panelFavStores);
-  wireSettingsAccordion(els.btnToggleCategories, els.panelCategories);
 
   // Lieblings-Geschäfte in Einstellungen an- und abwählen + neues Geschäft anlegen
   els.settingsFavStores?.addEventListener('click', (e) => {
@@ -2264,13 +2263,9 @@ function initEvents() {
     }
     const btn = e.target.closest('[data-toggle-fav-store]');
     if (!btn) return;
-    const storeId = btn.dataset.toggleFavStore;
-    const isNowFav = toggleFavoriteStore(storeId);
-    const store = getStoreById(storeId);
+    toggleFavoriteStore(btn.dataset.toggleFavStore);
     renderSettingsFavoriteStores();
-    showToast(isNowFav
-      ? `„${store?.name || 'Geschäft'}“ zu Favoriten hinzugefügt`
-      : `„${store?.name || 'Geschäft'}“ aus Favoriten entfernt`);
+    els.settingsFavStores.querySelector(`[data-toggle-fav-store="${CSS.escape(btn.dataset.toggleFavStore)}"]`)?.focus({ preventScroll: true });
   });
 
   els.formAddFavStore?.addEventListener('submit', (e) => {
@@ -2497,7 +2492,7 @@ function initEvents() {
     if (els.btnCopyDiag) {
       els.btnCopyDiag.textContent = 'Kopiert ✓';
       setTimeout(() => {
-        if (els.btnCopyDiag) els.btnCopyDiag.textContent = 'Fehlerbericht kopieren';
+        if (els.btnCopyDiag) els.btnCopyDiag.textContent = 'Fehlerbericht';
       }, 1600);
     }
   });
@@ -2528,7 +2523,6 @@ function initEvents() {
   [
     els.modalScanner,
     els.modalEntry,
-    els.modalBudget,
     els.modalPackBuilder,
     els.modalReceipt,
     els.modalImpressum,
@@ -3087,7 +3081,7 @@ function initEvents() {
     }, { setAsFavorite: state.setStoreAsFavorite });
 
     if (waits) waitFor(barcode);
-    if (!isEdit) tickOffPurchased([saved.name]);
+    if (!isEdit) tickOffPurchased([saved.name], saved.storeId);
     state.openCategories.add(saved.categoryId);
     state.openCategories.add(saved.storeId ? `store:${saved.storeId}` : 'store:__none__');
     await closeModal(els.modalEntry);
@@ -3427,7 +3421,7 @@ function initEvents() {
       totalSavings: 0,
       imageUrl: product.imageUrl || ''
     });
-    tickOffPurchased([saved.name]);
+    tickOffPurchased([saved.name], saved.storeId);
 
     const motion = getMotionSetting();
     if (triggerBtn) {
@@ -3679,21 +3673,21 @@ function initEvents() {
     }
   });
 
-  els.btnClearEntries.addEventListener('click', () => {
-    if (window.confirm('Wirklich alle gespeicherten Ausgaben löschen? (Deine Produkte, Fotos und Geschäfte bleiben erhalten.)')) {
-      const removed = getEntries();
-      clearAllEntries();
-      state.openCategories.clear();
-      renderAll();
-      showToast('Alle Ausgaben gelöscht', {
-        actionLabel: 'Rückgängig',
-        duration: 10000,
-        onAction: () => {
-          removed.forEach(restoreEntry);
-          renderAll();
-        }
-      });
-    }
+  els.btnClearEntries.addEventListener('click', async () => {
+    const removed = getEntries();
+    clearAllEntries();
+    state.openCategories.clear();
+    await closeModal(document.getElementById('postit-loeschen'));
+    renderAll();
+    if (!removed.length) return;
+    showToast('Alle Ausgaben gelöscht', {
+      actionLabel: 'Rückgängig',
+      duration: 10000,
+      onAction: () => {
+        removed.forEach(restoreEntry);
+        renderAll();
+      }
+    });
   });
 }
 
@@ -3808,7 +3802,7 @@ function init() {
   applyPreferences();
   refreshCategoryControls();
   initEvents();
-  shopping = initShopping({ showToast });
+  shopping = initShopping({ showToast, openNote: openModal, closeNote: closeModal });
   renderAll();
   requestAnimationFrame(() => syncStretchIndicators());
   playLaunchScreen();
@@ -3820,7 +3814,7 @@ function init() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) catchUpWaiting(); });
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=58').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=59').catch(() => {});
   }
 }
 

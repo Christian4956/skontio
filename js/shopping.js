@@ -1,9 +1,14 @@
 /** Einkaufszettel: aufschreiben, abhaken, beim Scannen von selbst abhaken. */
 
-import { formatEuro, roundMoney } from './calculator.js?v=58';
-import { SUBCATEGORIES, detectCategory } from './categories.js?v=58';
-import { generateId, getEntries, getProductsList, getShoppingList, saveShoppingList } from './db.js?v=58';
-import { escapeHtml } from './ui.js?v=58';
+import { formatEuro, roundMoney } from './calculator.js?v=59';
+import { SUBCATEGORIES, detectCategory } from './categories.js?v=59';
+import {
+  addShoppingList, generateId, getAllStores, getEntries, getProductsList, getShoppingList,
+  getShoppingLists, saveShoppingList, saveShoppingLists
+} from './db.js?v=59';
+import { storesForProduct } from './housebrands.js?v=59';
+import { groupStores } from './stores.js?v=59';
+import { escapeHtml } from './ui.js?v=59';
 
 const MAX_SUGGESTIONS = 5;
 const MAX_RESULTS = 20;
@@ -47,13 +52,19 @@ function matchesCompound(itemText, productName) {
     || (word.length >= 4 && name.endsWith(word) && name.length - word.length >= 3 && name.slice(0, -word.length) !== 'sch')));
 }
 
-/** Hakt alles ab, was gerade gekauft wurde. */
-export function tickOffPurchased(names) {
+/** Hakt alles ab, was gerade gekauft wurde: zuerst auf dem Zettel des Geschäfts, dann auf „Allgemein“, dann auf den übrigen. */
+export function tickOffPurchased(names, storeId = '') {
   const list = getShoppingList();
+  const storeOf = new Map(getShoppingLists().map((l) => [l.id, l.storeId]));
+  const rank = (it) => {
+    if (storeId && storeOf.get(it.listId) === storeId) return 0;
+    return it.listId && storeOf.has(it.listId) ? 2 : 1;
+  };
+  const ordered = [...list].sort((a, b) => rank(a) - rank(b));
   let changed = false;
   for (const name of names) {
-    const item = list.find((it) => !it.done && matchesItem(it.text, name))
-      || list.find((it) => !it.done && matchesCompound(it.text, name));
+    const item = ordered.find((it) => !it.done && matchesItem(it.text, name))
+      || ordered.find((it) => !it.done && matchesCompound(it.text, name));
     if (item) {
       item.done = true;
       changed = true;
@@ -66,7 +77,13 @@ function byNewest(a, b) {
   return b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0);
 }
 
-function lastPrice(text, entries, products) {
+/** Letzter Preis, auf dem Zettel eines Geschäfts zuerst der von dort. */
+function lastPrice(text, entries, products, storeId) {
+  if (storeId) {
+    const there = products.find((p) => p.pricesByStore?.[storeId] > 0 && matchesItem(text, p.name))?.pricesByStore[storeId];
+    const paid = lastPrice(text, entries.filter((e) => e.storeId === storeId), [], '');
+    if (there != null || paid != null) return there ?? paid;
+  }
   const entry = entries.find((e) => matchesItem(text, e.name)) || entries.find((e) => matchesCompound(text, e.name));
   if (entry) return entry.unitFinalPrice;
   return products.find((p) => p.normalPrice != null && matchesItem(text, p.name))?.normalPrice ?? null;
@@ -107,7 +124,7 @@ function suggest(typed, list, bought) {
     .map((item) => ({ ...item, listed: list.some((it) => !it.done && plain(it.text) === plain(item.name)) }));
 }
 
-export function initShopping({ showToast }) {
+export function initShopping({ showToast, openNote, closeNote }) {
   const $ = (id) => document.getElementById(id);
   const itemsEl = $('shopping-items');
   const emptyEl = $('shopping-empty');
@@ -120,15 +137,66 @@ export function initShopping({ showToast }) {
   const noneEl = $('gekauft-leer');
   const clearBtn = $('btn-shopping-clear');
   const shareBtn = $('btn-shopping-share');
+  const tabsEl = $('zettel-reiter');
+  const removeBtn = $('btn-zettel-weg');
+  const newNote = $('postit-neuer-zettel');
+  const newInput = $('input-zettel-neu');
+  const newStores = $('zettel-neu-geschaefte');
+  let current = localStorage.getItem('skontio_zettel_offen') || '';
+
+  const lists = () => getShoppingLists();
+  const active = () => lists().find((l) => l.id === current) || lists()[0];
+  /** Artikel eines gelöschten Zettels tauchen auf „Allgemein“ wieder auf, nie im Nichts. */
+  const listOf = (item, all) => (all.some((l) => l.id === item.listId) ? item.listId : '');
+  const itemsOn = (id) => { const all = lists(); return getShoppingList().filter((it) => listOf(it, all) === id); };
+
+  function show(id) {
+    current = id;
+    localStorage.setItem('skontio_zettel_offen', id);
+    render();
+    tabsEl.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }
+
+  function renderTabs() {
+    const all = lists();
+    const open = getShoppingList().filter((it) => !it.done);
+    const { id: activeId } = active();
+    tabsEl.innerHTML = all.map((l) => {
+      const count = open.filter((it) => listOf(it, all) === l.id).length;
+      return `<button type="button" class="reiter" data-zettel="${escapeHtml(l.id)}" aria-pressed="${l.id === activeId}"><span>${escapeHtml(l.name)}</span>${count ? `<small aria-label="${count} offen">${count}</small>` : ''}</button>`;
+    }).join('') + '<button type="button" class="reiter reiter-neu" data-zettel-neu>+ Zettel</button>';
+  }
+
+  /** Ohne Suche deine Geschäfte und die bekanntesten, mit Suche alle passenden. */
+  function renderNewStores() {
+    const typed = plain(newInput.value).trim();
+    const taken = new Set(lists().map((l) => l.storeId).filter(Boolean));
+    const visited = new Set(getEntries().map((e) => e.storeId));
+    const free = getAllStores().filter((s) => !taken.has(s.id));
+    const found = typed
+      ? free.filter((s) => plain(s.name).includes(typed))
+      : [...new Set([...free.filter((s) => s.isFavorite || visited.has(s.id)), ...groupStores(free, 'lebensmittel').flatMap((g) => g.stores)])];
+    newStores.innerHTML = found.slice(0, 10)
+      .map((s) => `<button type="button" class="fav-store-chip" data-zettel-geschaeft="${escapeHtml(s.id)}">${escapeHtml(s.name)}</button>`).join('');
+  }
+
+  function create(name, storeId) {
+    const list = addShoppingList(name, storeId);
+    if (!list) return;
+    show(list.id);
+    closeNote(newNote);
+  }
 
   function render() {
-    const list = getShoppingList();
+    renderTabs();
+    const { id: listId, name: listName, storeId } = active();
+    const list = itemsOn(listId);
     const entries = getEntries().sort(byNewest);
     const products = getProductsList();
     let total = 0;
 
     itemsEl.innerHTML = list.map((item) => {
-      const single = lastPrice(item.text, entries, products);
+      const single = lastPrice(item.text, entries, products, storeId);
       const price = single == null ? null : roundMoney(single * pieces(item.text));
       if (price != null && !item.done) total += price;
       return `
@@ -143,13 +211,26 @@ export function initShopping({ showToast }) {
 
     const doneCount = list.filter((it) => it.done).length;
     emptyEl.classList.toggle('hidden', list.length > 0);
+    emptyEl.textContent = listId
+      ? `Schreib auf, was du ${storeId ? `bei ${listName} brauchst` : `für „${listName}“ brauchst`}.`
+      : 'Schreib auf, was du brauchst. Was du scannst, hakt Skontio von selbst ab.';
+    removeBtn.classList.toggle('hidden', !listId);
+    removeBtn.textContent = `Zettel „${listName}“ wegwerfen`;
     shareBtn.classList.toggle('hidden', !list.some((it) => !it.done));
     totalRow.classList.toggle('hidden', total <= 0);
     totalEl.textContent = formatEuro(total);
     clearBtn.classList.toggle('hidden', !doneCount);
     clearBtn.textContent = `Abgehakte entfernen (${doneCount})`;
 
-    const bought = boughtProducts(entries);
+    // Auf dem Zettel eines Geschäfts zuerst, was dort gekauft wurde, und keine Hausmarken anderer Läden
+    let bought = boughtProducts(entries);
+    if (storeId) {
+      const stores = getAllStores();
+      const there = boughtProducts(entries.filter((e) => e.storeId === storeId));
+      const names = new Set(there.map((b) => b.name));
+      const sold = ({ name }) => { const { only, stores: at } = storesForProduct({ name }, stores); return !only || at.some((s) => s.id === storeId); };
+      bought = [...there, ...bought.filter((b) => !names.has(b.name) && sold(b))];
+    }
     const typed = searchInput.value.trim() || input.value.trim();
     const found = suggest(typed, list, bought);
     suggestBox.classList.toggle('hidden', !bought.length);
@@ -166,12 +247,14 @@ export function initShopping({ showToast }) {
     const clean = text.trim().slice(0, 80);
     if (!clean) return;
     const list = getShoppingList();
-    const known = list.find((it) => it.text.toLowerCase() === clean.toLowerCase());
+    const all = lists();
+    const listId = active().id;
+    const known = list.find((it) => listOf(it, all) === listId && it.text.toLowerCase() === clean.toLowerCase());
     if (known) known.done = false;
     else {
       const place = shelf(clean);
-      const at = list.findIndex((it) => shelf(it.text) > place);
-      list.splice(at < 0 ? list.length : at, 0, { id: generateId(), text: clean, done: false });
+      const at = list.findIndex((it) => listOf(it, all) === listId && shelf(it.text) > place);
+      list.splice(at < 0 ? list.length : at, 0, { id: generateId(), text: clean, done: false, listId });
     }
     saveShoppingList(list);
     input.value = '';
@@ -208,7 +291,8 @@ export function initShopping({ showToast }) {
 
   clearBtn.addEventListener('click', () => {
     const before = getShoppingList();
-    saveShoppingList(before.filter((it) => !it.done));
+    const done = new Set(itemsOn(active().id).filter((it) => it.done).map((it) => it.id));
+    saveShoppingList(before.filter((it) => !done.has(it.id)));
     render();
     showToast('Abgehakte entfernt', {
       actionLabel: 'Rückgängig',
@@ -220,9 +304,11 @@ export function initShopping({ showToast }) {
   });
 
   shareBtn.addEventListener('click', async () => {
-    const text = getShoppingList().filter((it) => !it.done).map((it) => `- ${it.text}`).join('\n');
+    const { id, name } = active();
+    const title = id ? `Einkaufszettel ${name}` : 'Einkaufszettel';
+    const text = itemsOn(id).filter((it) => !it.done).map((it) => `- ${it.text}`).join('\n');
     try {
-      if (navigator.share) await navigator.share({ title: 'Einkaufszettel', text });
+      if (navigator.share) await navigator.share({ title, text });
       else {
         await navigator.clipboard.writeText(text);
         showToast('Einkaufszettel kopiert');
@@ -230,6 +316,49 @@ export function initShopping({ showToast }) {
     } catch (err) {
       if (err?.name !== 'AbortError') showToast('Teilen hat nicht geklappt');
     }
+  });
+
+  tabsEl.addEventListener('click', (e) => {
+    const plus = e.target.closest('[data-zettel-neu]');
+    if (plus) {
+      newInput.value = '';
+      renderNewStores();
+      openNote(newNote, plus);
+      return;
+    }
+    const tab = e.target.closest('[data-zettel]');
+    if (tab) show(tab.dataset.zettel);
+  });
+  newInput.addEventListener('input', renderNewStores);
+  newStores.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-zettel-geschaeft]');
+    if (chip) create(chip.textContent, chip.dataset.zettelGeschaeft);
+  });
+  $('form-zettel-neu').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const typed = newInput.value.trim();
+    const store = getAllStores().find((s) => s.name.toLowerCase() === typed.toLowerCase());
+    create(store?.name || typed, store?.id || '');
+  });
+
+  removeBtn.addEventListener('click', () => {
+    const { id, name } = active();
+    if (!id) return;
+    const listsBefore = lists();
+    const gone = itemsOn(id);
+    const ids = new Set(gone.map((it) => it.id));
+    saveShoppingList(getShoppingList().filter((it) => !ids.has(it.id)));
+    saveShoppingLists(listsBefore.filter((l) => l.id !== id));
+    show('');
+    showToast(`Zettel „${name}“ weggeworfen`, {
+      actionLabel: 'Rückgängig',
+      onAction: () => {
+        const known = new Set(listsBefore.map((l) => l.id));
+        saveShoppingLists([...listsBefore, ...lists().filter((l) => !known.has(l.id))]);
+        saveShoppingList([...getShoppingList(), ...gone]);
+        show(id);
+      }
+    });
   });
 
   return { render };

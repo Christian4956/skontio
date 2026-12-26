@@ -3,17 +3,17 @@ import {
   getCustomCategories,
   getSubcategoriesFor,
   resolveCategoryHierarchy
-} from './categories.js?v=58';
+} from './categories.js?v=59';
 import {
   formatEuro,
   formatInputMoney,
   formatPercent,
   roundMoney,
   roundPercent
-} from './calculator.js?v=58';
-import { getProductPreferredDefaults, getStoreById } from './db.js?v=58';
-import { renderIcon } from './icons.js?v=58';
-import { groupStores } from './stores.js?v=58';
+} from './calculator.js?v=59';
+import { getProductPreferredDefaults, getStoreById } from './db.js?v=59';
+import { renderIcon } from './icons.js?v=59';
+import { groupStores } from './stores.js?v=59';
 
 export function escapeHtml(str) {
   return String(str || '')

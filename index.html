@@ -23,7 +23,7 @@
       if (paper) document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => { meta.content = paper; });
     } catch { /* unlesbare Einstellungen: es bleibt bei Hell */ }
   </script>
-  <link rel="stylesheet" href="./styles.css?v=58" />
+  <link rel="stylesheet" href="./styles.css?v=59" />
   <!-- Fallback-Bibliothek für ältere Browser ohne WASM/BarcodeDetector -->
   <script src="./vendor/html5-qrcode.min.js" defer></script>
 </head>
@@ -222,6 +222,7 @@
             <h1 class="page-large-title">Einkaufszettel</h1>
             <button type="button" id="btn-shopping-share" class="text-btn hidden">Teilen</button>
           </div>
+          <div id="zettel-reiter" class="zettel-reiter" role="group" aria-label="Einkaufszettel wählen"></div>
           <p id="shopping-empty" class="zettel-leer">Schreib auf, was du brauchst. Was du scannst, hakt Skontio von selbst ab.</p>
           <ul id="shopping-items" class="zettel-liste"></ul>
           <form id="form-shopping" class="zettel-neu">
@@ -233,6 +234,7 @@
             <div class="rechnung-klein">nach deinen letzten Preisen</div>
           </div>
           <button type="button" id="btn-shopping-clear" class="text-btn hidden"></button>
+          <button type="button" id="btn-zettel-weg" class="text-btn hidden"></button>
           <div id="shopping-suggest-box" class="zettel-vorschlaege hidden">
             <div class="search-field gekauft-suche">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -295,165 +297,25 @@
           </div>
 
           <div class="settings-layout">
-            <!-- LINKE SPALTE: Aussehen & Verhalten -->
             <div class="settings-column">
-              <div class="settings-group">
-                <h2 class="settings-group-title">Aussehen</h2>
-                <div class="settings-surface">
-                  <div class="settings-block">
-                    <div class="settings-block-head">
-                      <span class="settings-label">Hell oder dunkel</span>
-                    </div>
-                    <div id="appearance-segmented" class="segmented segmented--full" data-active-index="0" role="group" aria-label="Erscheinungsbild wählen">
-                      <span class="segmented-indicator" aria-hidden="true"></span>
-                      <button type="button" data-set-appearance="system" aria-pressed="true">System</button>
-                      <button type="button" data-set-appearance="light" aria-pressed="false">Hell</button>
-                      <button type="button" data-set-appearance="dark" aria-pressed="false">Dunkel</button>
-                    </div>
-                  </div>
-
-                  <div class="settings-divider"></div>
-
-                  <div class="settings-block">
-                    <div class="settings-block-head">
-                      <span class="settings-label">Animationen</span>
-                    </div>
-                    <div id="motion-segmented" class="segmented segmented--two segmented--full" data-active-index="1" role="group" aria-label="Animationen einstellen">
-                      <span class="segmented-indicator" aria-hidden="true"></span>
-                      <button type="button" data-set-motion="off" aria-pressed="false">Aus</button>
-                      <button type="button" data-set-motion="normal" aria-pressed="true">An</button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Einkauf: Budget, Lieblings-Geschäfte & Kategorien mit klaren Buttons -->
               <div class="settings-group">
                 <h2 class="settings-group-title">Einkauf</h2>
-                <div class="settings-surface">
-                  <!-- Aufklappbare Lieblings-Geschäfte -->
-                  <div class="settings-accordion">
-                    <div class="settings-item-row">
-                      <div class="settings-row-main">
-                        <span class="settings-label">Lieblings-Geschäfte</span>
-                        <span class="settings-sub" id="settings-fav-stores-summary">Stehen immer oben</span>
-                      </div>
-                      <button type="button" id="btn-toggle-fav-stores" class="settings-pill-btn settings-pill-btn--toggle" aria-expanded="false" aria-controls="panel-fav-stores">
-                        <span>Auswählen</span>
-                        <svg class="settings-chevron settings-chevron--down" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-                      </button>
-                    </div>
-                    <div id="panel-fav-stores" class="collapsible-panel" aria-hidden="true">
-                      <div class="collapsible-inner settings-accordion-body">
-                        <div id="settings-fav-stores" class="fav-stores-chips" aria-label="Lieblings-Geschäfte auswählen"></div>
-                        <form id="form-add-fav-store" class="fav-store-add-row">
-                          <input type="text" id="input-fav-store-add" placeholder="Neues Geschäft" aria-label="Neues Geschäft" maxlength="50" autocomplete="off" />
-                          <button type="submit" class="btn btn--prominent btn--compact">Hinzufügen</button>
-                        </form>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div class="settings-divider"></div>
-
-                  <!-- Aufklappbare Kategorien (Eigene vs. Automatisch, Haupt- & Unterkategorien) -->
-                  <div class="settings-accordion">
-                    <div class="settings-item-row">
-                      <div class="settings-row-main">
-                        <span class="settings-label">Kategorien</span>
-                        <span class="settings-sub" id="settings-custom-cat-count">8 Kategorien</span>
-                      </div>
-                      <button type="button" id="btn-toggle-categories" class="settings-pill-btn settings-pill-btn--toggle" aria-expanded="false" aria-controls="panel-categories">
-                        <span>Verwalten</span>
-                        <svg class="settings-chevron settings-chevron--down" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-                      </button>
-                    </div>
-                    <div id="panel-categories" class="collapsible-panel" aria-hidden="true">
-                      <div class="collapsible-inner settings-accordion-body">
-                        <div class="settings-sub-heading-row">
-                          <span class="settings-sub-heading">Eigene Hauptkategorien</span>
-                        </div>
-                        <div id="settings-custom-cats" class="fav-stores-chips"></div>
-                        <form id="form-add-custom-cat" class="custom-cat-form">
-                          <div class="fav-store-add-row">
-                            <input type="text" id="input-custom-cat-name" placeholder="z. B. Haustier" aria-label="Neue Hauptkategorie" maxlength="40" autocomplete="off" />
-                            <button type="submit" class="btn btn--prominent btn--compact">Anlegen</button>
-                          </div>
-                          <div id="settings-cat-colors" class="cat-color-row" role="group" aria-label="Farbe für neue Kategorie"></div>
-                        </form>
-
-                        <div class="settings-subcat-block">
-                          <div class="settings-sub-heading-row">
-                            <span class="settings-sub-heading">Eigene Unterkategorien</span>
-                          </div>
-                          <div id="settings-custom-subcats" class="fav-stores-chips"></div>
-                          <form id="form-add-custom-subcat" class="custom-subcat-form">
-                            <select id="select-subcat-parent" class="pack-store-select" aria-label="Hauptkategorie für neue Unterkategorie wählen"></select>
-                            <div class="fav-store-add-row">
-                              <input type="text" id="input-custom-subcat-name" placeholder="z. B. Kaffee" aria-label="Neue Unterkategorie" maxlength="40" autocomplete="off" />
-                              <button type="submit" class="btn btn--prominent btn--compact">Anlegen</button>
-                            </div>
-                          </form>
-                        </div>
-
-                        <details class="auto-cats-details">
-                          <summary class="auto-cats-summary">
-                            <span class="auto-cats-summary-label">
-                              <span>Automatische Kategorien (8)</span>
-                            </span>
-                            <svg class="danger-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-                          </summary>
-                          <div id="settings-auto-cats" class="fav-stores-chips auto-cats-chips"></div>
-                        </details>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                <button type="button" class="einstell-zeile" id="btn-settings-budget" aria-haspopup="dialog"><span class="settings-label">Monatsbudget</span><span class="einstell-wert" id="settings-budget-summary"></span><svg class="einstell-pfeil" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+                <button type="button" class="einstell-zeile" data-open-postit="postit-geschaefte" aria-haspopup="dialog"><span class="settings-label">Lieblings-Geschäfte</span><span class="einstell-wert" id="settings-fav-stores-summary"></span><svg class="einstell-pfeil" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+                <button type="button" class="einstell-zeile" data-open-postit="postit-kategorien" aria-haspopup="dialog"><span class="settings-label">Kategorien</span><span class="einstell-wert" id="settings-custom-cat-count"></span><svg class="einstell-pfeil" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+              </div>
+              <div class="settings-group">
+                <h2 class="settings-group-title">App</h2>
+                <button type="button" class="einstell-zeile" data-open-postit="postit-aussehen" aria-haspopup="dialog"><span class="settings-label">Aussehen</span><span class="einstell-wert" id="settings-look-summary"></span><svg class="einstell-pfeil" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+                <button type="button" class="einstell-zeile" data-open-postit="postit-feedback" aria-haspopup="dialog"><span class="settings-label">Feedback</span><span class="einstell-wert"></span><svg class="einstell-pfeil" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
               </div>
             </div>
-
-            <!-- RECHTE SPALTE: Produktlisten, Datensicherung & Feedback -->
             <div class="settings-column">
               <div class="settings-group">
-                <h2 class="settings-group-title">Produkte weitergeben</h2>
-                <div class="settings-surface">
-                  <div class="settings-block settings-block--tight">
-                    <div class="settings-dual-actions">
-                      <button type="button" id="btn-open-pack-builder" class="btn btn--tinted settings-dual-btn">Teilen</button>
-                      <button type="button" id="btn-trigger-import-pack" class="btn btn--tinted settings-dual-btn">Laden</button>
-                      <input type="file" id="input-import-pack" accept=".skontio-pack.json,.json,application/json" hidden />
-                    </div>
-                    <p class="settings-note">Gib deine gespeicherten Produkte an andere weiter. Deine Ausgaben sind nicht dabei.</p>
-                  </div>
-                </div>
-              </div>
-
-              <div class="settings-group">
-                <h2 class="settings-group-title">Daten sichern</h2>
-                <div class="settings-surface">
-                  <div class="settings-block settings-block--tight">
-                    <div class="settings-dual-actions">
-                      <button type="button" id="btn-export-json" class="btn btn--tinted settings-dual-btn">Sichern</button>
-                      <button type="button" id="btn-trigger-import-json" class="btn btn--tinted settings-dual-btn">Wiederherstellen</button>
-                      <input type="file" id="input-import-json" accept="application/json,.json" hidden />
-                    </div>
-                    <p class="settings-note">Skontio speichert alles nur auf diesem Gerät. Sichere deine Daten ab und zu und bevor du das Handy wechselst. <span id="backup-note"></span></p>
-                    <button type="button" id="btn-export-csv" class="text-btn">Einkäufe als Tabelle für Excel</button>
-                  </div>
-                </div>
-              </div>
-
-              <div class="settings-group">
-                <h2 class="settings-group-title">Feedback</h2>
-                <div class="settings-surface">
-                  <div class="settings-block settings-block--tight">
-                    <div class="settings-dual-actions">
-                      <button type="button" id="btn-settings-feedback" class="btn btn--tinted settings-dual-btn">Feedback geben</button>
-                      <button type="button" id="btn-copy-diag" class="btn btn--tinted settings-dual-btn">Fehlerbericht</button>
-                    </div>
-                    <p class="settings-note">Klappt etwas nicht? Tippe auf Fehlerbericht und füge ihn ins Formular ein. Deine Einkäufe stehen nicht drin.</p>
-                  </div>
-                </div>
+                <h2 class="settings-group-title">Daten</h2>
+                <button type="button" class="einstell-zeile" data-open-postit="postit-sichern" aria-haspopup="dialog"><span class="settings-label">Daten sichern</span><span class="einstell-wert" id="settings-backup-summary"></span><svg class="einstell-pfeil" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+                <button type="button" class="einstell-zeile" data-open-postit="postit-weitergeben" aria-haspopup="dialog"><span class="settings-label">Produkte weitergeben</span><span class="einstell-wert" id="settings-products-summary"></span><svg class="einstell-pfeil" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+                <button type="button" class="einstell-zeile" data-open-postit="postit-loeschen" aria-haspopup="dialog"><span class="settings-label">Ausgaben löschen</span><span class="einstell-wert"></span><svg class="einstell-pfeil" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
               </div>
             </div>
           </div>
@@ -462,22 +324,6 @@
             <p>Skontio ist kostenlos und ohne Werbung.</p>
             <button type="button" id="btn-settings-coffee" class="btn btn--coffee">Kaffee spendieren</button>
           </div>
-
-          <details class="danger-disclosure danger-disclosure--footer">
-            <summary class="danger-disclosure-summary">
-              <span>Zurücksetzen</span>
-              <svg class="danger-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-            </summary>
-            <div class="settings-surface danger-disclosure-list">
-              <div class="settings-item-row">
-                <div class="settings-row-main">
-                  <span class="settings-label">Alle Ausgaben löschen</span>
-                  <span class="settings-sub">Produkte, Fotos &amp; Geschäfte bleiben erhalten</span>
-                </div>
-                <button type="button" id="btn-clear-entries" class="settings-pill-btn settings-pill-btn--danger">Löschen</button>
-              </div>
-            </div>
-          </details>
 
           <footer class="settings-legal-footer" aria-label="Rechtliches">
             <button type="button" id="btn-open-impressum" class="legal-footer-link">Impressum</button>
@@ -527,6 +373,197 @@
         <span class="dock-scan-label">Scannen</span>
       </button>
     </div>
+
+  <!-- POST-ITS: alles, was man einstellt (js/postit.js) -->
+  <div id="postit-aussehen" class="modal-overlay postit-overlay hidden" data-postit data-ohne-tastatur="true" role="dialog" aria-modal="true" aria-labelledby="postit-aussehen-titel">
+    <div class="postit-halter">
+      <div class="sheet postit">
+        <h2 id="postit-aussehen-titel" class="postit-titel">Aussehen</h2>
+        <div class="postit-inhalt">
+          <div class="settings-block">
+            <span class="settings-label">Hell oder dunkel</span>
+            <div id="appearance-segmented" class="segmented segmented--full" data-active-index="0" role="group" aria-label="Erscheinungsbild wählen">
+                      <span class="segmented-indicator" aria-hidden="true"></span>
+                      <button type="button" data-set-appearance="system" aria-pressed="true">System</button>
+                      <button type="button" data-set-appearance="light" aria-pressed="false">Hell</button>
+                      <button type="button" data-set-appearance="dark" aria-pressed="false">Dunkel</button>
+                    </div>
+          </div>
+          <div class="settings-block">
+            <span class="settings-label">Animationen</span>
+            <div id="motion-segmented" class="segmented segmented--two segmented--full" data-active-index="1" role="group" aria-label="Animationen einstellen">
+                      <span class="segmented-indicator" aria-hidden="true"></span>
+                      <button type="button" data-set-motion="off" aria-pressed="false">Aus</button>
+                      <button type="button" data-set-motion="normal" aria-pressed="true">An</button>
+                    </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <button type="button" class="postit-zu" data-close-modal="postit-aussehen" aria-label="Zettel schließen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
+
+  <div id="modal-budget" class="modal-overlay postit-overlay hidden" data-postit data-ohne-tastatur="true" role="dialog" aria-modal="true" aria-labelledby="budget-modal-title">
+    <div class="postit-halter">
+      <div class="sheet postit">
+        <h2 id="budget-modal-title" class="postit-titel">Monatsbudget</h2>
+        <div class="postit-inhalt">
+<form id="form-budget" class="budget-form">
+        <p class="sheet-desc">So viel willst du im Monat höchstens ausgeben.</p>
+        <div class="currency-input-wrap currency-input-lg">
+          <input type="text" id="input-budget-amount" class="currency-input tabular" inputmode="decimal" placeholder="350,00" required />
+          <span class="currency-unit">€</span>
+        </div>
+        <button type="submit" class="btn btn--prominent btn--block">Speichern</button>
+        <button type="button" id="btn-budget-off" class="btn btn--plain btn--block">Ohne Budget</button>
+      </form>
+        </div>
+      </div>
+    </div>
+    <button type="button" class="postit-zu" data-close-modal="modal-budget" aria-label="Zettel schließen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
+
+  <div id="postit-geschaefte" class="modal-overlay postit-overlay hidden" data-postit data-ohne-tastatur="true" role="dialog" aria-modal="true" aria-labelledby="postit-geschaefte-titel">
+    <div class="postit-halter">
+      <div class="sheet postit">
+        <h2 id="postit-geschaefte-titel" class="postit-titel">Lieblings-Geschäfte</h2>
+        <div class="postit-inhalt">
+<div id="settings-fav-stores" class="fav-stores-chips" aria-label="Lieblings-Geschäfte auswählen"></div>
+                        <form id="form-add-fav-store" class="fav-store-add-row">
+                          <input type="text" id="input-fav-store-add" placeholder="Neues Geschäft" aria-label="Neues Geschäft" maxlength="50" autocomplete="off" />
+                          <button type="submit" class="btn btn--prominent btn--compact">Hinzufügen</button>
+                        </form>
+        </div>
+      </div>
+    </div>
+    <button type="button" class="postit-zu" data-close-modal="postit-geschaefte" aria-label="Zettel schließen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
+
+  <div id="postit-kategorien" class="modal-overlay postit-overlay hidden" data-postit data-ohne-tastatur="true" role="dialog" aria-modal="true" aria-labelledby="postit-kategorien-titel">
+    <div class="postit-halter">
+      <div class="sheet postit">
+        <h2 id="postit-kategorien-titel" class="postit-titel">Kategorien</h2>
+        <div class="postit-inhalt">
+<div class="settings-sub-heading-row">
+                          <span class="settings-sub-heading">Eigene Hauptkategorien</span>
+                        </div>
+                        <div id="settings-custom-cats" class="fav-stores-chips"></div>
+                        <form id="form-add-custom-cat" class="custom-cat-form">
+                          <div class="fav-store-add-row">
+                            <input type="text" id="input-custom-cat-name" placeholder="z. B. Hobby" aria-label="Neue Hauptkategorie" maxlength="40" autocomplete="off" />
+                            <button type="submit" class="btn btn--prominent btn--compact">Anlegen</button>
+                          </div>
+                          <div id="settings-cat-colors" class="cat-color-row" role="group" aria-label="Farbe für neue Kategorie"></div>
+                        </form>
+
+                        <div class="settings-subcat-block">
+                          <div class="settings-sub-heading-row">
+                            <span class="settings-sub-heading">Eigene Unterkategorien</span>
+                          </div>
+                          <div id="settings-custom-subcats" class="fav-stores-chips"></div>
+                          <form id="form-add-custom-subcat" class="custom-subcat-form">
+                            <select id="select-subcat-parent" class="pack-store-select" aria-label="Hauptkategorie für neue Unterkategorie wählen"></select>
+                            <div class="fav-store-add-row">
+                              <input type="text" id="input-custom-subcat-name" placeholder="z. B. Kaffee" aria-label="Neue Unterkategorie" maxlength="40" autocomplete="off" />
+                              <button type="submit" class="btn btn--prominent btn--compact">Anlegen</button>
+                            </div>
+                          </form>
+                        </div>
+
+                        <details class="auto-cats-details">
+                          <summary class="auto-cats-summary">
+                            <span class="auto-cats-summary-label">
+                              <span>Automatische Kategorien</span>
+                            </span>
+                            <svg class="danger-chevron" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                          </summary>
+                          <div id="settings-auto-cats" class="fav-stores-chips auto-cats-chips"></div>
+                        </details>
+        </div>
+      </div>
+    </div>
+    <button type="button" class="postit-zu" data-close-modal="postit-kategorien" aria-label="Zettel schließen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
+
+  <div id="postit-weitergeben" class="modal-overlay postit-overlay hidden" data-postit data-ohne-tastatur="true" role="dialog" aria-modal="true" aria-labelledby="postit-weitergeben-titel">
+    <div class="postit-halter">
+      <div class="sheet postit">
+        <h2 id="postit-weitergeben-titel" class="postit-titel">Produkte weitergeben</h2>
+        <div class="postit-inhalt">
+<div class="settings-dual-actions">
+                      <button type="button" id="btn-open-pack-builder" class="btn btn--tinted settings-dual-btn">Teilen</button>
+                      <button type="button" id="btn-trigger-import-pack" class="btn btn--tinted settings-dual-btn">Laden</button>
+                      <input type="file" id="input-import-pack" accept=".skontio-pack.json,.json,application/json" hidden />
+                    </div>
+                    <p class="settings-note">Gib deine gespeicherten Produkte an andere weiter. Deine Ausgaben sind nicht dabei.</p>
+        </div>
+      </div>
+    </div>
+    <button type="button" class="postit-zu" data-close-modal="postit-weitergeben" aria-label="Zettel schließen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
+
+  <div id="postit-sichern" class="modal-overlay postit-overlay hidden" data-postit data-ohne-tastatur="true" role="dialog" aria-modal="true" aria-labelledby="postit-sichern-titel">
+    <div class="postit-halter">
+      <div class="sheet postit">
+        <h2 id="postit-sichern-titel" class="postit-titel">Daten sichern</h2>
+        <div class="postit-inhalt">
+<div class="settings-dual-actions">
+                      <button type="button" id="btn-export-json" class="btn btn--tinted settings-dual-btn">Sichern</button>
+                      <button type="button" id="btn-trigger-import-json" class="btn btn--tinted settings-dual-btn">Wiederherstellen</button>
+                      <input type="file" id="input-import-json" accept="application/json,.json" hidden />
+                    </div>
+                    <p class="settings-note">Skontio speichert alles nur auf diesem Gerät. Sichere deine Daten ab und zu und bevor du das Handy wechselst. <span id="backup-note"></span></p>
+                    <button type="button" id="btn-export-csv" class="text-btn">Einkäufe als Tabelle für Excel</button>
+        </div>
+      </div>
+    </div>
+    <button type="button" class="postit-zu" data-close-modal="postit-sichern" aria-label="Zettel schließen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
+
+  <div id="postit-feedback" class="modal-overlay postit-overlay hidden" data-postit data-ohne-tastatur="true" role="dialog" aria-modal="true" aria-labelledby="postit-feedback-titel">
+    <div class="postit-halter">
+      <div class="sheet postit">
+        <h2 id="postit-feedback-titel" class="postit-titel">Feedback</h2>
+        <div class="postit-inhalt">
+<div class="settings-dual-actions">
+                      <button type="button" id="btn-settings-feedback" class="btn btn--tinted settings-dual-btn">Feedback geben</button>
+                      <button type="button" id="btn-copy-diag" class="btn btn--tinted settings-dual-btn">Fehlerbericht</button>
+                    </div>
+                    <p class="settings-note">Klappt etwas nicht? Tippe auf Fehlerbericht und füge ihn ins Formular ein. Deine Einkäufe stehen nicht drin.</p>
+        </div>
+      </div>
+    </div>
+    <button type="button" class="postit-zu" data-close-modal="postit-feedback" aria-label="Zettel schließen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
+
+  <div id="postit-loeschen" class="modal-overlay postit-overlay hidden" data-postit data-ohne-tastatur="true" role="dialog" aria-modal="true" aria-labelledby="postit-loeschen-titel">
+    <div class="postit-halter">
+      <div class="sheet postit">
+        <h2 id="postit-loeschen-titel" class="postit-titel">Ausgaben löschen</h2>
+        <div class="postit-inhalt">
+          <p class="settings-note">Löscht alle Einkäufe aus deinen Ausgaben. Produkte, Fotos und Geschäfte bleiben erhalten.</p>
+          <button type="button" id="btn-clear-entries" class="btn btn--destructive btn--block">Alle Ausgaben löschen</button>
+        </div>
+      </div>
+    </div>
+    <button type="button" class="postit-zu" data-close-modal="postit-loeschen" aria-label="Zettel schließen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
+
+  <div id="postit-neuer-zettel" class="modal-overlay postit-overlay hidden" data-postit data-ohne-tastatur="true" role="dialog" aria-modal="true" aria-labelledby="postit-neuer-zettel-titel">
+    <div class="postit-halter">
+      <div class="sheet postit">
+        <h2 id="postit-neuer-zettel-titel" class="postit-titel">Neuer Einkaufszettel</h2>
+        <div class="postit-inhalt">
+          <form id="form-zettel-neu" class="fav-store-add-row">
+            <input type="text" id="input-zettel-neu" placeholder="Geschäft oder Name" aria-label="Geschäft oder Name für den neuen Zettel" maxlength="40" autocomplete="off" enterkeyhint="done" />
+            <button type="submit" class="btn btn--prominent btn--compact">Anlegen</button>
+          </form>
+          <div id="zettel-neu-geschaefte" class="fav-stores-chips" role="group" aria-label="Geschäft wählen"></div>
+        </div>
+      </div>
+    </div>
+    <button type="button" class="postit-zu" data-close-modal="postit-neuer-zettel" aria-label="Zettel schließen"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
 
   <!-- MODAL 1: SCANNER (erkennt Barcode und Kassenbon selbst) -->
   <div id="modal-scanner" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="scanner-title">
@@ -788,26 +825,6 @@
   </div>
 
   <!-- MODAL 3: MONATSBUDGET SHEET -->
-  <div id="modal-budget" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="budget-modal-title">
-    <div class="sheet sheet-compact">
-      <button type="button" class="sheet-grabber" data-sheet-grabber aria-label="Fenster nach unten wischen zum Schließen"></button>
-      <div class="sheet-nav">
-        <button type="button" class="btn btn--plain btn--compact" data-close-modal="modal-budget">Abbrechen</button>
-        <h2 id="budget-modal-title" class="t-headline sheet-nav-title">Monatsbudget</h2>
-        <span class="sheet-nav-spacer" aria-hidden="true"></span>
-      </div>
-      <form id="form-budget" class="budget-form">
-        <p class="sheet-desc">So viel willst du im Monat höchstens ausgeben.</p>
-        <div class="currency-input-wrap currency-input-lg">
-          <input type="text" id="input-budget-amount" class="currency-input tabular" inputmode="decimal" placeholder="350,00" required />
-          <span class="currency-unit">€</span>
-        </div>
-        <button type="submit" class="btn btn--prominent btn--block">Speichern</button>
-        <button type="button" id="btn-budget-off" class="btn btn--plain btn--block">Ohne Budget</button>
-      </form>
-    </div>
-  </div>
-
   <!-- MODAL 4: WÖCHENTLICHES KAFFEE-POPUP (fällt von oben rein, schließen nur über großes X) -->
   <div id="modal-coffee" class="modal-overlay modal-overlay--drop hidden" data-drop-top="true" data-close-only-x="true" role="dialog" aria-modal="true" aria-labelledby="coffee-modal-title">
     <div class="sheet sheet-compact sheet-support sheet-drop-card">
@@ -1059,6 +1076,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=58"></script>
+  <script type="module" src="./js/app.js?v=59"></script>
 </body>
 </html>

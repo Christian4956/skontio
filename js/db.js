@@ -16,8 +16,8 @@ import {
   mergeCustomCategories,
   mergeCustomSubcategories,
   resolveCategoryHierarchy
-} from './categories.js?v=58';
-import { DEFAULT_STORES } from './stores.js?v=58';
+} from './categories.js?v=59';
+import { DEFAULT_STORES } from './stores.js?v=59';
 
 const KEYS = {
   ENTRIES: 'sparscan_entries_v1',
@@ -25,7 +25,8 @@ const KEYS = {
   SETTINGS: 'sparscan_settings_v1',
   CUSTOM_STORES: 'sparscan_custom_stores_v1',
   RECEIPT_ALIASES: 'skontio_receipt_aliases_v1',
-  SHOPPING: 'skontio_shopping_v1'
+  SHOPPING: 'skontio_shopping_v1',
+  SHOPPING_LISTS: 'skontio_shopping_lists_v1'
 };
 
 const MAX_RECEIPT_ALIASES = 500;
@@ -477,6 +478,31 @@ export function saveShoppingList(list) {
   writeJSON(KEYS.SHOPPING, list);
 }
 
+/** Alle Einkaufszettel. Der erste ist immer da, die anderen gehören zu einem Geschäft oder haben einen freien Namen. */
+export function getShoppingLists() {
+  const own = readJSON(KEYS.SHOPPING_LISTS, []);
+  return [
+    { id: '', name: 'Allgemein', storeId: '' },
+    ...(Array.isArray(own) ? own : []).filter((l) => l && typeof l.id === 'string' && l.id && typeof l.name === 'string')
+  ];
+}
+
+export function saveShoppingLists(lists) {
+  writeJSON(KEYS.SHOPPING_LISTS, lists.filter((l) => l.id));
+}
+
+/** Legt einen Zettel an oder liefert den, der schon so heißt. */
+export function addShoppingList(name, storeId = '') {
+  const clean = String(name || '').trim().slice(0, 40);
+  if (!clean) return null;
+  const lists = getShoppingLists();
+  const known = lists.find((l) => l.name.toLowerCase() === clean.toLowerCase());
+  if (known) return known;
+  const list = { id: generateId(), name: clean, storeId };
+  saveShoppingLists([...lists, list]);
+  return list;
+}
+
 export function clearAllEntries() {
   writeJSON(KEYS.ENTRIES, []);
 }
@@ -848,6 +874,7 @@ export function exportBackupJSON() {
     customSubcategories: getCustomSubcategories(),
     receiptAliases: getReceiptAliases(),
     shoppingList: getShoppingList(),
+    shoppingLists: getShoppingLists().filter((l) => l.id),
     products: getProductsMap(),
     entries: getEntries()
   }, null, 2);
@@ -1100,12 +1127,20 @@ export function importBackupJSON(rawText) {
   // 7. Einkaufszettel ergänzen (nach Text dedupliziert)
   if (Array.isArray(data.shoppingList)) {
     const list = getShoppingList();
-    const known = new Set(list.map((it) => it.text.toLowerCase()));
+    const listIds = new Map();
+    for (const l of Array.isArray(data.shoppingLists) ? data.shoppingLists : []) {
+      if (typeof l?.id !== 'string' || typeof l.name !== 'string') continue;
+      const own = addShoppingList(l.name, typeof l.storeId === 'string' ? l.storeId : '');
+      if (own) listIds.set(l.id, own.id);
+    }
+    const keyOf = (listId, text) => `${listId}|${text.toLowerCase()}`;
+    const known = new Set(list.map((it) => keyOf(it.listId || '', it.text)));
     for (const item of data.shoppingList) {
       const text = typeof item?.text === 'string' ? item.text.trim().slice(0, 80) : '';
-      if (!text || known.has(text.toLowerCase())) continue;
-      known.add(text.toLowerCase());
-      list.push({ id: generateId(), text, done: item.done === true });
+      const listId = listIds.get(item?.listId) || '';
+      if (!text || known.has(keyOf(listId, text))) continue;
+      known.add(keyOf(listId, text));
+      list.push({ id: generateId(), text, done: item.done === true, listId });
     }
     saveShoppingList(list);
   }

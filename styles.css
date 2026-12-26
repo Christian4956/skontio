@@ -3344,3 +3344,86 @@ button {
 .laden-chip { display: inline-flex; align-items: center; }
 .legal-doc ul { margin: 0; padding-left: 20px; line-height: 28px; }
 .legal-doc li { overflow-wrap: anywhere; }
+
+/* =========================================================
+   POST-ITS: alles, was man einstellt (js/postit.js)
+   Eigene Tinte, weil das Papier auch im dunklen Modus gelb bleibt.
+   ========================================================= */
+.postit-overlay { flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: calc(var(--safe-top) + 20px) 22px calc(var(--safe-bottom) + 76px); background: rgba(20, 24, 36, 0.42); }
+.postit-halter {
+  position: relative; display: flex; flex-direction: column; width: 100%; max-width: 372px; min-height: 0;
+  filter: drop-shadow(0 1px 1px rgba(20, 20, 10, 0.22)) drop-shadow(0 12px 14px rgba(20, 20, 10, 0.24));
+  will-change: transform;
+}
+.sheet.postit {
+  color-scheme: light;
+  --papier: #ffea94;
+  --papier-dunkel: #f8dc74;
+  --label: #1b2a52; --label-2: #47506b; --label-3: #6d6a4e; --label-4: #a99f68; --placeholder: #5a5f6e;
+  --bg: var(--papier); --bg-2: var(--papier-dunkel); --bg-cell: var(--papier); --bg-elevated: var(--papier); --bg-grouped: var(--papier);
+  --fill: #efd062; --fill-2: var(--papier-dunkel); --separator: #dcc262;
+  --tag: #ffbe2e; --auf-gelb: #1b2a52;
+  --accent: var(--label); --accent-fill: var(--tag); --accent-fill-hover: var(--tag); --accent-on-fill: var(--auf-gelb); --accent-text: var(--label); --accent-tint: var(--fill-2);
+  --save-text: #a50f26; --red-text: #a50f26;
+  display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; max-width: none; max-height: none; padding: 0; overflow: hidden;
+  background: linear-gradient(var(--papier-dunkel), var(--papier) 64px); color: var(--label); border-radius: 0;
+}
+.postit-titel { flex: none; margin: 0; padding: 20px 20px 8px; font-size: 1.375rem; line-height: 32px; font-weight: 700; touch-action: none; cursor: grab; }
+.postit-inhalt { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 20px 48px; touch-action: pan-y; }
+.postit-inhalt.passt { touch-action: none; }
+.postit-umschlag { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.umschlag-knick { stop-color: #e2bf4c; }
+.umschlag-hell { stop-color: #fff3bd; }
+.umschlag-ecke { stop-color: #f6da72; }
+.postit-ecke { position: absolute; right: -10px; bottom: -10px; width: 64px; height: 64px; touch-action: none; cursor: grab; }
+.postit-ecke:active, .postit-titel:active { cursor: grabbing; }
+.postit-zu { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--bg); color: var(--label); border: 1.5px solid var(--label); }
+.postit-zu:active { opacity: 0.6; }
+.fliegt .postit-zu { opacity: 0; transition: opacity 0.15s; }
+:root[data-theme="dark"] .sheet.postit { --papier: #f0d982; --papier-dunkel: #e6cb69; --fill: #d9bb52; --separator: #c9ae55; --tag: #f5ad24; }
+@media (prefers-color-scheme: dark) { :root[data-theme="system"] .sheet.postit { --papier: #f0d982; --papier-dunkel: #e6cb69; --fill: #d9bb52; --separator: #c9ae55; --tag: #f5ad24; } }
+
+.postit .settings-block + .settings-block { margin-top: 12px; }
+.postit .settings-block .segmented { margin: 0; }
+.postit .settings-block .segmented button { min-height: 44px; padding-top: 8px; }
+.postit .settings-block .segmented button::before { inset: 0 -10px; }
+.postit .settings-block .segmented .segmented-indicator::after { bottom: 10px; }
+.postit .settings-note { line-height: 1.5; color: var(--label-2); }
+.postit .settings-dual-actions + .settings-note { margin-top: 12px; }
+.postit .settings-note + .btn { margin-top: 16px; }
+.postit .fav-store-add-row { margin: 4px 0 12px; }
+.postit .settings-accordion-body { padding: 0; }
+.postit .sheet-desc { line-height: 1.5; }
+.postit #form-budget .currency-input-wrap { margin: 14px 0; }
+.postit .field, .postit input:not([type="file"]), .postit select { background-color: color-mix(in srgb, var(--papier) 45%, #fff); color: var(--label); }
+.postit .btn--plain { color: var(--label); }
+
+/* Meldungen stehen unter dem X, nicht darüber */
+body:has(.postit-overlay:not(.hidden)) .toast { bottom: calc(var(--safe-bottom) + 16px); }
+
+/* Einstellungen als Liste: links was, rechts wie es gerade steht */
+.einstell-zeile { display: flex; align-items: flex-end; gap: 12px; width: 100%; min-height: 56px; padding: 14px 0 0; line-height: 28px; text-align: left; color: var(--label); }
+.einstell-zeile .settings-label { flex: none; }
+.einstell-wert { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font-size: var(--text-callout); color: var(--label-2); }
+.einstell-pfeil { flex: none; margin-bottom: 6px; color: var(--label-2); }
+.einstell-zeile:active { opacity: 0.55; }
+
+/* Einkaufszettel: ein Reiter je Zettel */
+.zettel-kopf { margin-bottom: 0; }
+.zettel-reiter { display: flex; gap: 22px; height: 56px; margin: 0 -16px 0 0; padding: 0 16px 0 6px; margin-left: -6px; overflow-x: auto; scrollbar-width: none; }
+.zettel-reiter::-webkit-scrollbar { display: none; }
+.reiter { position: relative; flex: none; height: 56px; padding: 28px 0 0; line-height: 28px; font-size: var(--text-callout); font-weight: 600; color: var(--label-2); white-space: nowrap; }
+.reiter::before { content: ""; position: absolute; inset: 0 -11px; }
+.reiter > span { display: inline-block; height: 26px; line-height: 28px; }
+.reiter small { margin-left: 5px; font-size: var(--text-footnote); font-weight: 600; }
+.reiter[aria-pressed="true"] { color: var(--label); }
+.reiter[aria-pressed="true"] > span { margin: 0 -6px; padding: 0 6px; background: var(--tag); color: var(--auf-gelb); border-radius: 9px 4px 8px 3px / 6px 10px 5px 9px; }
+.reiter[aria-pressed="true"] small { margin-left: 11px; }
+.reiter-neu { color: var(--label); text-decoration: underline; text-underline-offset: 4px; }
+.reiter:active { opacity: 0.6; }
+.zettel-leer { padding-top: 28px; }
+.postit .fav-store-chip:not(.is-fav) { border: 1.5px solid var(--separator); border-radius: 9px 12px 8px 11px / 11px 8px 12px 9px; }
+.postit .currency-input-wrap { background-color: color-mix(in srgb, var(--papier) 45%, #fff); }
+.postit .currency-input-wrap input:not([type="file"]) { background: none; }
+/* Safari zeichnet den Schatten des Halters nur, wenn das Blatt keine eigene Ebene hat */
+.sheet.postit { will-change: auto; }

@@ -508,7 +508,7 @@ export function openModalWithOrigin(modalEl, triggerEl, settingLevel = 'strong')
   }
 
   // Sicherstellen, dass Wischen nach unten auch ohne explizite Vorab-Bindung aktiv ist
-  if (modalEl.dataset.closeOnlyX !== 'true' && !swipeDismissBindings.has(modalEl)) {
+  if (modalEl.dataset.closeOnlyX !== 'true' && !('postit' in modalEl.dataset) && !swipeDismissBindings.has(modalEl)) {
     enableSheetSwipeDismiss(modalEl);
   }
 
