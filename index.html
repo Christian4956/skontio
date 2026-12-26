@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#24221f" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#eaf2e0" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#20352c" media="(prefers-color-scheme: dark)" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Skontio" />
@@ -19,11 +19,11 @@
     try {
       const look = JSON.parse(localStorage.getItem('sparscan_settings_v1') || '{}').appearance || 'system';
       document.documentElement.dataset.theme = look;
-      const paper = { light: '#ffffff', dark: '#24221f' }[look];
+      const paper = { light: '#eaf2e0', dark: '#20352c' }[look];
       if (paper) document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => { meta.content = paper; });
     } catch { /* unlesbare Einstellungen: es bleibt bei Hell */ }
   </script>
-  <link rel="stylesheet" href="./styles.css?v=51" />
+  <link rel="stylesheet" href="./styles.css?v=52" />
   <!-- Fallback-Bibliothek für ältere Browser ohne WASM/BarcodeDetector -->
   <script src="./vendor/html5-qrcode.min.js" defer></script>
 </head>
@@ -172,7 +172,7 @@
             <!-- Left / Top Summary Column -->
             <div class="dashboard-overview">
               <!-- Erst die Summe, dann wie viel gespart wurde, darunter das Budget -->
-              <div class="rechnung">
+              <div class="rechnung tafel">
                 <div class="rechnung-summe">
                   <span>Ausgegeben</span>
                   <span id="stat-spent" class="marker">0,00 €</span>
@@ -202,10 +202,11 @@
             <!-- Right / Bottom Breakdown Column -->
             <div class="dashboard-breakdown">
               <div class="section-header">
-                <h2 class="section-title">Wofür?</h2>
-                <div id="breakdown-view-segmented" class="segmented segmented--two segmented--compact" data-active-index="0" role="tablist" aria-label="Ausgaben gruppieren">
+                <h2 class="visually-hidden">Einkäufe</h2>
+                <div id="breakdown-view-segmented" class="segmented segmented--compact" data-active-index="0" role="tablist" aria-label="Ausgaben gruppieren">
                   <span class="segmented-indicator" aria-hidden="true"></span>
-                  <button type="button" class="breakdown-mode-tab active" data-breakdown-mode="category" role="tab" aria-selected="true" aria-pressed="true" aria-label="Nach Kategorie gruppieren">Kategorien</button>
+                  <button type="button" class="breakdown-mode-tab active" data-breakdown-mode="list" role="tab" aria-selected="true" aria-pressed="true" aria-label="Alle Einkäufe nach Datum">Liste</button>
+                  <button type="button" class="breakdown-mode-tab" data-breakdown-mode="category" role="tab" aria-selected="false" aria-pressed="false" aria-label="Nach Kategorie gruppieren">Kategorien</button>
                   <button type="button" class="breakdown-mode-tab" data-breakdown-mode="store" role="tab" aria-selected="false" aria-pressed="false" aria-label="Nach Geschäft gruppieren">Geschäfte</button>
                 </div>
               </div>
@@ -743,7 +744,7 @@
               <button type="button" id="btn-adopt-normal-price" class="btn-inline-chip">Als Normalpreis setzen</button>
             </div>
 
-            <div class="live-result-banner" id="live-result-banner">
+            <div class="live-result-banner tafel" id="live-result-banner">
               <div class="live-result-main">
                 <span id="live-total-label" class="live-label">Du zahlst</span>
                 <strong id="live-total-final" class="live-final-amount marker">0,00 €</strong>
@@ -1032,6 +1033,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=51"></script>
+  <script type="module" src="./js/app.js?v=52"></script>
 </body>
 </html>

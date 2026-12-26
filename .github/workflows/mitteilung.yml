@@ -1,0 +1,52 @@
+# Christian schreibt eine Mitteilung auf mitteilung.html. "Senden" öffnet hier ein ausgefülltes Issue.
+# Nur Issues vom Besitzer des Repos ändern hinweis.json, alle anderen werden ignoriert.
+name: Mitteilung
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: write
+  issues: write
+  pages: write
+concurrency: mitteilung
+jobs:
+  eintragen:
+    if: github.event.issue.user.login == github.repository_owner && startsWith(github.event.issue.title, 'Mitteilung')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prüfen und eintragen
+        env:
+          INHALT: ${{ github.event.issue.body }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+          roh = os.environ['INHALT']
+          daten = json.loads(roh[roh.index('{'):roh.rindex('}') + 1])
+          grenzen = {'id': 60, 'titel': 60, 'text': 240, 'link': 300, 'linkText': 30, 'bis': 10}
+          neu = {k: str(daten.get(k, '')).strip()[:n] for k, n in grenzen.items()}
+          assert not neu['id'] or neu['text'], 'Der Text fehlt'
+          assert not neu['link'] or neu['link'].startswith('https://'), 'Der Link muss mit https:// anfangen'
+          assert not neu['bis'] or re.fullmatch(r'\d{4}-\d\d-\d\d', neu['bis']), 'Das Datum ist falsch'
+          with open('hinweis.json', 'w') as datei:
+              json.dump(neu, datei, ensure_ascii=False, indent=2)
+              datei.write('\n')
+          PY
+      - name: Veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMMER: ${{ github.event.issue.number }}
+        run: |
+          git config user.name "Skontio Mitteilung"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add hinweis.json
+          git diff --cached --quiet || git commit -m "Mitteilung geändert"
+          git push
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
+          gh issue close "$NUMMER" --comment "Ist eingetragen und in ein paar Minuten in der App zu sehen."
+      - name: Fehler melden
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMMER: ${{ github.event.issue.number }}
+        run: gh issue comment "$NUMMER" --repo "$GITHUB_REPOSITORY" --body "Das hat nicht geklappt. In der App hat sich nichts geändert."

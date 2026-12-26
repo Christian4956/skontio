@@ -3,16 +3,16 @@ import {
   getCustomCategories,
   getSubcategoriesFor,
   resolveCategoryHierarchy
-} from './categories.js?v=51';
+} from './categories.js?v=52';
 import {
   formatEuro,
   formatInputMoney,
   formatPercent,
   roundMoney,
   roundPercent
-} from './calculator.js?v=51';
-import { getProductPreferredDefaults, getStoreById } from './db.js?v=51';
-import { renderIcon } from './icons.js?v=51';
+} from './calculator.js?v=52';
+import { getProductPreferredDefaults, getStoreById } from './db.js?v=52';
+import { renderIcon } from './icons.js?v=52';
 
 export function escapeHtml(str) {
   return String(str || '')
@@ -255,6 +255,30 @@ function renderEntryRowHtml(entry, { groupBy = 'category' } = {}) {
   `;
 }
 
+/** Alle Einkäufe wie im Kassenbuch: neueste zuerst, das Datum steht nur beim ersten Artikel des Tages im Rand. */
+function renderLedgerHtml(entries, totalSpent) {
+  let lastDay = '';
+  const rows = [...entries].sort((a, b) => b.date.localeCompare(a.date)).map((entry) => {
+    const day = entry.date.slice(0, 10);
+    const store = entry.storeId ? getStoreById(entry.storeId)?.name : '';
+    const amount = entry.quantity > 1 ? `${String(entry.quantity).replace('.', ',')}×` : '';
+    const saved = (entry.totalSavings || 0) > 0.004 ? `${formatEuro(entry.totalSavings)} gespart` : '';
+    const meta = [amount, store, saved].filter(Boolean).join(', ');
+    const date = day === lastDay ? '' : `<span class="rand">${Number(day.slice(8))}.</span>`;
+    lastDay = day;
+    return `
+      <button type="button" class="entry-row" data-edit-entry="${escapeHtml(entry.id)}">
+        ${date}
+        <span class="entry-left">
+          <span class="entry-name">${escapeHtml(entry.name)}</span>
+          ${meta ? `<span class="entry-meta">${escapeHtml(meta)}</span>` : ''}
+        </span>
+        <span class="entry-right"><span class="item-price-final">${formatEuro(entry.totalFinalPrice)}</span></span>
+      </button>`;
+  });
+  return `<div class="liste">${rows.join('')}<div class="liste-summe"><span>Summe</span><b>${formatEuro(totalSpent)}</b></div></div>`;
+}
+
 export function renderBreakdown({ container, entries, openCategories, totalSpent, groupBy = 'category' }) {
   if (!entries.length) {
     container.innerHTML = `
@@ -264,6 +288,11 @@ export function renderBreakdown({ container, entries, openCategories, totalSpent
         <button type="button" class="text-btn text-btn--eng" data-empty-action="manual">Von Hand eintragen</button>
       </div>
     `;
+    return;
+  }
+
+  if (groupBy === 'list') {
+    container.innerHTML = renderLedgerHtml(entries, totalSpent);
     return;
   }
 

@@ -1,6 +1,6 @@
-import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=51';
-import { initNotice } from './notice.js?v=51';
-import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=51';
+import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=52';
+import { initNotice } from './notice.js?v=52';
+import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=52';
 import {
   CATEGORIES,
   CUSTOM_CATEGORY_COLORS,
@@ -15,7 +15,7 @@ import {
   resolveCategoryHierarchy,
   restoreCustomCategory,
   restoreCustomSubcategory
-} from './categories.js?v=51';
+} from './categories.js?v=52';
 import {
   calcFromFinalPrice,
   calcFromPercent,
@@ -25,7 +25,7 @@ import {
   parseDecimal,
   roundMoney,
   roundPercent
-} from './calculator.js?v=51';
+} from './calculator.js?v=52';
 import {
   addCustomStore,
   clearAllEntries,
@@ -56,10 +56,10 @@ import {
   saveSettings,
   toggleFavoriteStore,
   upsertProduct
-} from './db.js?v=51';
-import { renderIcon } from './icons.js?v=51';
-import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=51';
-import { initShopping, tickOffPurchased } from './shopping.js?v=51';
+} from './db.js?v=52';
+import { renderIcon } from './icons.js?v=52';
+import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=52';
+import { initShopping, tickOffPurchased } from './shopping.js?v=52';
 import {
   animateStretchBubble,
   closeModalToOrigin,
@@ -68,11 +68,11 @@ import {
   pulsePop,
   resolveMotionLevel,
   swapDateLabel
-} from './motion.js?v=51';
-import { lookupBarcode } from './openfoodfacts.js?v=51';
-import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=51';
-import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=51';
-import { isReadableReceipt } from './recognize.js?v=51';
+} from './motion.js?v=52';
+import { lookupBarcode } from './openfoodfacts.js?v=52';
+import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=52';
+import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=52';
+import { isReadableReceipt } from './recognize.js?v=52';
 import {
   computeReceiptReviewSummary,
   computeSummary,
@@ -90,13 +90,13 @@ import {
   renderReceiptReviewList,
   renderStorePickerList,
   toISODate
-} from './ui.js?v=51';
+} from './ui.js?v=52';
 
 // --- App State ---
 const state = {
   tab: 'dashboard',
   period: 'month',
-  breakdownMode: 'category',
+  breakdownMode: 'list',
   anchorDate: new Date(),
   openCategories: new Set(),
   productSearch: '',
@@ -363,7 +363,7 @@ function applyPreferences(settings = getSettings()) {
   root.dataset.theme = appearance;
   root.dataset.motion = motion;
   // Die Uhrzeit-Zeile bekommt dieselbe Papierfarbe, auch wenn hier anders gewählt ist als im Handy
-  const paperColor = { light: '#ffffff', dark: '#24221f' };
+  const paperColor = { light: '#eaf2e0', dark: '#20352c' };
   document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
     const system = meta.media.includes('dark') ? 'dark' : 'light';
     meta.content = paperColor[appearance] || paperColor[system];
@@ -1826,10 +1826,10 @@ function setActivePeriod(period) {
 }
 
 function setBreakdownMode(mode) {
-  const next = mode === 'store' ? 'store' : 'category';
+  const idxMap = { list: 0, category: 1, store: 2 };
+  const next = mode in idxMap ? mode : 'list';
   if (state.breakdownMode === next) return;
   const prev = state.breakdownMode;
-  const idxMap = { category: 0, store: 1 };
   const motion = getMotionSetting();
 
   const prevBtn = els.breakdownViewSegmented?.querySelector(`[data-breakdown-mode="${prev}"]`);
@@ -3489,7 +3489,7 @@ function init() {
   initNotice();
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=51').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=52').catch(() => {});
   }
 }
 
