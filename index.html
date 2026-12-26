@@ -23,7 +23,7 @@
       if (paper) document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => { meta.content = paper; });
     } catch { /* unlesbare Einstellungen: es bleibt bei Hell */ }
   </script>
-  <link rel="stylesheet" href="./styles.css?v=54" />
+  <link rel="stylesheet" href="./styles.css?v=55" />
   <!-- Fallback-Bibliothek für ältere Browser ohne WASM/BarcodeDetector -->
   <script src="./vendor/html5-qrcode.min.js" defer></script>
 </head>
@@ -233,8 +233,14 @@
           </div>
           <button type="button" id="btn-shopping-clear" class="text-btn hidden"></button>
           <div id="shopping-suggest-box" class="zettel-vorschlaege hidden">
-            <h2 class="section-title">Schon mal gekauft</h2>
-            <div id="shopping-suggestions"></div>
+            <div class="search-field gekauft-suche">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7.5"/><path d="M21 21l-4.35-4.35"/>
+              </svg>
+              <input type="search" id="gekauft-suche" placeholder="Schon mal gekauft" aria-label="In schon mal gekauften Produkten suchen" autocomplete="off" enterkeyhint="search" />
+            </div>
+            <div id="shopping-suggestions" role="group" aria-label="Schon mal gekauft"></div>
+            <p id="gekauft-leer" class="gekauft-leer hidden" role="status"></p>
           </div>
         </section>
 
@@ -1032,6 +1038,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=54"></script>
+  <script type="module" src="./js/app.js?v=55"></script>
 </body>
 </html>

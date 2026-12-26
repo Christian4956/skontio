@@ -3,16 +3,16 @@ import {
   getCustomCategories,
   getSubcategoriesFor,
   resolveCategoryHierarchy
-} from './categories.js?v=54';
+} from './categories.js?v=55';
 import {
   formatEuro,
   formatInputMoney,
   formatPercent,
   roundMoney,
   roundPercent
-} from './calculator.js?v=54';
-import { getProductPreferredDefaults, getStoreById } from './db.js?v=54';
-import { renderIcon } from './icons.js?v=54';
+} from './calculator.js?v=55';
+import { getProductPreferredDefaults, getStoreById } from './db.js?v=55';
+import { renderIcon } from './icons.js?v=55';
 
 export function escapeHtml(str) {
   return String(str || '')

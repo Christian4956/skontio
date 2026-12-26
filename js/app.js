@@ -1,6 +1,6 @@
-import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=54';
-import { initNotice } from './notice.js?v=54';
-import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=54';
+import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=55';
+import { initNotice } from './notice.js?v=55';
+import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=55';
 import {
   CATEGORIES,
   CUSTOM_CATEGORY_COLORS,
@@ -15,7 +15,7 @@ import {
   resolveCategoryHierarchy,
   restoreCustomCategory,
   restoreCustomSubcategory
-} from './categories.js?v=54';
+} from './categories.js?v=55';
 import {
   calcFromFinalPrice,
   calcFromPercent,
@@ -25,7 +25,7 @@ import {
   parseDecimal,
   roundMoney,
   roundPercent
-} from './calculator.js?v=54';
+} from './calculator.js?v=55';
 import {
   addCustomStore,
   clearAllEntries,
@@ -56,10 +56,10 @@ import {
   saveSettings,
   toggleFavoriteStore,
   upsertProduct
-} from './db.js?v=54';
-import { renderIcon } from './icons.js?v=54';
-import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=54';
-import { initShopping, tickOffPurchased } from './shopping.js?v=54';
+} from './db.js?v=55';
+import { renderIcon } from './icons.js?v=55';
+import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=55';
+import { initShopping, tickOffPurchased } from './shopping.js?v=55';
 import {
   animateStretchBubble,
   closeModalToOrigin,
@@ -68,11 +68,11 @@ import {
   pulsePop,
   resolveMotionLevel,
   swapDateLabel
-} from './motion.js?v=54';
-import { lookupBarcode } from './openfoodfacts.js?v=54';
-import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=54';
-import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=54';
-import { isReadableReceipt } from './recognize.js?v=54';
+} from './motion.js?v=55';
+import { lookupBarcode } from './openfoodfacts.js?v=55';
+import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=55';
+import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=55';
+import { isReadableReceipt } from './recognize.js?v=55';
 import {
   computeReceiptReviewSummary,
   computeSummary,
@@ -90,7 +90,7 @@ import {
   renderReceiptReviewList,
   renderStorePickerList,
   toISODate
-} from './ui.js?v=54';
+} from './ui.js?v=55';
 
 // --- App State ---
 const state = {
@@ -3489,7 +3489,7 @@ function init() {
   initNotice();
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=54').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=55').catch(() => {});
   }
 }
 

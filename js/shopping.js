@@ -1,11 +1,12 @@
 /** Einkaufszettel: aufschreiben, abhaken, beim Scannen von selbst abhaken. */
 
-import { formatEuro, roundMoney } from './calculator.js?v=54';
-import { SUBCATEGORIES, detectCategory } from './categories.js?v=54';
-import { generateId, getEntries, getProductsList, getShoppingList, saveShoppingList } from './db.js?v=54';
-import { escapeHtml } from './ui.js?v=54';
+import { formatEuro, roundMoney } from './calculator.js?v=55';
+import { SUBCATEGORIES, detectCategory } from './categories.js?v=55';
+import { generateId, getEntries, getProductsList, getShoppingList, saveShoppingList } from './db.js?v=55';
+import { escapeHtml } from './ui.js?v=55';
 
 const MAX_SUGGESTIONS = 5;
+const MAX_RESULTS = 20;
 
 /** „2 Milch“ oder „3x Joghurt“ sind Stückzahlen, „500 g Mehl“ nicht. */
 function pieces(text) {
@@ -71,15 +72,39 @@ function lastPrice(text, entries, products) {
   return products.find((p) => p.normalPrice != null && matchesItem(text, p.name))?.normalPrice ?? null;
 }
 
-function suggest(typed, list, entries, products) {
-  const query = typed.trim().toLowerCase();
-  const counts = new Map();
-  for (const { name } of [...entries, ...products]) {
-    if (name && !list.some((it) => matchesItem(it.text, name)) && name.toLowerCase().includes(query)) {
-      counts.set(name, (counts.get(name) || 0) + 1);
-    }
+const plain = (text) => String(text || '').toLowerCase()
+  .replace(/[äöüß]/g, (c) => ({ ä: 'ae', ö: 'oe', ü: 'ue', ß: 'ss' })[c]);
+
+/**
+ * Alles schon mal Gekaufte, das Häufigste zuerst. Ein Einkauf (gleicher Tag, gleiches Geschäft)
+ * zählt je Produkt einmal, egal wie viele Stück. Erwartet die neuesten Einträge zuerst.
+ */
+export function boughtProducts(entries) {
+  const nameOfBarcode = new Map();
+  const found = new Map();
+  for (const entry of entries) {
+    if (!entry.name) continue;
+    if (entry.barcode && !nameOfBarcode.has(entry.barcode)) nameOfBarcode.set(entry.barcode, entry.name);
+    const name = (entry.barcode && nameOfBarcode.get(entry.barcode)) || entry.name;
+    const key = plain(name).trim();
+    if (!found.has(key)) found.set(key, { name, trips: new Set() });
+    found.get(key).trips.add(`${entry.date}|${entry.storeId || ''}`);
   }
-  return [...counts].sort((a, b) => b[1] - a[1]).slice(0, MAX_SUGGESTIONS).map(([name]) => name);
+  return [...found.values()]
+    .map(({ name, trips }) => ({ name, count: trips.size }))
+    .sort((a, b) => b.count - a.count);
+}
+
+/** Ohne Suche die 5 häufigsten, die noch nicht auf dem Zettel stehen. Mit Suche alles Passende. */
+function suggest(typed, list, bought) {
+  const words = plain(typed).split(/\s+/).filter(Boolean);
+  if (!words.length) {
+    return bought.filter(({ name }) => !list.some((it) => matchesItem(it.text, name))).slice(0, MAX_SUGGESTIONS);
+  }
+  return bought
+    .filter(({ name }) => words.every((word) => plain(name).includes(word)))
+    .slice(0, MAX_RESULTS)
+    .map((item) => ({ ...item, listed: list.some((it) => !it.done && plain(it.text) === plain(item.name)) }));
 }
 
 export function initShopping({ showToast }) {
@@ -91,6 +116,8 @@ export function initShopping({ showToast }) {
   const totalRow = $('shopping-total-row');
   const suggestEl = $('shopping-suggestions');
   const suggestBox = $('shopping-suggest-box');
+  const searchInput = $('gekauft-suche');
+  const noneEl = $('gekauft-leer');
   const clearBtn = $('btn-shopping-clear');
   const shareBtn = $('btn-shopping-share');
 
@@ -122,9 +149,17 @@ export function initShopping({ showToast }) {
     clearBtn.classList.toggle('hidden', !doneCount);
     clearBtn.textContent = `Abgehakte entfernen (${doneCount})`;
 
-    const names = suggest(input.value, list, entries, products);
-    suggestBox.classList.toggle('hidden', !names.length);
-    suggestEl.innerHTML = names.map((name) => `<button type="button" class="vorschlag" data-suggest="${escapeHtml(name)}">${escapeHtml(name)}</button>`).join('');
+    const bought = boughtProducts(entries);
+    const typed = searchInput.value.trim() || input.value.trim();
+    const found = suggest(typed, list, bought);
+    suggestBox.classList.toggle('hidden', !bought.length);
+    noneEl.classList.toggle('hidden', found.length > 0);
+    noneEl.textContent = typed ? `„${typed}“ hast du noch nicht gekauft.` : 'Alles davon steht schon auf dem Zettel.';
+    suggestEl.innerHTML = found.map(({ name, count, listed }) => `
+      <button type="button" class="vorschlag" data-suggest="${escapeHtml(name)}"${listed ? ' disabled' : ''}>
+        <span class="vorschlag-name">${escapeHtml(name)}</span>
+        <span class="vorschlag-zahl">${listed ? 'steht drauf' : `${count}× gekauft`}</span>
+      </button>`).join('');
   }
 
   function add(text) {
@@ -140,6 +175,7 @@ export function initShopping({ showToast }) {
     }
     saveShoppingList(list);
     input.value = '';
+    searchInput.value = '';
     render();
   }
 
@@ -150,6 +186,7 @@ export function initShopping({ showToast }) {
     input.scrollIntoView({ block: 'center' });
   });
   input.addEventListener('input', render);
+  searchInput.addEventListener('input', render);
   suggestEl.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-suggest]');
     if (btn) add(btn.dataset.suggest);
