@@ -1,8 +1,11 @@
 {
-  "id": "",
-  "titel": "",
-  "text": "",
+  "id": "m-1798318079528",
+  "titel": "Bitt Aktualisieren",
+  "text": "Es gibt eine eine neue Version von Skontio",
   "link": "",
   "linkText": "",
-  "bis": ""
+  "ab": "",
+  "bis": "",
+  "art": "update",
+  "version": "74"
 }
