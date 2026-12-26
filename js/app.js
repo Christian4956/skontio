@@ -1,5 +1,5 @@
-import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=43';
-import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=43';
+import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=44';
+import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=44';
 import {
   CATEGORIES,
   CUSTOM_CATEGORY_COLORS,
@@ -14,7 +14,7 @@ import {
   resolveCategoryHierarchy,
   restoreCustomCategory,
   restoreCustomSubcategory
-} from './categories.js?v=43';
+} from './categories.js?v=44';
 import {
   calcFromFinalPrice,
   calcFromPercent,
@@ -24,7 +24,7 @@ import {
   parseDecimal,
   roundMoney,
   roundPercent
-} from './calculator.js?v=43';
+} from './calculator.js?v=44';
 import {
   addCustomStore,
   clearAllEntries,
@@ -50,8 +50,9 @@ import {
   saveSettings,
   toggleFavoriteStore,
   upsertProduct
-} from './db.js?v=43';
-import { renderIcon } from './icons.js?v=43';
+} from './db.js?v=44';
+import { renderIcon } from './icons.js?v=44';
+import { initShopping, tickOffPurchased } from './shopping.js?v=44';
 import {
   animateNavIcon,
   animateStretchBubble,
@@ -62,11 +63,11 @@ import {
   pulsePop,
   resolveMotionLevel,
   swapDateLabel
-} from './motion.js?v=43';
-import { lookupBarcode } from './openfoodfacts.js?v=43';
-import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=43';
-import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=43';
-import { isReadableReceipt } from './recognize.js?v=43';
+} from './motion.js?v=44';
+import { lookupBarcode } from './openfoodfacts.js?v=44';
+import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=44';
+import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=44';
+import { isReadableReceipt } from './recognize.js?v=44';
 import {
   computeReceiptReviewSummary,
   computeSummary,
@@ -82,10 +83,9 @@ import {
   renderBreakdown,
   renderProductsList,
   renderReceiptReviewList,
-  writePriceTag,
   renderStorePickerList,
   toISODate
-} from './ui.js?v=43';
+} from './ui.js?v=44';
 
 // --- App State ---
 const state = {
@@ -131,6 +131,7 @@ const els = {
   launchScreen: document.getElementById('launch-screen'),
   views: {
     dashboard: document.getElementById('view-dashboard'),
+    shopping: document.getElementById('view-shopping'),
     products: document.getElementById('view-products'),
     settings: document.getElementById('view-settings')
   },
@@ -369,13 +370,13 @@ function applyPreferences(settings = getSettings()) {
 // --- Number Roll Animation ---
 const activeNumberAnims = new WeakMap();
 
-function animateEuroValue(el, fromVal, toVal, write = (target, val) => { target.textContent = formatEuro(val); }) {
+function animateEuroValue(el, fromVal, toVal) {
   const prevRaf = activeNumberAnims.get(el);
   if (prevRaf) cancelAnimationFrame(prevRaf);
 
   const level = resolveMotionLevel(getMotionSetting());
   if (level === 'off' || Math.abs(toVal - fromVal) < 0.01) {
-    write(el, toVal);
+    el.textContent = formatEuro(toVal);
     return;
   }
 
@@ -385,7 +386,7 @@ function animateEuroValue(el, fromVal, toVal, write = (target, val) => { target.
     const t = Math.min(1, (now - start) / duration);
     const eased = 1 - Math.pow(1 - t, 3);
     const val = fromVal + (toVal - fromVal) * eased;
-    write(el, t < 1 ? val : toVal);
+    el.textContent = formatEuro(t < 1 ? val : toVal);
     if (t < 1) {
       activeNumberAnims.set(el, requestAnimationFrame(step));
     } else {
@@ -479,8 +480,11 @@ async function closeModal(modalEl) {
 }
 
 // --- Render Dashboard, Products & Settings ---
+let shopping = null;
+
 function renderAll({ animate = false } = {}) {
   renderDashboard({ animate });
+  shopping?.render();
   renderProductsTab({ animate });
   renderSettingsTab();
 }
@@ -501,10 +505,11 @@ function renderDashboard({ animate = false, labelTransition = null } = {}) {
   } else {
     els.dateLabel.textContent = nextLabel;
   }
+  els.dateLabel.classList.toggle('is-long', nextLabel.length > 14);
   const isCurrent = isSamePeriod(state.anchorDate, new Date(), state.period);
   els.dateTodayBtn.classList.toggle('hidden', isCurrent);
 
-  animateEuroValue(els.statSpent, state.displayedSpent, summary.spent, writePriceTag);
+  animateEuroValue(els.statSpent, state.displayedSpent, summary.spent);
   animateEuroValue(els.statSaved, state.displayedSaved, summary.saved);
   state.displayedSpent = summary.spent;
   state.displayedSaved = summary.saved;
@@ -559,8 +564,6 @@ function renderDashboard({ animate = false, labelTransition = null } = {}) {
     groupBy: state.breakdownMode
   });
 
-  if (animate) {
-  }
 }
 
 function updateCategoryOriginBadge(catId) {
@@ -833,7 +836,7 @@ function renderLiveCalculatorBanner(calc, { pulse = false } = {}) {
   const qty = calc.quantity;
 
   els.liveTotalLabel.textContent = qty > 1 ? `Gesamt (${qty}×)` : 'Du zahlst';
-  writePriceTag(els.liveTotalFinal, calc.totalFinalPrice);
+  els.liveTotalFinal.textContent = formatEuro(calc.totalFinalPrice);
 
   if (calc.totalSavings > 0.004) {
     els.liveResultBanner.classList.add('has-savings');
@@ -1392,6 +1395,7 @@ async function saveCheckedReceiptItems() {
       totalSavings,
       date
     });
+    tickOffPurchased([saved.name]);
 
     savedEntries.push(saved);
     state.openCategories.add(saved.categoryId);
@@ -1635,7 +1639,7 @@ function syncStretchIndicators() {
 function setActiveTab(target) {
   if (state.tab === target) return;
   const prevTab = state.tab;
-  const tabOrder = { dashboard: 0, products: 1, settings: 2 };
+  const tabOrder = { dashboard: 0, shopping: 1, products: 2, settings: 3 };
   const dir = (tabOrder[target] ?? 0) >= (tabOrder[prevTab] ?? 0) ? 1 : -1;
   const motion = getMotionSetting();
 
@@ -1646,8 +1650,8 @@ function setActiveTab(target) {
   const nextSideBtn = els.sidebarNav?.querySelector(`.sidebar-item[data-tab="${target}"]`);
 
   state.tab = target;
-  const tabIdxMap = { dashboard: '0', products: '1', settings: '2' };
-  const titleMap = { dashboard: 'Übersicht', products: 'Produkte', settings: 'Einstellungen' };
+  const tabIdxMap = { dashboard: '0', shopping: '1', products: '2', settings: '3' };
+  const titleMap = { dashboard: 'Übersicht', shopping: 'Einkaufszettel', products: 'Produkte', settings: 'Einstellungen' };
 
   if (els.mobileTabbar) {
     els.mobileTabbar.dataset.activeTab = tabIdxMap[target] ?? '0';
@@ -2646,6 +2650,7 @@ function initEvents() {
       date: els.entryDate.value || toISODate(new Date())
     }, { setAsFavorite: state.setStoreAsFavorite });
 
+    if (!isEdit) tickOffPurchased([saved.name]);
     state.openCategories.add(saved.categoryId);
     state.openCategories.add(saved.storeId ? `store:${saved.storeId}` : 'store:__none__');
     await closeModal(els.modalEntry);
@@ -2653,10 +2658,10 @@ function initEvents() {
 
     if (saved.totalSavings > 0) {
       showToast(isEdit
-        ? 'Änderungen gesichert'
-        : `Gesichert – ${formatEuro(saved.totalSavings)} gespart`);
+        ? 'Änderungen gespeichert'
+        : `Gespeichert, ${formatEuro(saved.totalSavings)} gespart`);
     } else {
-      showToast(isEdit ? 'Änderungen gesichert' : 'Ausgabe gesichert');
+      showToast(isEdit ? 'Änderungen gespeichert' : 'Ausgabe gesichert');
     }
 
     if (!isEdit) {
@@ -2960,6 +2965,7 @@ function initEvents() {
       totalSavings: 0,
       imageUrl: product.imageUrl || ''
     });
+    tickOffPurchased([saved.name]);
 
     const motion = getMotionSetting();
     if (triggerBtn) {
@@ -3262,13 +3268,14 @@ function init() {
   applyPreferences();
   refreshCategoryControls();
   initEvents();
+  shopping = initShopping({ showToast });
   renderAll();
   requestAnimationFrame(() => syncStretchIndicators());
   playLaunchScreen();
   maybeTriggerPeriodicSupportPopup({ reason: 'launch' });
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=43').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=44').catch(() => {});
   }
 }
 

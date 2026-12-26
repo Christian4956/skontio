@@ -3,18 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#1a1a1a" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#ffd500" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#39456a" media="(prefers-color-scheme: dark)" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Skontio" />
   <title>Skontio – Einkäufe &amp; Rabatte</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=43" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=43" />
-  <link rel="preload" href="./vendor/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="./styles.css?v=43" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=44" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=44" />
+  <link rel="preload" href="./vendor/fonts/playpen-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="./styles.css?v=44" />
   <!-- Fallback-Bibliothek für ältere Browser ohne WASM/BarcodeDetector -->
   <script src="./vendor/html5-qrcode.min.js" defer></script>
 </head>
@@ -47,7 +47,12 @@
           <span>Übersicht</span>
         </button>
 
-        <button type="button" class="sidebar-item" data-tab="products" data-tab-index="1">
+        <button type="button" class="sidebar-item" data-tab="shopping" data-tab-index="1">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18H5z"/><path d="M8.5 8.5l1.3 1.3L12 7.5M14 9h2M8.5 14.5l1.3 1.3 2.2-2.3M14 15h2"/></svg>
+          <span>Zettel</span>
+        </button>
+
+        <button type="button" class="sidebar-item" data-tab="products" data-tab-index="2">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/>
             <circle cx="7" cy="7" r="1.2" fill="currentColor" stroke="none"/>
@@ -55,7 +60,7 @@
           <span>Produkte</span>
         </button>
 
-        <button type="button" class="sidebar-item" data-tab="settings" data-tab-index="2">
+        <button type="button" class="sidebar-item" data-tab="settings" data-tab-index="3">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="3"/>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
@@ -107,7 +112,6 @@
               <div class="date-nav-center">
                 <span class="date-label-slot"><span id="date-label" class="date-label">Dezember 2026</span></span>
               </div>
-              <button type="button" id="btn-date-today" class="btn-today-pill hidden">Heute</button>
               <button type="button" id="btn-date-prev" class="icon-circle-btn" aria-label="Vorheriger Zeitraum">
                 <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
               </button>
@@ -116,38 +120,46 @@
               </button>
             </div>
 
+            <div class="period-row">
             <div id="period-segmented" class="segmented" data-active-index="2" role="tablist" aria-label="Zeitraum wählen">
               <span class="segmented-indicator" aria-hidden="true"></span>
               <button type="button" class="period-tab" data-period="day" role="tab" aria-selected="false" aria-pressed="false">Tag</button>
               <button type="button" class="period-tab" data-period="week" role="tab" aria-selected="false" aria-pressed="false">Woche</button>
               <button type="button" class="period-tab active" data-period="month" role="tab" aria-selected="true" aria-pressed="true">Monat</button>
             </div>
+              <button type="button" id="btn-date-today" class="btn-today-pill hidden">Heute</button>
+              <button type="button" class="icon-circle-btn btn-settings" data-tab="settings" aria-label="Einstellungen"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg></button>
+            </div>
           </div>
 
           <div class="dashboard-layout">
             <!-- Left / Top Summary Column -->
             <div class="dashboard-overview">
-              <!-- Preisschild: Ausgaben, Ersparnis und Budget -->
-              <div class="schild">
-                <div class="schild-kopf">
+              <!-- Geschriebene Rechnung: Normalpreis minus Ersparnis, darunter das Budget -->
+              <div class="rechnung">
+                <div id="stat-regular-note" class="hidden">
+                  <div class="rechnung-zeile"><span>Normalpreis</span><span id="stat-regular-total">0,00 €</span></div>
+                  <div class="rechnung-zeile rechnung-rot"><span>Gespart</span><span>−<span id="stat-saved">0,00 €</span></span></div>
+                  <div class="rechnung-strich" aria-hidden="true"></div>
+                </div>
+                <div class="rechnung-summe">
                   <span>Ausgegeben</span>
-                  <span id="stat-items-count">0 Artikel</span>
+                  <span id="stat-spent" class="marker">0,00 €</span>
                 </div>
-                <div id="stat-spent" class="preis schild-preis">0,00 €</div>
-                <div id="stat-regular-note" class="schild-rabatt hidden">
-                  <span class="schild-gespart"><span id="stat-saved">0,00 €</span> gespart</span>
-                  <span>statt <s id="stat-regular-total">0,00 €</s></span>
-                </div>
+                <div id="stat-items-count" class="rechnung-klein">0 Artikel</div>
 
-                <button type="button" id="btn-edit-budget" class="schild-budget" aria-label="Monatsbudget ändern">
-                  <span class="schild-budget-row">
+                <button type="button" id="btn-edit-budget" class="budget" aria-label="Monatsbudget ändern">
+                  <span class="budget-row">
                     <span id="budget-title">Monatsbudget</span>
-                    <span class="schild-budget-edit">Ändern</span>
+                    <span class="budget-edit">Ändern</span>
                   </span>
                   <span class="budget-track" role="progressbar" aria-label="Verbrauchtes Budget" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="budget-progressbar">
                     <span class="budget-fill" id="budget-fill" style="width: 0%"></span>
                   </span>
-                  <span class="schild-budget-row schild-budget-row--sub">
+                  <span class="budget-row budget-row--sub">
                     <span id="budget-remaining" class="budget-remaining">Noch 350,00 € übrig</span>
                     <span id="budget-numbers">von 350,00 €</span>
                   </span>
@@ -168,6 +180,29 @@
 
               <div id="breakdown-container" class="breakdown-list"></div>
             </div>
+          </div>
+        </section>
+
+        <!-- EINKAUFSZETTEL -->
+        <section id="view-shopping" class="view" aria-label="Einkaufszettel">
+          <div class="page-head zettel-kopf">
+            <h1 class="page-large-title">Einkaufszettel</h1>
+            <button type="button" id="btn-shopping-share" class="text-btn hidden">Teilen</button>
+          </div>
+          <p id="shopping-empty" class="zettel-leer">Schreib auf, was du brauchst. Was du scannst, hakt Skontio von selbst ab.</p>
+          <ul id="shopping-items" class="zettel-liste"></ul>
+          <form id="form-shopping" class="zettel-neu">
+            <input type="text" id="shopping-input" placeholder="Was brauchst du?" aria-label="Neuer Artikel für den Einkaufszettel" autocomplete="off" enterkeyhint="done" maxlength="80" />
+            <button type="submit" class="btn btn--prominent">Dazu</button>
+          </form>
+          <div id="shopping-total-row" class="hidden">
+            <div class="rechnung-zeile zettel-summe"><span>Zusammen etwa</span><b id="shopping-total">0,00 €</b></div>
+            <div class="rechnung-klein">nach deinen letzten Preisen</div>
+          </div>
+          <button type="button" id="btn-shopping-clear" class="text-btn hidden"></button>
+          <div id="shopping-suggest-box" class="zettel-vorschlaege hidden">
+            <h2 class="section-title">Schon mal gekauft</h2>
+            <div id="shopping-suggestions"></div>
           </div>
         </section>
 
@@ -425,7 +460,12 @@
           <span>Übersicht</span>
         </button>
 
-        <button type="button" class="tab" data-tab="products" data-tab-index="1">
+        <button type="button" class="tab" data-tab="shopping" data-tab-index="1">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18H5z"/><path d="M8.5 8.5l1.3 1.3L12 7.5M14 9h2M8.5 14.5l1.3 1.3 2.2-2.3M14 15h2"/></svg>
+          <span>Zettel</span>
+        </button>
+
+        <button type="button" class="tab" data-tab="products" data-tab-index="2">
           <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/>
             <circle cx="7" cy="7" r="1.2" fill="currentColor" stroke="none"/>
@@ -433,14 +473,7 @@
           <span>Produkte</span>
         </button>
 
-        <button type="button" class="tab" data-tab="settings" data-tab-index="2">
-          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="3"/>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-          </svg>
-          <span>Einstellungen</span>
-        </button>
-      </nav>
+              </nav>
 
       <button type="button" id="btn-open-scanner" class="dock-scan-btn" aria-label="Barcode oder Kassenbon scannen">
         <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -678,7 +711,7 @@
             <div class="live-result-banner" id="live-result-banner">
               <div class="live-result-main">
                 <span id="live-total-label" class="live-label">Du zahlst</span>
-                <strong id="live-total-final" class="preis live-final-amount">0,00 €</strong>
+                <strong id="live-total-final" class="live-final-amount marker">0,00 €</strong>
               </div>
               <div class="live-result-savings" id="live-savings-pill">
                 <span id="live-savings-text">Kein Rabatt</span>
@@ -956,6 +989,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=43"></script>
+  <script type="module" src="./js/app.js?v=44"></script>
 </body>
 </html>

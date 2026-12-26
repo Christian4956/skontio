@@ -16,14 +16,15 @@ import {
   mergeCustomCategories,
   mergeCustomSubcategories,
   resolveCategoryHierarchy
-} from './categories.js?v=43';
+} from './categories.js?v=44';
 
 const KEYS = {
   ENTRIES: 'sparscan_entries_v1',
   PRODUCTS: 'sparscan_products_v1',
   SETTINGS: 'sparscan_settings_v1',
   CUSTOM_STORES: 'sparscan_custom_stores_v1',
-  RECEIPT_ALIASES: 'skontio_receipt_aliases_v1'
+  RECEIPT_ALIASES: 'skontio_receipt_aliases_v1',
+  SHOPPING: 'skontio_shopping_v1'
 };
 
 const MAX_RECEIPT_ALIASES = 500;
@@ -435,6 +436,16 @@ export function deleteEntry(id) {
   writeJSON(KEYS.ENTRIES, entries);
 }
 
+// --- Einkaufszettel ---
+
+export function getShoppingList() {
+  return readJSON(KEYS.SHOPPING, []).filter((it) => it && typeof it.id === 'string' && typeof it.text === 'string');
+}
+
+export function saveShoppingList(list) {
+  writeJSON(KEYS.SHOPPING, list);
+}
+
 export function clearAllEntries() {
   writeJSON(KEYS.ENTRIES, []);
 }
@@ -766,6 +777,7 @@ export function exportBackupJSON() {
     customCategories: getCustomCategories(),
     customSubcategories: getCustomSubcategories(),
     receiptAliases: getReceiptAliases(),
+    shoppingList: getShoppingList(),
     products: getProductsMap(),
     entries: getEntries()
   }, null, 2);
@@ -1008,6 +1020,19 @@ export function importBackupJSON(rawText) {
       importedEntries += 1;
     }
     writeJSON(KEYS.ENTRIES, currentEntries);
+  }
+
+  // 7. Einkaufszettel ergänzen (nach Text dedupliziert)
+  if (Array.isArray(data.shoppingList)) {
+    const list = getShoppingList();
+    const known = new Set(list.map((it) => it.text.toLowerCase()));
+    for (const item of data.shoppingList) {
+      const text = typeof item?.text === 'string' ? item.text.trim().slice(0, 80) : '';
+      if (!text || known.has(text.toLowerCase())) continue;
+      known.add(text.toLowerCase());
+      list.push({ id: generateId(), text, done: item.done === true });
+    }
+    saveShoppingList(list);
   }
 
   return { importedEntries, importedProducts, importedStores, importedAliases };

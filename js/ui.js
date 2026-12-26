@@ -3,16 +3,16 @@ import {
   getCustomCategories,
   getSubcategoriesFor,
   resolveCategoryHierarchy
-} from './categories.js?v=43';
+} from './categories.js?v=44';
 import {
   formatEuro,
   formatInputMoney,
   formatPercent,
   roundMoney,
   roundPercent
-} from './calculator.js?v=43';
-import { getProductPreferredDefaults, getStoreById } from './db.js?v=43';
-import { renderIcon } from './icons.js?v=43';
+} from './calculator.js?v=44';
+import { getProductPreferredDefaults, getStoreById } from './db.js?v=44';
+import { renderIcon } from './icons.js?v=44';
 
 export function escapeHtml(str) {
   return String(str || '')
@@ -139,14 +139,6 @@ export function computeSummary(entries) {
   return { spent, saved, regular, totalPieces, entryCount: entries.length, savingsRate };
 }
 
-// Preis wie auf dem Regaletikett: Euro groß, Cent hochgestellt
-export function writePriceTag(el, value) {
-  const [euros, cents] = roundMoney(Number(value) || 0).toFixed(2).split('.');
-  const grouped = Number(euros).toLocaleString('de-DE');
-  el.style.setProperty('--stellen', String(grouped.length));
-  el.innerHTML = `<span class="visually-hidden">${formatEuro(value)}</span><span class="preis-euro" aria-hidden="true">${grouped}</span><span class="preis-cent" aria-hidden="true"><b>${cents}</b><i>€</i></span>`;
-}
-
 function buildCategoryOptionsHtml({ includeFilterAll = false, selectedId = '' } = {}) {
   const customCats = getCustomCategories();
   const parts = [];
@@ -244,15 +236,15 @@ function renderEntryRowHtml(entry, { groupBy = 'category' } = {}) {
   const { main, sub } = resolveCategoryHierarchy(entry.categoryId, entry.subcategoryId);
   const store = entry.storeId ? getStoreById(entry.storeId) : null;
   const hasDiscount = (entry.totalSavings || 0) > 0.004;
-  const qty = entry.quantity > 1 ? `${entry.quantity}× ` : '';
   const when = formatShortEntryDate(entry.date);
   const place = groupBy === 'store' ? (sub ? sub.label : main.label) : store?.name;
   const meta = place ? `${place}, ${when.replace(/^(Heute|Gestern)$/, (word) => word.toLowerCase())}` : when;
 
   return `
     <button type="button" class="entry-row" data-edit-entry="${escapeHtml(entry.id)}">
+      ${entry.quantity > 1 ? `<span class="rand">${escapeHtml(String(entry.quantity).replace('.', ','))}×</span>` : ''}
       <span class="entry-left">
-        <span class="entry-name">${escapeHtml(qty + entry.name)}</span>
+        <span class="entry-name">${escapeHtml(entry.name)}</span>
         <span class="entry-meta">${escapeHtml(meta)}</span>
       </span>
       <span class="entry-right">
@@ -337,6 +329,7 @@ export function renderBreakdown({ container, entries, openCategories, totalSpent
     return `
       <div class="cat-accordion ${isOpen ? 'open' : ''}" data-cat-group="${escapeHtml(g.groupKey)}">
         <button type="button" class="cat-header" data-toggle-cat="${escapeHtml(g.groupKey)}" aria-expanded="${isOpen}">
+          <span class="rand" aria-hidden="true"><svg class="cat-pfeil" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.5l6 5.7-6.3 5.3"/></svg></span>
           <span class="cat-name">${escapeHtml(g.label)}</span>
           <span class="cat-total">${formatEuro(g.spent)}</span>
           <span class="cat-count">${countText}</span>
