@@ -1,4 +1,4 @@
-import { APP_CONFIG } from './config.js?v=76';
+import { APP_CONFIG } from './config.js?v=77';
 
 /**
  * Leichtgewichtiges lokales Fehlerprotokoll (0 € / kein Server / 100 % lokal).

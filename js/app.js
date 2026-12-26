@@ -1,8 +1,8 @@
-import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=76';
-import { initNotice } from './notice.js?v=76';
-import { initMonthReview } from './monat.js?v=76';
-import { initPullToReload } from './ziehen.js?v=76';
-import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=76';
+import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=77';
+import { initNotice } from './notice.js?v=77';
+import { initMonthReview } from './monat.js?v=77';
+import { initPullToReload } from './ziehen.js?v=77';
+import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=77';
 import {
   CATEGORIES,
   CUSTOM_CATEGORY_COLORS,
@@ -17,7 +17,7 @@ import {
   resolveCategoryHierarchy,
   restoreCustomCategory,
   restoreCustomSubcategory
-} from './categories.js?v=76';
+} from './categories.js?v=77';
 import {
   calcFromFinalPrice,
   calcFromPercent,
@@ -27,7 +27,7 @@ import {
   parseDecimal,
   roundMoney,
   roundPercent
-} from './calculator.js?v=76';
+} from './calculator.js?v=77';
 import {
   addCustomStore,
   setProductPrices,
@@ -59,15 +59,15 @@ import {
   saveSettings,
   toggleFavoriteStore,
   upsertProduct
-} from './db.js?v=76';
-import { renderIcon } from './icons.js?v=76';
-import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=76';
-import { initShopping, tickOffPurchased } from './shopping.js?v=76';
-import { chainLabel, storesForProduct } from './housebrands.js?v=76';
-import { groupStores } from './stores.js?v=76';
-import { fetchMissingWords, learnWord } from './suche.js?v=76';
-import { initSwipeDelete } from './wischen.js?v=76';
-import { catchUp, placeholderName, waitFor, waitingBarcodes } from './nachholen.js?v=76';
+} from './db.js?v=77';
+import { renderIcon } from './icons.js?v=77';
+import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=77';
+import { initShopping, tickOffPurchased } from './shopping.js?v=77';
+import { chainLabel, storesForProduct } from './housebrands.js?v=77';
+import { groupStores } from './stores.js?v=77';
+import { fetchMissingWords, learnWord } from './suche.js?v=77';
+import { initSwipeDelete } from './wischen.js?v=77';
+import { catchUp, placeholderName, waitFor, waitingBarcodes } from './nachholen.js?v=77';
 import {
   animateStretchBubble,
   closeModalToOrigin,
@@ -76,14 +76,14 @@ import {
   pulsePop,
   resolveMotionLevel,
   swapDateLabel
-} from './motion.js?v=76';
-import { closePostit, openPostit } from './postit.js?v=76';
-import { startTutorial } from './anleitung.js?v=76';
-import { initTripDiscount } from './rabatt.js?v=76';
-import { lookupBarcode } from './openfoodfacts.js?v=76';
-import { parseGermanReceiptText, scanReceiptImage, spreadBasketDiscount } from './receipt.js?v=76';
-import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=76';
-import { isReadableReceipt } from './recognize.js?v=76';
+} from './motion.js?v=77';
+import { closePostit, openPostit } from './postit.js?v=77';
+import { startTutorial } from './anleitung.js?v=77';
+import { initTripDiscount } from './rabatt.js?v=77';
+import { lookupBarcode } from './openfoodfacts.js?v=77';
+import { parseGermanReceiptText, scanReceiptImage, spreadBasketDiscount } from './receipt.js?v=77';
+import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=77';
+import { isReadableReceipt } from './recognize.js?v=77';
 import {
   computeReceiptReviewSummary,
   computeSummary,
@@ -101,7 +101,7 @@ import {
   renderReceiptReviewList,
   renderStorePickerList,
   toISODate
-} from './ui.js?v=76';
+} from './ui.js?v=77';
 
 // --- App State ---
 const state = {
@@ -601,6 +601,7 @@ function openModal(modalEl, triggerEl = null) {
 }
 
 async function closeModal(modalEl) {
+  if (modalEl.id === 'hinweis') { await noticeSheet.dismiss(); return; }
   if (modalEl === els.modalScanner) {
     state.receipt.scanToken += 1;
     await stopScanner();
@@ -616,6 +617,7 @@ async function closeModal(modalEl) {
 let shopping = null;
 let tripDiscount = null;
 let monthReview = null;
+let noticeSheet = null;
 
 /** Bilder aus dem Internet im Hintergrund aufs Gerät holen, die Seite bleibt dabei bedienbar. */
 function keepProductImages() {
@@ -4040,7 +4042,7 @@ function init() {
   // Liegt schon unter dem Startbild bereit
   if (firstStart) showTutorial();
   else maybeTriggerPeriodicSupportPopup({ reason: 'launch' });
-  initNotice();
+  noticeSheet = initNotice();
   initToastSwipe();
   initPullToReload({ getTab: () => state.tab, setTab: setActiveTab });
   catchUpWaiting();
@@ -4049,7 +4051,7 @@ function init() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) catchUpWaiting(); });
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=76').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=77').catch(() => {});
   }
 }
 

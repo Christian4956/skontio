@@ -1,10 +1,9 @@
-/** Die Karte für Neuigkeiten, Events und Updates. Dieselbe Karte zeigt mitteilung.html als Vorschau. */
+/** Meldung für Neuigkeiten, Events und Updates. mitteilung.html benutzt dieselben Regeln und dasselbe Gesicht. */
 
-const ICONS = {
-  neuigkeit: '<path d="M4 10v4h3l7 4V6l-7 4z"/><path d="M18 9.5a4 4 0 0 1 0 5"/>',
-  event: '<rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4"/>',
-  update: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/>'
-};
+const KINDS = ['neuigkeit', 'event', 'update'];
+
+/** Das Prozentzeichen mit Augen aus dem Logo. */
+export const FACE = '<svg class="gesicht" viewBox="0 0 132 132" aria-hidden="true"><path class="gesicht-rand" d="M104 14 28 118" fill="none" stroke="#fbd35a" stroke-width="24" stroke-linecap="round"/><circle class="gesicht-rand" cx="36" cy="38" r="31" fill="none" stroke="#fbd35a" stroke-width="11"/><path d="M104 14 28 118" fill="none" stroke="#1b1a17" stroke-width="14" stroke-linecap="round"/><g fill="#fff" stroke="#1b1a17" stroke-width="9"><circle cx="36" cy="38" r="27"/><circle cx="96" cy="94" r="27"/></g><g class="gesicht-blick" fill="#1b1a17"><circle cx="40" cy="45" r="10"/><circle cx="100" cy="101" r="10"/><g fill="#fff"><circle cx="43" cy="41" r="3"/><circle cx="103" cy="97" r="3"/></g></g></svg>';
 
 const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 const day = (value) => (/^\d{4}-\d\d-\d\d$/.test(text(value, 10)) ? value.trim() : '');
@@ -15,7 +14,7 @@ const safe = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 export function readNotice(data) {
   const notice = {
     id: text(data?.id, 60),
-    kind: ICONS[data?.art] ? data.art : 'neuigkeit',
+    kind: KINDS.includes(data?.art) ? data.art : 'neuigkeit',
     title: text(data?.titel, 60),
     body: text(data?.text, 240),
     link: https(data?.link),
@@ -37,18 +36,14 @@ export function isDue(notice, today, build) {
   return notice.kind !== 'update' || !notice.build || !build || build < notice.build;
 }
 
-export function noticeCardHtml(notice, { canUpdate = true } = {}) {
-  const update = notice.kind === 'update' && canUpdate;
-  const link = notice.link && !update
-    ? `<a class="hinweis-knopf" href="${safe(notice.link)}" target="_blank" rel="noopener noreferrer">${safe(notice.linkLabel)}</a>` : '';
+export function noticeHtml(notice, { canUpdate = true } = {}) {
+  const button = (action, label, look) => `<button type="button" class="${look}" data-hinweis="${action}">${label}</button>`;
+  const link = notice.link ? `<a class="hinweis-leise" href="${safe(notice.link)}" target="_blank" rel="noopener noreferrer">${safe(notice.linkLabel)}</a>` : '';
   return `
-    <div class="hinweis-kopf">
-      <span class="hinweis-bild" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[notice.kind]}</svg></span>
-      <p>${notice.title ? `<b>${safe(notice.title)}</b>` : ''}<span>${safe(notice.body)}</span></p>
-    </div>
-    <div class="hinweis-knoepfe">
-      ${update
-        ? '<button type="button" class="hinweis-knopf" data-hinweis="spaeter">Später</button><button type="button" class="hinweis-knopf ist-gelb" data-hinweis="update">Aktualisieren</button>'
-        : `${link}<button type="button" class="hinweis-knopf ist-voll" data-hinweis="zu">Verstanden</button>`}
-    </div>`;
+    ${FACE}
+    <h2 id="hinweis-titel" tabindex="-1">${safe(notice.title || 'Neu in Skontio')}</h2>
+    <p>${safe(notice.body)}</p>
+    ${notice.kind === 'update' && canUpdate
+    ? button('update', 'Aktualisieren', 'hinweis-los') + button('zu', 'Später', 'hinweis-leise')
+    : button('zu', 'Verstanden', 'hinweis-los') + link}`;
 }

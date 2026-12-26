@@ -1,16 +1,16 @@
 /** Einkaufszettel: aufschreiben, abhaken, beim Scannen von selbst abhaken. */
 
-import { formatEuro, roundMoney } from './calculator.js?v=76';
-import { SUBCATEGORIES, detectCategory } from './categories.js?v=76';
+import { formatEuro, roundMoney } from './calculator.js?v=77';
+import { SUBCATEGORIES, detectCategory } from './categories.js?v=77';
 import {
   addShoppingList, generateId, getAllStores, getEntries, getProductsList, getShoppingList,
   getShoppingLists, saveShoppingList, saveShoppingLists
-} from './db.js?v=76';
-import { storesForProduct } from './housebrands.js?v=76';
-import { groupStores } from './stores.js?v=76';
-import { createSearch, learnWord, plain } from './suche.js?v=76';
-import { escapeHtml } from './ui.js?v=76';
-import { initSwipeDelete, motionOff } from './wischen.js?v=76';
+} from './db.js?v=77';
+import { storesForProduct } from './housebrands.js?v=77';
+import { groupStores } from './stores.js?v=77';
+import { createSearch, learnWord, plain } from './suche.js?v=77';
+import { escapeHtml } from './ui.js?v=77';
+import { initSwipeDelete, motionOff } from './wischen.js?v=77';
 
 const MAX_SUGGESTIONS = 5;
 const MAX_RESULTS = 20;

@@ -1,5 +1,5 @@
-import { formatEuro, roundMoney } from './calculator.js?v=76';
-import { getEntries, getSettings, saveSettings } from './db.js?v=76';
+import { formatEuro, roundMoney } from './calculator.js?v=77';
+import { getEntries, getSettings, saveSettings } from './db.js?v=77';
 
 /** So viele Tage im neuen Monat ist der alte noch zu sehen, falls am letzten Tag niemand die App geöffnet hat. */
 const GRACE_DAYS = 7;

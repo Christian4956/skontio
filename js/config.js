@@ -8,7 +8,7 @@ export const APP_CONFIG = {
   appName: 'Skontio',
   version: '1.0.0',
   // Laufende Nummer aus sw.js, setzt scripts/build-www.mjs beim Bauen ein
-  build: 76,
+  build: 77,
 
   // Google-Formular für Feedback & Fehler:
   feedbackFormUrl: 'https://forms.gle/N37uhQy1DqRtp7Vp7',

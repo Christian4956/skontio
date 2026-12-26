@@ -1,11 +1,12 @@
 /**
  * Post-its: kleine gelbe Zettel für alles, was man einstellt.
- * Unten rechts steht eine Ecke hoch. Zieht man daran, löst sich der Zettel, und beim Loslassen fliegt er weg.
- * Man kann ihn auch als Ganzes wegwischen, auf das X darunter oder daneben tippen.
+ * Unten stehen beide Ecken hoch. Der Zettel lässt sich an der ganzen Unterkante abziehen, oben klebt er fest.
+ * Beim Loslassen fliegt er so weg, wie er gerade abgezogen ist. Auch das X darunter schließt ihn.
  */
-import { closeModalToOrigin, openModalWithOrigin, resolveMotionLevel } from './motion.js?v=76';
+import { closeModalToOrigin, openModalWithOrigin, resolveMotionLevel } from './motion.js?v=77';
 
-const CORNER = 34; // so weit steht die Ecke in Ruhe hoch
+const CORNER = 34; // so weit steht die rechte Ecke in Ruhe hoch
+const CORNER_LEFT = 24;
 const notes = new WeakMap();
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -13,17 +14,17 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const points = (list) => list.map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(', ');
 const pose = (x, y, turn = 0, scale = 1) => `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${turn.toFixed(2)}deg) scale(${scale})`;
 
-/** Teilt das Blatt an der Faltlinie. Die Ecke unten rechts liegt danach auf (fx, fy). */
-function fold(w, h, fx, fy) {
-  const nx = fx - w;
-  const ny = fy - h;
+/** Klappt das Blatt so um, dass der Punkt (gx, gy) danach auf (fx, fy) liegt. */
+function fold(sheet, [gx, gy], [fx, fy]) {
+  const nx = fx - gx;
+  const ny = fy - gy;
   const len2 = nx * nx + ny * ny;
-  const side = ([x, y]) => (x - (w + fx) / 2) * nx + (y - (h + fy) / 2) * ny;
-  const rect = [[0, 0], [w, 0], [w, h], [0, h]];
+  if (len2 < 1) return { stay: sheet, flap: [] };
+  const side = ([x, y]) => (x - (gx + fx) / 2) * nx + (y - (gy + fy) / 2) * ny;
   const stay = [];
   const flap = [];
-  rect.forEach((p, i) => {
-    const q = rect[(i + 1) % 4];
+  sheet.forEach((p, i) => {
+    const q = sheet[(i + 1) % sheet.length];
     const a = side(p);
     const b = side(q);
     (a >= 0 ? stay : flap).push(p);
@@ -46,17 +47,19 @@ function setup(modal) {
   svg.setAttribute('class', 'postit-umschlag');
   svg.setAttribute('aria-hidden', 'true');
   const shade = `umschlag-${modal.id}`;
-  svg.innerHTML = `<defs><linearGradient id="${shade}" gradientUnits="userSpaceOnUse"><stop offset="0" class="umschlag-knick"/><stop offset="0.35" class="umschlag-hell"/><stop offset="1" class="umschlag-ecke"/></linearGradient></defs><polygon fill="url(#${shade})"/>`;
-  const corner = document.createElement('div');
-  corner.className = 'postit-ecke';
-  corner.setAttribute('aria-hidden', 'true');
-  holder.append(svg, corner);
+  // Drei Umschläge: der, an dem man zieht, und die beiden Ecken in Ruhe
+  svg.innerHTML = [0, 1, 2].map((n) => `<linearGradient id="${shade}-${n}" gradientUnits="userSpaceOnUse"><stop offset="0" class="umschlag-knick"/><stop offset="0.35" class="umschlag-hell"/><stop offset="1" class="umschlag-ecke"/></linearGradient><polygon fill="url(#${shade}-${n})"/>`).join('');
+  const edge = document.createElement('div');
+  edge.className = 'postit-rand';
+  edge.setAttribute('aria-hidden', 'true');
+  holder.append(svg, edge);
 
   const note = {
-    modal, holder, sheet, scroller, corner, svg,
-    shape: svg.querySelector('polygon'),
-    light: svg.querySelector('linearGradient'),
-    pull: [CORNER, CORNER], // Abstand der Ecke von ihrem Platz, nach links und oben
+    modal, holder, sheet, scroller, edge, svg,
+    shapes: [...svg.querySelectorAll('polygon')],
+    lights: [...svg.querySelectorAll('linearGradient')],
+    grip: 1, // wo an der Unterkante gezogen wird: 0 ist links, 1 ist rechts
+    pull: [CORNER, CORNER], // wie weit diese Stelle weg ist, nach links und oben
     run: 0,
     still: () => true
   };
@@ -64,40 +67,54 @@ function setup(modal) {
   new ResizeObserver(() => {
     if (modal.classList.contains('hidden')) return;
     draw(note, note.pull);
-    // Passt alles drauf, darf man überall wischen. Sonst scrollt der Finger.
-    scroller.classList.toggle('passt', scroller.scrollHeight <= scroller.clientHeight + 1);
   }).observe(sheet);
   wirePeel(note);
-  wireSwipe(note);
   return note;
 }
+
+/** In Ruhe: rechts und links steht eine Ecke hoch, in der Mitte liegt der Zettel flach. */
+const restAt = (grip) => (grip === 1 ? [CORNER, CORNER] : grip === 0 ? [-CORNER_LEFT, CORNER_LEFT] : [0, 0]);
 
 function draw(note, [left, up]) {
   const w = note.sheet.offsetWidth;
   const h = note.sheet.offsetHeight;
   if (!w || !h) return;
-  let x = w - left;
-  let y = h - up;
-  // Oben klebt der Zettel: weiter als bis zur Klebekante lässt er sich nicht umschlagen
-  for (const [ax, reach] of [[w, h], [0, Math.hypot(w, h)]]) {
+  const { grip } = note;
+  const from = [w * grip, h];
+  let x = from[0] - left;
+  let y = Math.min(h, h - up);
+  // Oben klebt der Zettel: Weiter als bis zur Klebekante lässt er sich nicht umschlagen
+  for (const ax of [w, 0, w, 0]) {
+    const max = Math.hypot(from[0] - ax, h) - 2;
     const d = Math.hypot(x - ax, y);
-    const max = reach - 2;
     if (d > max) {
       x = ax + ((x - ax) * max) / d;
       y = (y * max) / d;
     }
   }
-  const { stay, flap } = fold(w, h, x, y);
-  note.sheet.style.clipPath = `polygon(${points(stay)})`;
-  note.shape.setAttribute('points', flap.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' '));
-  const { light } = note;
-  light.setAttribute('x1', (w + x) / 2);
-  light.setAttribute('y1', (h + y) / 2);
-  light.setAttribute('x2', x);
-  light.setAttribute('y2', y);
+  // Die anderen Ecken legen sich hin, sobald man zieht
+  const rest = restAt(grip);
+  const calm = Math.max(0, Math.min(1, 1 - (Math.hypot(left, up) - Math.hypot(...rest)) / 70));
+  const folds = [[from, [x, y]]];
+  if (grip !== 1) folds.push([[w, h], [w - CORNER * calm, h - CORNER * calm]]);
+  if (grip !== 0) folds.push([[0, h], [CORNER_LEFT * calm, h - CORNER_LEFT * calm]]);
+  let sheet = [[0, 0], [w, 0], [w, h], [0, h]];
+  note.shapes.forEach((shape, n) => {
+    const [a, b] = folds[n] || [];
+    const { stay, flap } = a && sheet.length ? fold(sheet, a, b) : { stay: sheet, flap: [] };
+    sheet = stay;
+    shape.setAttribute('points', flap.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' '));
+    if (!flap.length) return;
+    const light = note.lights[n];
+    light.setAttribute('x1', (a[0] + b[0]) / 2);
+    light.setAttribute('y1', (a[1] + b[1]) / 2);
+    light.setAttribute('x2', b[0]);
+    light.setAttribute('y2', b[1]);
+  });
+  note.sheet.style.clipPath = `polygon(${points(sheet)})`;
 }
 
-/** Bewegt die Ecke weich zu einem neuen Platz. Ein neuer Griff bricht es ab. */
+/** Bewegt die abgezogene Stelle weich zu einem neuen Platz. Ein neuer Griff bricht es ab. */
 function movePull(note, to, ms) {
   const run = ++note.run;
   const from = [...note.pull];
@@ -135,91 +152,54 @@ function tracker(e) {
 const busy = (note) => note.modal.dataset.closing === 'true';
 
 function wirePeel(note) {
-  const { corner } = note;
+  const { edge, sheet } = note;
   let grab = null;
-  corner.addEventListener('pointerdown', (e) => {
+  edge.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || busy(note)) return;
     e.preventDefault();
-    corner.setPointerCapture(e.pointerId);
+    edge.setPointerCapture(e.pointerId);
     note.run += 1;
+    const box = sheet.getBoundingClientRect();
+    const at = e.clientX - box.left;
+    const near = Math.min(72, box.width * 0.22);
+    const grip = at > box.width - near ? 1 : at < near ? 0 : at / box.width;
+    if (grip !== note.grip) {
+      note.grip = grip;
+      note.pull = restAt(grip);
+    }
     grab = { id: e.pointerId, x: e.clientX, y: e.clientY, pull: [...note.pull], track: tracker(e), moved: false };
   });
-  corner.addEventListener('pointermove', (e) => {
+  edge.addEventListener('pointermove', (e) => {
     if (e.pointerId !== grab?.id) return;
     grab.track.add(e);
     const dx = grab.x - e.clientX;
     const dy = grab.y - e.clientY;
-    if (Math.hypot(dx, dy) > 6) grab.moved = true;
-    note.pull = [Math.max(8, grab.pull[0] + dx), Math.max(8, grab.pull[1] + dy)];
+    if (!grab.moved && Math.hypot(dx, dy) < 6) return;
+    grab.moved = true;
+    note.pull = [grab.pull[0] + dx, Math.max(4, grab.pull[1] + dy)];
     draw(note, note.pull);
   });
-  const release = (e) => {
+  const release = async (e) => {
     if (e.pointerId !== grab?.id) return;
     const { moved, track } = grab;
     grab = null;
     const [vx, vy] = track.speed(e);
-    const lifted = Math.hypot(note.pull[0], note.pull[1]);
-    if (e.type === 'pointerup' && (!moved || lifted > 110 || (lifted > 60 && vx + vy < -0.6))) {
-      note.throwAway = moved ? { v: [vx, vy], peeled: true } : null;
-      note.close();
-    } else if (note.still()) {
-      note.pull = [CORNER, CORNER];
-      draw(note, note.pull);
-    } else movePull(note, [CORNER, CORNER], 280);
-  };
-  corner.addEventListener('pointerup', release);
-  corner.addEventListener('pointercancel', release);
-}
-
-function wireSwipe(note) {
-  const { sheet, holder, scroller } = note;
-  let grab = null;
-  sheet.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || busy(note) || e.target.closest('input, select, textarea')) return;
-    grab = { id: e.pointerId, x: e.clientX, y: e.clientY, inside: scroller.contains(e.target), track: tracker(e), on: false };
-  });
-  sheet.addEventListener('pointermove', (e) => {
-    if (e.pointerId !== grab?.id) return;
-    grab.track.add(e);
-    const dx = e.clientX - grab.x;
-    const dy = e.clientY - grab.y;
-    if (!grab.on) {
-      if (Math.hypot(dx, dy) < 10) return;
-      const scrolls = grab.inside && !scroller.classList.contains('passt');
-      if (scrolls && Math.abs(dy) > Math.abs(dx)) { grab = null; return; }
-      grab.on = true;
-      grab.x = e.clientX;
-      grab.y = e.clientY;
-      sheet.setPointerCapture(e.pointerId);
-      holder.getAnimations().forEach((a) => a.cancel());
-      return;
-    }
-    note.shift = [dx, dy];
-    holder.style.transform = pose(dx, dy, dx / 26);
-  });
-  const release = (e) => {
-    if (e.pointerId !== grab?.id) return;
-    const { on, track } = grab;
-    grab = null;
-    if (!on) return;
-    // Das Loslassen über einem Knopf darf nicht als Tippen zählen
-    const stop = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
-    sheet.addEventListener('click', stop, { capture: true, once: true });
-    setTimeout(() => sheet.removeEventListener('click', stop, { capture: true }), 60);
-    const [dx, dy] = note.shift || [0, 0];
-    const v = track.speed(e);
-    if (e.type === 'pointerup' && Math.hypot(dx + v[0] * 160, dy + v[1] * 160) > 120) {
-      note.throwAway = { v, peeled: false };
+    const lifted = Math.hypot(...note.pull);
+    const tapped = !moved && (note.grip === 0 || note.grip === 1);
+    if (e.type === 'pointerup' && (tapped || (moved && vy < 0.3 && (lifted > 110 || (lifted > 50 && vy < -0.5))))) {
+      note.throwAway = moved ? { v: [vx, vy] } : null;
       note.close();
       return;
     }
-    note.shift = null;
-    const from = holder.style.transform;
-    holder.style.transform = '';
-    if (!note.still()) holder.animate([{ transform: from }, { transform: pose(0, 0) }], { duration: 320, easing: 'cubic-bezier(0.22, 1.2, 0.36, 1)' });
+    // Nicht weit genug gezogen: Der Zettel legt sich wieder hin
+    if (note.still()) note.pull = restAt(note.grip);
+    else if (!await movePull(note, restAt(note.grip), 280)) return;
+    note.grip = 1;
+    note.pull = restAt(1);
+    draw(note, note.pull);
   };
-  sheet.addEventListener('pointerup', release);
-  sheet.addEventListener('pointercancel', release);
+  edge.addEventListener('pointerup', release);
+  edge.addEventListener('pointercancel', release);
 }
 
 export function openPostit(modal, trigger, setting, onClose) {
@@ -228,8 +208,8 @@ export function openPostit(modal, trigger, setting, onClose) {
   note.still = () => resolveMotionLevel(document.documentElement.dataset.motion) === 'off';
   note.run += 1;
   note.throwAway = null;
-  note.shift = null;
-  note.pull = [CORNER, CORNER];
+  note.grip = 1;
+  note.pull = restAt(1);
   note.holder.style.transform = '';
   openModalWithOrigin(modal, trigger, 'off');
   note.scroller.scrollTop = 0;
@@ -265,26 +245,25 @@ export async function closePostit(modal, setting) {
   const w = sheet.offsetWidth;
   const h = sheet.offsetHeight;
   // Ohne Ziehen löst sich die Ecke erst von selbst, dann fliegt der Zettel
-  if (!thrown) await movePull(note, [w * 0.55, Math.min(h * 0.6, w * 0.7)], 190);
+  if (!thrown) await movePull(note, [w * (note.grip === 0 ? -0.55 : 0.55), Math.min(h * 0.6, w * 0.7)], 190);
   else note.run += 1;
 
-  const [x, y] = note.shift || [0, 0];
+  // Der Zettel bleibt so umgeschlagen, wie er ist, und fliegt in die Richtung, in die man gezogen hat
   let [vx, vy] = thrown?.v || [0, 0];
-  if (Math.hypot(vx, vy) < 0.25) [vx, vy] = thrown && !thrown.peeled ? [x, y] : [-0.7, -1];
+  if (Math.hypot(vx, vy) < 0.25 || vy > 0) [vx, vy] = [-note.pull[0], -note.pull[1]];
   const speed = Math.hypot(vx, vy) || 1;
   const far = Math.max(window.innerWidth, window.innerHeight) * 0.62 + Math.max(w, h) * 0.6;
   const tx = (vx / speed) * far;
   const ty = (vy / speed) * far;
   const spin = (Math.abs(vx) > 0.05 * speed ? Math.sign(vx) : 1) * 34;
-  const start = pose(x, y, x / 26);
   const options = { duration: 480, fill: 'forwards' };
   modal.classList.add('fliegt');
   modal.animate([{}, { backgroundColor: 'transparent' }], { ...options, easing: 'ease-in' });
   // Papier trudelt: Es dreht sich unterwegs einmal zurück, bevor es weg ist
   const flight = holder.animate([
-    { transform: start, easing: 'cubic-bezier(0.3, 0, 0.7, 0.8)' },
-    { transform: pose(x + tx * 0.42 + ty * 0.06, y + ty * 0.42 - tx * 0.06, spin * 0.7, 0.93), offset: 0.55, easing: 'cubic-bezier(0.3, 0.3, 0.7, 1)' },
-    { transform: pose(x + tx, y + ty, spin * 0.35, 0.8) }
+    { transform: pose(0, 0), easing: 'cubic-bezier(0.3, 0, 0.7, 0.8)' },
+    { transform: pose(tx * 0.42 + ty * 0.06, ty * 0.42 - tx * 0.06, spin * 0.7, 0.93), offset: 0.55, easing: 'cubic-bezier(0.3, 0.3, 0.7, 1)' },
+    { transform: pose(tx, ty, spin * 0.35, 0.8) }
   ], options);
   try { await flight.finished; } catch { /* abgebrochen */ }
   await finish();

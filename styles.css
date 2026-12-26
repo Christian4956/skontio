@@ -3348,15 +3348,20 @@ button {
   display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; max-width: none; max-height: none; padding: 0; overflow: hidden;
   background: linear-gradient(var(--papier-dunkel), var(--papier) 64px); color: var(--label); border-radius: 0;
 }
-.postit-titel { flex: none; margin: 0; padding: 20px 20px 8px; font-size: 1.375rem; line-height: 32px; font-weight: 700; touch-action: none; cursor: grab; }
+.postit-titel { flex: none; margin: 0; padding: 20px 20px 8px; font-size: 1.375rem; line-height: 32px; font-weight: 700; }
 .postit-inhalt { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 20px 48px; touch-action: pan-y; }
-.postit-inhalt.passt { touch-action: none; }
 .postit-umschlag { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .umschlag-knick { stop-color: #e2bf4c; }
 .umschlag-hell { stop-color: #fff3bd; }
 .umschlag-ecke { stop-color: #f6da72; }
-.postit-ecke { position: absolute; right: -10px; bottom: -10px; width: 64px; height: 64px; touch-action: none; cursor: grab; }
-.postit-ecke:active, .postit-titel:active { cursor: grabbing; }
+/* Die ganze Unterkante lässt sich greifen, an den Ecken etwas höher */
+.postit-rand { position: absolute; left: -12px; right: -12px; bottom: -14px; height: 46px; touch-action: none; cursor: grab; }
+.postit-rand::before, .postit-rand::after { content: ""; position: absolute; bottom: 0; width: 68px; height: 68px; }
+.postit-rand::before { left: 0; }
+.postit-rand::after { right: 0; }
+.postit-rand:active { cursor: grabbing; }
+.tastatur-offen .postit-rand { height: 26px; }
+.tastatur-offen .postit-rand::before, .tastatur-offen .postit-rand::after { height: 26px; }
 .postit-zu { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--bg); color: var(--label); border: 1.5px solid var(--label); }
 .postit-zu:active { opacity: 0.6; }
 .fliegt .postit-zu { opacity: 0; transition: opacity 0.15s; }
@@ -4048,22 +4053,43 @@ input::-webkit-date-and-time-value { text-align: left; }
 .quick-qty-bar.open .quick-qty-inner { height: 148px; flex-wrap: wrap; align-content: space-around; gap: 0 8px; }
 .quick-qty-bar.open .quick-qty-inner.mit-laden { height: 200px; }
 
-/* Hinweis-Karten: Knöpfe einer Karte sind gleich hoch und gleich breit */
-.hinweis { padding: 20px; }
-.hinweis-kopf { display: flex; align-items: flex-start; gap: 16px; }
-.hinweis-bild { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; background: var(--bg); }
-.hinweis p { min-width: 0; font-size: 1.125rem; line-height: 26px; color: var(--label-2); }
-.hinweis b { font-size: 1.375rem; line-height: 28px; font-weight: 600; color: var(--label); margin-bottom: 4px; }
+/* Mitteilung: gelbes Blatt von unten, das Prozentzeichen aus dem Logo schaut über die Kante. Auch dunkel gelb. */
+.hinweis-blatt { position: relative; display: flex; flex-direction: column; max-height: calc(100% - var(--safe-top) - 84px); width: 100%; max-width: 540px; padding: 76px 24px calc(20px + var(--safe-bottom)); border-radius: 32px 32px 0 0; background: #fbd35a; color: #1b1a17; touch-action: none; }
+/* Beim Hochziehen bleibt unten keine Lücke */
+.hinweis-blatt::after { content: ""; position: absolute; left: 0; right: 0; top: calc(100% - 1px); height: 120px; background: inherit; }
+.hinweis-blatt .gesicht { position: absolute; top: -76px; left: 20px; width: 132px; height: 132px; }
+.hinweis-blatt h2 { margin: 0 0 12px; font-size: clamp(1.75rem, 9.4vw, 2.375rem); line-height: 1.16; letter-spacing: -0.01em; font-weight: 700; overflow-wrap: anywhere; hyphens: auto; outline: none; }
+.hinweis-blatt > * { flex: none; }
+.hinweis-blatt p { flex: 0 1 auto; min-height: 60px; overflow-y: auto; margin: 0 0 32px; font-size: 1.3125rem; line-height: 30px; overflow-wrap: anywhere; }
+/* Sehr langer Text auf kleinem Handy: Er scrollt, die Knöpfe bleiben stehen */
+.hinweis-blatt p.ist-lang { touch-action: pan-y; }
+.hinweis-los, .hinweis-leise { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 60px; padding: 8px 16px; border: 0; border-radius: 16px; font: inherit; font-weight: 600; text-align: center; cursor: pointer; }
+.hinweis-los { background: #1b1a17; color: #ffffff; font-size: 1.25rem; }
+.hinweis-leise { min-height: 56px; margin-top: 8px; background: none; color: #1b1a17; font-size: 1.1875rem; text-decoration: underline; text-underline-offset: 5px; }
+.hinweis-los:active, .hinweis-leise:active { opacity: 0.7; }
+@media (max-height: 520px) { .hinweis-blatt { padding-top: 60px; touch-action: pan-y; } .hinweis-blatt p { margin-bottom: 16px; } }
+@media (min-width: 900px) { .hinweis-blatt { max-width: 440px; padding-bottom: 24px; border-radius: 32px; } .hinweis-blatt::after { display: none; } }
+/* Erst schaut es zu dir, dann auf den Text */
+@keyframes gesicht-blick { 0%, 45% { transform: translate(5px, -14px); } 60%, 78% { transform: none; } 82% { transform: scaleY(0.1); } 88%, 100% { transform: none; } }
+.gesicht-blick { transform-box: fill-box; transform-origin: center; }
+:root:not([data-motion="off"]) .hinweis-blatt .gesicht-blick { animation: gesicht-blick 1.6s 0.2s ease-in-out backwards; }
+@media (prefers-reduced-motion: reduce) { .gesicht-blick { animation: none !important; } }
+
+/* Karten über den Ausgaben: gleiches Gelb, und das Prozentzeichen schaut über die Kante */
+.hinweis, .monat { position: relative; margin-top: 44px; }
+.hinweis .gesicht-rand, .monat .gesicht-rand { stroke: #ffe48a; }
+.hinweis .gesicht, .monat .gesicht { position: absolute; top: -40px; right: 18px; width: 76px; height: 76px; }
+.hinweis { padding: 20px; background: #ffe48a; color: #1b1a17; }
+.hinweis p { min-width: 0; font-size: 1.125rem; line-height: 26px; }
+.hinweis b { padding-right: 84px; font-size: 1.375rem; line-height: 28px; font-weight: 600; margin-bottom: 4px; }
+.monat h2 { padding-right: 84px; }
 .hinweis-knoepfe { gap: 10px; margin-top: 20px; }
-.hinweis-knopf { flex: 1 1 0; min-width: min-content; min-height: 56px; display: inline-flex; align-items: center; justify-content: center; padding: 8px 14px; border: 2px solid transparent; border-radius: 16px; background: var(--bg); color: var(--label); font: inherit; font-size: 1.0625rem; line-height: 22px; font-weight: 600; text-align: center; text-decoration: none; }
+.hinweis-knopf { flex: 1 1 0; min-width: min-content; min-height: 56px; display: inline-flex; align-items: center; justify-content: center; padding: 8px 14px; border: 0; border-radius: 16px; background: #ffffff; color: #1b1a17; font: inherit; font-size: 1.0625rem; line-height: 22px; font-weight: 600; text-align: center; }
 .hinweis-knopf:active { opacity: 0.7; }
-.hinweis-knopf.ist-voll { background: var(--label); color: var(--bg-cell); }
-.hinweis-knopf.ist-gelb { background: #fbd35a; color: #1b1a17; }
-.hinweis[data-art="update"] { border: 3px solid var(--label); padding: 17px; }
-.hinweis[data-art="update"] .hinweis-bild, .hinweis[data-art="event"] .hinweis-bild { background: #fbd35a; color: #1b1a17; }
+.hinweis-knopf.ist-voll { background: #1b1a17; color: #ffffff; }
 
 /* Monatsabschluss, bleibt wie die gelben Flächen auch dunkel gelb */
-.monat { margin: 0 0 20px; padding: 20px; border-radius: 20px; background: #ffe48a; color: #1b1a17; }
+.monat { margin-bottom: 20px; padding: 20px; border-radius: 20px; background: #ffe48a; color: #1b1a17; }
 .monat h2 { margin: 0 0 6px; font-size: 1.375rem; line-height: 28px; font-weight: 600; }
 .monat strong { display: block; font-size: clamp(2.5rem, 14vw, 3.75rem); line-height: 1.1; letter-spacing: -0.02em; font-weight: 700; white-space: nowrap; }
 .monat-klein { display: block; font-size: 1.125rem; line-height: 26px; color: #5a5238; }
