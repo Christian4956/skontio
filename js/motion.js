@@ -762,6 +762,43 @@ export function openModalWithOrigin(modalEl, triggerEl, settingLevel = 'strong')
 }
 
 /**
+ * Das Fenster fließt zurück in seinen Knopf: Der Inhalt verschwindet zuerst, die leere Fläche zieht sich
+ * zusammen, nimmt die Farbe des Knopfs an und liegt am Ende genau auf ihm.
+ */
+async function flowIntoTrigger({ modalEl, sheet, heldRect, swipeState, trigger, triggerRect, fadeBackdrop }) {
+  const sheetStyle = getComputedStyle(sheet);
+  const buttonStyle = getComputedStyle(trigger);
+  const paper = sheetStyle.backgroundColor;
+  const px = (v) => `${v.toFixed(1)}px`;
+  const round = 20 + (swipeState?.progress || 0) * 36;
+  const shell = document.createElement('div');
+  shell.className = 'morph-shell';
+  Object.assign(shell.style, { left: px(heldRect.left), top: px(heldRect.top), width: px(heldRect.width), height: px(heldRect.height) });
+  document.body.appendChild(shell);
+  activeShells.set(modalEl, { shell, hiddenTrigger: null });
+  if (swipeState) Object.assign(sheet.style, sheetPose(swipeState.dy, swipeState.progress), { transformOrigin: '50% 0' });
+
+  const run = (frames, duration, easing, delay = 0) => shell.animate(frames, { duration, easing, delay, fill: 'both' });
+  // Die Fläche deckt den Inhalt ganz zu, erst dann bewegt sie sich
+  const cover = 80;
+  run({ opacity: [0, 1] }, cover, 'linear');
+  trackAnim(sheet, sheet.animate({ opacity: [1, 0] }, { duration: cover, easing: 'steps(1, end)', fill: 'forwards' }));
+  fadeBackdrop(380);
+  // Erst zieht sich die Höhe zusammen, die Breite kommt etwas später nach
+  const shape = run({
+    top: [px(heldRect.top), px(triggerRect.top)],
+    height: [px(heldRect.height), px(triggerRect.height)],
+    borderRadius: [px(round), buttonStyle.borderRadius]
+  }, 420, 'cubic-bezier(0.3, 0.85, 0.25, 1)', cover);
+  run({ left: [px(heldRect.left), px(triggerRect.left)], width: [px(heldRect.width), px(triggerRect.width)] }, 420, 'cubic-bezier(0.45, 0.1, 0.2, 1)', cover);
+  run({ backgroundColor: [paper, parseColorOrFallback(buttonStyle.backgroundColor, paper)] }, 260, 'ease-in-out', cover + 80);
+  try { await shape.finished; } catch { /* abgebrochen */ }
+  // Die Beschriftung taucht auf, während die Fläche verschwindet
+  const reveal = run({ opacity: [1, 0] }, 110, 'linear');
+  try { await reveal.finished; } catch { /* abgebrochen */ }
+}
+
+/**
  * Schließt das Fenster sauber (Race-Condition-sicher via Generation-Counter)
  * und stellt Hintergrund-Interaktion sowie Tastaturfokus wieder her.
  */
@@ -831,6 +868,7 @@ export async function closeModalToOrigin(modalEl, settingLevel = 'strong') {
   }
 
   const fromBackdrop = getComputedStyle(modalEl).backgroundColor;
+  const heldRect = sheet.getBoundingClientRect();
   clearSheetPose(modalEl, sheet);
   const sheetRect = sheet.getBoundingClientRect();
   const triggerEl = modalTriggers.get(modalEl);
@@ -841,38 +879,30 @@ export async function closeModalToOrigin(modalEl, settingLevel = 'strong') {
   );
   const dur = isStrong ? 460 : 400;
 
-  if (swipeState || hasVisibleTrigger) {
-    const start = sheetPose(swipeState?.dy || 0, swipeState?.progress || 0);
-    let end;
-    if (hasVisibleTrigger) {
-      // Das Fenster selbst schrumpft samt Inhalt zu einer runden Form und landet auf seinem Knopf
-      const scale = triggerRect.width / sheetRect.width;
-      const cut = Math.max(0, (sheetRect.height - triggerRect.height / scale) / 2);
-      const x = triggerRect.left + triggerRect.width / 2 - sheetRect.left - sheetRect.width / 2;
-      const y = triggerRect.top + triggerRect.height / 2 - sheetRect.top - (scale * sheetRect.height) / 2;
-      end = {
-        transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(4)})`,
-        clipPath: `inset(${cut.toFixed(1)}px 0px round ${(Math.min(28, triggerRect.height / 2) / scale).toFixed(1)}px)`
-      };
-    } else {
-      end = sheetPose(window.innerHeight - sheetRect.top + 24, 1);
-    }
+  // Der Hintergrund bleibt zuerst dunkel, damit man die Form auf dem weißen Papier sieht
+  const fadeBackdrop = (duration) => trackAnim(modalEl, modalEl.animate(
+    { backgroundColor: [fromBackdrop, backdropColor(modalEl, 0)] },
+    { duration, easing: 'ease-in', fill: 'forwards' }
+  ));
 
-    const timing = { duration: dur, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'forwards' };
-    // Der Hintergrund bleibt zuerst dunkel, damit man die Form auf dem weißen Papier sieht
-    trackAnim(modalEl, modalEl.animate(
-      { backgroundColor: [fromBackdrop, backdropColor(modalEl, 0)] },
-      { ...timing, easing: 'ease-in' }
-    ));
-    if (hasVisibleTrigger) {
-      trackAnim(sheet, sheet.animate({ opacity: [1, 1, 0], offset: [0, 0.45, 1] }, { ...timing, easing: 'linear' }));
-    }
-    const closeAnim = trackAnim(sheet, sheet.animate(
-      [start, end].map((pose) => ({ ...pose, transformOrigin: '50% 0' })),
-      timing
-    ));
+  if (hasVisibleTrigger) {
+    await flowIntoTrigger({ modalEl, sheet, heldRect, swipeState, trigger: validTrigger, triggerRect, fadeBackdrop });
+    if (!isCurrent()) return;
+    finishClose();
+    cleanupMorphShell(modalEl);
+    cancelElAnims(modalEl);
+    cancelElAnims(sheet);
+    return;
+  }
 
-    try { await closeAnim.finished; } catch { /* abgebrochen */ }
+  if (swipeState) {
+    fadeBackdrop(dur);
+    const fall = trackAnim(sheet, sheet.animate(
+      [sheetPose(swipeState.dy, swipeState.progress), sheetPose(window.innerHeight - sheetRect.top + 24, 1)]
+        .map((pose) => ({ ...pose, transformOrigin: '50% 0' })),
+      { duration: dur, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'forwards' }
+    ));
+    try { await fall.finished; } catch { /* abgebrochen */ }
     if (!isCurrent()) return;
     finishClose();
     cancelElAnims(modalEl);

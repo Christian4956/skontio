@@ -9,7 +9,7 @@
  * genauso zuverlässig erkennen wie quer.
  */
 
-import { isProductCode, looksLikeReceipt } from './recognize.js?v=68';
+import { isProductCode, looksLikeReceipt } from './recognize.js?v=69';
 
 const BARCODE_FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'];
 const PONYFILL_URL = new URL('../vendor/barcode/ponyfill.min.js', import.meta.url).href;
@@ -25,7 +25,7 @@ let scanSessionId = 0;
 let cachedDetectorPromise = null;
 
 // Kassenbon muss so oft hintereinander ruhig im Bild sein, bevor die App selbst auslöst
-const RECEIPT_HOLD_CHECKS = 5;
+const RECEIPT_HOLD_CHECKS = 4;
 const RECEIPT_CHECK_MS = 260;
 
 function stopStreamTracks(stream) {
@@ -438,7 +438,8 @@ async function runScanner(options, sessionId) {
     const small = readSmallFrame(video, video.videoWidth, video.videoHeight);
     const steady = frameMotion(lastSmallFrame, small) < 12;
     lastSmallFrame = small;
-    if (!looksLikeReceipt(small)) receiptHold = 0;
+    // Ein einzelnes schlechtes Bild wirft nicht alles zurück
+    if (!looksLikeReceipt(small)) receiptHold = Math.max(0, receiptHold - 1);
     else if (steady) receiptHold += 1;
     onReceiptProgress?.(Math.min(1, receiptHold / RECEIPT_HOLD_CHECKS));
     return receiptHold >= RECEIPT_HOLD_CHECKS ? captureFrame() : null;

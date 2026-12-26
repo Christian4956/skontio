@@ -101,3 +101,19 @@ export function calcFromFinalPrice(unitNormalPrice, unitFinalPrice, quantity = 1
     isFinalHigher
   };
 }
+
+/**
+ * Teilt einen Rabatt auf mehrere Preise auf, im Verhältnis und auf den Cent genau.
+ * null, wenn der Rabatt größer als der Einkauf ist.
+ */
+export function splitDiscount(prices, amount) {
+  let base = roundMoney(prices.reduce((sum, p) => sum + p, 0));
+  let left = roundMoney(amount);
+  if (left <= 0 || left > base) return null;
+  return prices.map((price) => {
+    const share = base > 0 ? Math.min(price, roundMoney((left * price) / base)) : 0;
+    base = roundMoney(base - price);
+    left = roundMoney(left - share);
+    return share;
+  });
+}

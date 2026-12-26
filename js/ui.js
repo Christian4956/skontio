@@ -3,17 +3,17 @@ import {
   getCustomCategories,
   getSubcategoriesFor,
   resolveCategoryHierarchy
-} from './categories.js?v=68';
+} from './categories.js?v=69';
 import {
   formatEuro,
   formatInputMoney,
   formatPercent,
   roundMoney,
   roundPercent
-} from './calculator.js?v=68';
-import { getProductPreferredDefaults, getStoreById } from './db.js?v=68';
-import { renderIcon } from './icons.js?v=68';
-import { groupStores } from './stores.js?v=68';
+} from './calculator.js?v=69';
+import { getProductPreferredDefaults, getStoreById } from './db.js?v=69';
+import { renderIcon } from './icons.js?v=69';
+import { groupStores } from './stores.js?v=69';
 
 export function escapeHtml(str) {
   return String(str || '')
@@ -661,6 +661,9 @@ export function renderReceiptReviewList({ container, items = [] }) {
           </button>
         </div>
 
+        ${item.priceReadAs || item.priceDoubt ? `<p class="bon-preis-hinweis">${item.priceReadAs
+          ? `Preis korrigiert, gelesen war ${formatEuro(item.priceReadAs)}`
+          : 'Preis bitte prüfen'}</p>` : ''}
         ${savings > 0.004 ? `
         <div class="receipt-item-discount-row">
           <span class="receipt-discount-badge">−${formatPercent(discountPct)} %, ${formatEuro(savings)} gespart</span>

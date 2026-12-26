@@ -1,7 +1,7 @@
-import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=68';
-import { initNotice } from './notice.js?v=68';
-import { initPullToReload } from './ziehen.js?v=68';
-import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=68';
+import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=69';
+import { initNotice } from './notice.js?v=69';
+import { initPullToReload } from './ziehen.js?v=69';
+import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=69';
 import {
   CATEGORIES,
   CUSTOM_CATEGORY_COLORS,
@@ -16,7 +16,7 @@ import {
   resolveCategoryHierarchy,
   restoreCustomCategory,
   restoreCustomSubcategory
-} from './categories.js?v=68';
+} from './categories.js?v=69';
 import {
   calcFromFinalPrice,
   calcFromPercent,
@@ -26,7 +26,7 @@ import {
   parseDecimal,
   roundMoney,
   roundPercent
-} from './calculator.js?v=68';
+} from './calculator.js?v=69';
 import {
   addCustomStore,
   setProductPrices,
@@ -58,13 +58,13 @@ import {
   saveSettings,
   toggleFavoriteStore,
   upsertProduct
-} from './db.js?v=68';
-import { renderIcon } from './icons.js?v=68';
-import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=68';
-import { initShopping, tickOffPurchased } from './shopping.js?v=68';
-import { chainLabel, storesForProduct } from './housebrands.js?v=68';
-import { groupStores } from './stores.js?v=68';
-import { catchUp, placeholderName, waitFor, waitingBarcodes } from './nachholen.js?v=68';
+} from './db.js?v=69';
+import { renderIcon } from './icons.js?v=69';
+import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=69';
+import { initShopping, tickOffPurchased } from './shopping.js?v=69';
+import { chainLabel, storesForProduct } from './housebrands.js?v=69';
+import { groupStores } from './stores.js?v=69';
+import { catchUp, placeholderName, waitFor, waitingBarcodes } from './nachholen.js?v=69';
 import {
   animateStretchBubble,
   closeModalToOrigin,
@@ -73,12 +73,14 @@ import {
   pulsePop,
   resolveMotionLevel,
   swapDateLabel
-} from './motion.js?v=68';
-import { closePostit, openPostit } from './postit.js?v=68';
-import { lookupBarcode } from './openfoodfacts.js?v=68';
-import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=68';
-import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=68';
-import { isReadableReceipt } from './recognize.js?v=68';
+} from './motion.js?v=69';
+import { closePostit, openPostit } from './postit.js?v=69';
+import { startTutorial } from './anleitung.js?v=69';
+import { initTripDiscount } from './rabatt.js?v=69';
+import { lookupBarcode } from './openfoodfacts.js?v=69';
+import { parseGermanReceiptText, scanReceiptImage, spreadBasketDiscount } from './receipt.js?v=69';
+import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=69';
+import { isReadableReceipt } from './recognize.js?v=69';
 import {
   computeReceiptReviewSummary,
   computeSummary,
@@ -96,7 +98,7 @@ import {
   renderReceiptReviewList,
   renderStorePickerList,
   toISODate
-} from './ui.js?v=68';
+} from './ui.js?v=69';
 
 // --- App State ---
 const state = {
@@ -465,7 +467,7 @@ function playLaunchScreen() {
       screen.classList.add('hidden');
     };
     screen.addEventListener('pointerdown', hideNow, { once: true });
-    setTimeout(hideNow, 700);
+    setTimeout(hideNow, 1800);
     return;
   }
 
@@ -483,7 +485,7 @@ function playLaunchScreen() {
   };
 
   screen.addEventListener('pointerdown', dismiss, { once: true });
-  setTimeout(dismiss, 1050);
+  setTimeout(dismiss, 2500);
 }
 
 // --- Toast (mit optionalem Rückgängig-Knopf) ---
@@ -600,6 +602,7 @@ async function closeModal(modalEl) {
 
 // --- Render Dashboard, Products & Settings ---
 let shopping = null;
+let tripDiscount = null;
 
 /** Bilder aus dem Internet im Hintergrund aufs Gerät holen, die Seite bleibt dabei bedienbar. */
 function keepProductImages() {
@@ -620,14 +623,6 @@ function renderDashboard({ animate = false, labelTransition = null } = {}) {
   const settings = getSettings();
   const filtered = filterEntriesByPeriod(allEntries, state.anchorDate, state.period);
   const summary = computeSummary(filtered);
-  const firstStart = !allEntries.length && !settings.introSkipped;
-  document.getElementById('erste-schritte').classList.toggle('hidden', !firstStart);
-  const dashboard = document.getElementById('view-dashboard');
-  const wasFirstStart = dashboard.classList.contains('erster-start');
-  dashboard.classList.toggle('erster-start', firstStart);
-  // Versteckte Auswahlen haben keine Breite, ihre Markierung erst jetzt ausmessen
-  if (wasFirstStart && !firstStart) requestAnimationFrame(() => syncStretchIndicators());
-
   const nextLabel = formatPeriodLabel(state.anchorDate, state.period);
   if (labelTransition) {
     swapDateLabel(els.dateLabel, nextLabel, {
@@ -705,7 +700,7 @@ function renderDashboard({ animate = false, labelTransition = null } = {}) {
     openCategories: state.openCategories,
     groupBy: state.breakdownMode
   });
-
+  tripDiscount?.render();
 }
 
 /** Sagt nur dann „Automatisch gewählt“, wenn Skontio die Kategorie wirklich selbst gesetzt hat. */
@@ -1697,10 +1692,12 @@ function updateReceiptReviewSummary() {
 
   if (els.receiptTotalNotice) {
     const notices = [];
+    let restAsDiscount = 0;
     if (state.receipt.receiptTotal != null && summary.selectedCount > 0) {
       const diff = roundMoney(summary.totalSpent - state.receipt.depositReturn - state.receipt.receiptTotal);
       if (Math.abs(diff) > 0.05) {
-        notices.push(`Auf dem Bon stehen ${formatEuro(state.receipt.receiptTotal)}, ausgewählt sind ${formatEuro(summary.totalSpent)}. ${diff > 0 ? 'Schau kurz, ob ein Preis falsch oder ein Artikel zu viel ist.' : 'Schau kurz, ob ein Artikel fehlt.'}`);
+notices.push(`Zu zahlen waren ${formatEuro(state.receipt.receiptTotal)}, die Artikel ergeben ${formatEuro(roundMoney(summary.totalSpent - state.receipt.depositReturn))}. ${diff > 0 ? 'Schau zuerst, ob ein Preis falsch gelesen ist. Stimmen alle, war es ein Rabatt.' : 'Schau kurz, ob ein Artikel fehlt.'}`);
+        if (diff > 0) restAsDiscount = diff;
       }
     }
     if (state.receipt.basketDiscounts?.length) {
@@ -1711,6 +1708,20 @@ function updateReceiptReviewSummary() {
     }
     if (notices.length) {
       els.receiptTotalNotice.textContent = notices.join(' ');
+      if (restAsDiscount) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'text-btn';
+        btn.textContent = `${formatEuro(restAsDiscount)} als Rabatt abziehen`;
+        btn.addEventListener('click', () => {
+          const chosen = items.filter((it) => it.included !== false);
+          if (!spreadBasketDiscount(chosen, restAsDiscount, 'Rabatt')) return;
+          state.receipt.basketDiscounts.push({ label: 'Rabatt', amount: restAsDiscount });
+          renderReceiptReviewList({ container: els.receiptItemsList, items });
+          updateReceiptReviewSummary();
+        });
+        els.receiptTotalNotice.append(btn);
+      }
       els.receiptTotalNotice.classList.remove('hidden');
     } else {
       els.receiptTotalNotice.textContent = '';
@@ -1874,6 +1885,7 @@ async function saveCheckedReceiptItems() {
       totalNormalPrice,
       totalFinalPrice,
       totalSavings,
+      fromReceipt: true,
       date
     });
     tickOffPurchased([saved.name], saved.storeId);
@@ -2247,10 +2259,7 @@ function initEvents() {
     const manual = e.target.closest('[data-empty-action="manual"]');
     if (manual) openQuickEntry(manual);
   });
-  document.getElementById('btn-skip-intro').addEventListener('click', () => {
-    saveSettings({ introSkipped: true });
-    renderDashboard();
-  });
+  document.getElementById('btn-anleitung').addEventListener('click', showTutorial);
   els.navItems.forEach((btn) => {
     btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
   });
@@ -3908,6 +3917,17 @@ function preventPageZoom() {
   document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) stop(e); }, { passive: false });
 }
 
+function showTutorial() {
+  startTutorial({
+    still: resolveMotionLevel(getMotionSetting()) === 'off',
+    onEnd: (scan) => {
+      saveSettings({ introSkipped: true });
+      setActiveTab('dashboard');
+      if (scan) openScannerModal(els.btnOpenScanner);
+    }
+  });
+}
+
 function init() {
   preventPageZoom();
   initPlatformAdaptation();
@@ -3921,10 +3941,14 @@ function init() {
   refreshCategoryControls();
   initEvents();
   shopping = initShopping({ showToast, openNote: openModal, closeNote: closeModal });
+  tripDiscount = initTripDiscount({ showToast, openNote: openModal, closeNote: closeModal, onChange: () => renderAll({ animate: true }) });
+  const firstStart = !getEntries().length && !getSettings().introSkipped;
   renderAll();
   requestAnimationFrame(() => syncStretchIndicators());
   playLaunchScreen();
-  maybeTriggerPeriodicSupportPopup({ reason: 'launch' });
+  // Liegt schon unter dem Startbild bereit
+  if (firstStart) showTutorial();
+  else maybeTriggerPeriodicSupportPopup({ reason: 'launch' });
   initNotice();
   initToastSwipe();
   initPullToReload({ getTab: () => state.tab, setTab: setActiveTab });
@@ -3933,7 +3957,7 @@ function init() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) catchUpWaiting(); });
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=68').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=69').catch(() => {});
   }
 }
 

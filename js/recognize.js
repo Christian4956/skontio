@@ -4,6 +4,7 @@
  */
 
 const MIN_TEXT_LINES = 7;
+const STRIPS = 5;
 
 /** Prüfziffer für EAN-13, EAN-8 und UPC-A. */
 export function isProductCode(raw) {
@@ -72,30 +73,38 @@ export function looksLikeReceipt({ data, width: w, height: h }) {
     return n > bandW * 0.35;
   }, 6);
   const bandH = rows.end - rows.start;
-  if (bandH < h * 0.45 || bandH < bandW * 1.15) return false;
+  if (bandH < h * 0.45 || bandH < bandW) return false;
 
   // Zeilen zählen: Druckzeilen haben viele Hell-Dunkel-Wechsel, Lücken keine.
   // Ein gedrehter Barcode besteht aus durchgehenden Balken und hat deshalb kaum Wechsel.
+  // Gezählt wird in schmalen Streifen: Hält man den Bon schief, laufen die Zeilen über die ganze Breite ineinander.
   const x0 = cols.start + Math.round(bandW * 0.06);
   const x1 = cols.end - Math.round(bandW * 0.06);
-  let lines = 0;
-  let thickness = 0;
-  for (let y = rows.start; y <= rows.end; y += 1) {
-    let changes = 0;
-    if (y < rows.end) {
-      for (let x = x0 + 2; x < x1; x += 1) {
-        const i = y * w + x;
-        if (Math.abs(gray[i] - gray[i - 2]) > bright * 0.13) changes += 1;
+  const stripW = (x1 - x0) / STRIPS;
+  let printed = 0;
+  for (let s = 0; s < STRIPS; s += 1) {
+    const from = Math.round(x0 + s * stripW) + 2;
+    const to = Math.round(x0 + (s + 1) * stripW);
+    let lines = 0;
+    let thickness = 0;
+    for (let y = rows.start; y <= rows.end; y += 1) {
+      let changes = 0;
+      if (y < rows.end) {
+        for (let x = from; x < to; x += 1) {
+          const i = y * w + x;
+          if (Math.abs(gray[i] - gray[i - 2]) > bright * 0.13) changes += 1;
+        }
+      }
+      if (changes >= Math.max(4, stripW * 0.1)) {
+        thickness += 1;
+      } else {
+        if (thickness >= 2 && thickness <= bandH * 0.08) lines += 1;
+        thickness = 0;
       }
     }
-    if (changes >= Math.max(6, bandW * 0.05)) {
-      thickness += 1;
-    } else {
-      if (thickness >= 2 && thickness <= bandH * 0.08) lines += 1;
-      thickness = 0;
-    }
+    if (lines >= MIN_TEXT_LINES) printed += 1;
   }
-  return lines >= MIN_TEXT_LINES;
+  return printed >= 2;
 }
 
 /** Prüft nach dem Lesen, ob der Text wirklich ein Kassenbon war. */

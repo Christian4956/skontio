@@ -15,14 +15,16 @@
  *    Speicherfreigabe (`worker.terminate()` & Canvas-Cleanup im `finally`-Block).
  */
 
-import { detectCategory } from './categories.js?v=68';
-import { getAllStores, findReceiptAlias, getProductByBarcode } from './db.js?v=68';
-import { DEFAULT_STORES } from './stores.js?v=68';
+import { detectCategory } from './categories.js?v=69';
+import { getAllStores, getEntries, findReceiptAlias, getProductByBarcode } from './db.js?v=69';
+import { splitDiscount } from './calculator.js?v=69';
+import { checkedText } from './ziffern.js?v=69';
+import { DEFAULT_STORES } from './stores.js?v=69';
 
 // Alle OCR-Dateien liegen in vendor/ (siehe scripts/build-vendor.mjs) – kein Internet nötig
 const TESSERACT_DIR = new URL('../vendor/tesseract', import.meta.url).href;
 const TESSERACT_ESM_URL = `${TESSERACT_DIR}/tesseract.esm.min.js`;
-const DEFAULT_MAX_DIMENSION = 1600;
+const DEFAULT_MAX_DIMENSION = 2000;
 const MIN_UPSCALE_WIDTH = 700;
 
 let cachedTesseractPromise = null;
@@ -510,7 +512,7 @@ export async function recognizeTextFromCanvas(canvas, options = {}) {
     const read = async (mode) => {
       await worker.setParameters({ tessedit_pageseg_mode: mode, preserve_interword_spaces: '1' });
       const { data } = await worker.recognize(canvas);
-      const readText = String(data?.text || '');
+      const readText = checkedText(canvas, data);
       return {
         text: readText,
         prices: (readText.match(/\d+[.,]\d{2}(?!\d)/g) || []).length,
@@ -786,7 +788,16 @@ const DISCOUNT_LABEL_RE =
   /\b(?:rabatt|aktion(?:s[\s-]?rabatt|s[\s-]?preis)?|coupon|preisnachlass|nachlass|sonderpreis|sparpreis|sofortrabatt|app[\s-]?rabatt|kundenrabatt|mitarbeiterrabatt|mhd[\s-]?rabatt|reduziert|einsparung|vorteil|angebot|bonus|lidl\s*plus|rewe\s*bonus|penny\s*app|kaufland\s*card|aldi\s*aktion|rossmann\s*app|dm[\s-]?coupon|%\s*rabatt|%\s*nachlass)\b/i;
 
 // Steht so ein Wort in der Zeile, ist es ein Abzug, auch wenn das Minus auf dem Foto nicht lesbar war
-const SURE_DISCOUNT_RE = /(?:rabatt|nachlass|coupon)\b/i;
+const SURE_DISCOUNT_RE = /(?:rabatt|nachlass|coupon|preisvorteil|app[\s-]?(?:vorteil|gutschein)|plus[\s-]?(?:vorteil|gutschein))\b/i;
+
+// Gilt für den ganzen Einkauf, nicht für den Artikel darüber
+const BASKET_DISCOUNT_RE = /gutschein|einkauf|warenkorb|gesamt/i;
+
+// „Gesamter Preisvorteil 2,97“, „Sie haben 2,97 EUR gespart“: sagt nur, wie viel alle Rabatte zusammen sind
+const SAVED_SUM_RE = /gesamt\w*\s*(?:preis)?(?:vorteil|rabatt|ersparnis)|(?:preisvorteil|ersparnis|rabatte?)\s*(?:ins)?gesamt|gespart|ihre\s+ersparnis/i;
+
+// Nach Gutscheinen steht unter der Summe oft noch einmal, was wirklich zu zahlen war
+const FINAL_TOTAL_RE = /^\s*(?:zu\s*zahlen|endbetrag|endpreis|endsumme|rechnungsbetrag|restbetrag|noch\s*zu\s*zahlen)/i;
 
 const DEPOSIT_RETURN_RE =
   /\b(?:leergut|pfandbon|pfandr[uü]ckgabe|pfand\s*r[uü]ck|einweg\s*r[uü]ck|mehrweg\s*r[uü]ck|flaschenr[uü]ck|automat)\b/i;
@@ -1110,18 +1121,94 @@ function applyDiscountToItem(item, discountAbs, label = '') {
 }
 
 /** Verteilt einen Rabatt auf den ganzen Einkauf im Verhältnis der Preise, auf den Cent genau. */
-function spreadBasketDiscount(items, amount, label) {
-  const sum = roundMoney(items.reduce((acc, it) => acc + it.totalFinalPrice, 0));
-  if (sum <= 0 || amount > sum) return false;
-  let left = amount;
-  let base = sum;
-  for (const item of items) {
-    const share = Math.min(item.totalFinalPrice, base > 0 ? roundMoney((left * item.totalFinalPrice) / base) : 0);
-    base = roundMoney(base - item.totalFinalPrice);
-    left = roundMoney(left - share);
-    if (share > 0) applyDiscountToItem(item, share, label);
-  }
+export function spreadBasketDiscount(items, amount, label) {
+  const shares = splitDiscount(items.map((it) => it.totalFinalPrice), amount);
+  if (!shares) return false;
+  items.forEach((item, i) => { if (shares[i] > 0) applyDiscountToItem(item, shares[i], label); });
   return true;
+}
+
+// Ziffern, die auf Kassenbons gern verwechselt werden
+const LOOKALIKES = { 0: '8 6 9', 1: '7', 3: '8', 5: '6', 6: '0 8 5', 7: '1', 8: '0 3 6 9', 9: '0 8' };
+const cents = (euro) => Math.round(euro * 100);
+
+/** Andere Preise, die mit einer verwechselten Ziffer genauso aussähen (in Cent). */
+function lookalikePrices(price) {
+  const text = String(cents(price)).padStart(3, '0');
+  return [...text].flatMap((digit, i) => (LOOKALIKES[digit] || '').split(' ').filter(Boolean)
+    .map((other) => Number(text.slice(0, i) + other + text.slice(i + 1))))
+    .filter((value) => value > 0);
+}
+
+function correctPrice(item, newCents) {
+  item.priceReadAs = item.totalNormalPrice;
+  const saved = item.totalSavings;
+  item.totalNormalPrice = newCents / 100;
+  item.normalPrice = item.totalNormalPrice;
+  item.totalFinalPrice = roundMoney(item.totalNormalPrice - saved);
+  item.finalPrice = item.totalFinalPrice;
+  item.unitNormalPrice = roundMoney(item.totalNormalPrice / item.quantity);
+  item.unitFinalPrice = roundMoney(item.totalFinalPrice / item.quantity);
+  item.discountPercent = saved > 0 ? roundPercent((saved / item.totalNormalPrice) * 100) : 0;
+}
+
+/**
+ * Die Artikel ergeben nicht die Summe auf dem Bon: Sucht verwechselte Ziffern, mit denen es genau aufgeht.
+ * Geändert wird nur, wenn es genau eine Lösung gibt. Sonst werden verdächtige Preise zum Prüfen markiert.
+ */
+export function repairPrices(items, wrongBy, lastPrice = () => null) {
+  let diff = cents(wrongBy);
+  if (!diff) return true;
+  // Bei mehreren Stück passt Stückpreis mal Menge schon zusammen
+  const open = items.filter((it) => it.quantity === 1);
+  const canBe = (it, value) => value >= cents(it.totalSavings);
+
+  // 1. Früher schon gekauft: Der alte Preis unterscheidet sich nur in einer Ziffer und bringt die Summe näher
+  for (const item of open) {
+    const before = lastPrice(item.name);
+    const step = before ? cents(item.totalNormalPrice) - cents(before) : 0;
+    if (step && canBe(item, cents(before)) && lookalikePrices(item.totalNormalPrice).includes(cents(before)) && Math.abs(diff - step) < Math.abs(diff)) {
+      correctPrice(item, cents(before));
+      diff -= step;
+    }
+  }
+  if (!diff) return true;
+
+  // 2. Eine einzige falsche Ziffer
+  const singles = open.flatMap((item) => [...new Set(lookalikePrices(item.totalNormalPrice))]
+    .filter((value) => canBe(item, value) && cents(item.totalNormalPrice) - value === diff)
+    .map((value) => [[item, value]]));
+
+  // 3. Mehrere Nullen vor dem Komma, die als 8, 6 oder 9 gelesen wurden
+  const zeros = open.filter((it) => /^[689]\d\d$/.test(String(cents(it.totalNormalPrice))))
+    .map((it) => [it, cents(it.totalNormalPrice) % 100])
+    .filter(([it, value]) => value > 0 && canBe(it, value));
+  const sets = [];
+  const search = (start, left, chosen) => {
+    if (!left && chosen.length > 1) sets.push(chosen);
+    if (left <= 0 || sets.length > 1) return;
+    for (let i = start; i < zeros.length; i += 1) {
+      const [it, value] = zeros[i];
+      search(i + 1, left - (cents(it.totalNormalPrice) - value), [...chosen, zeros[i]]);
+    }
+  };
+  if (zeros.length <= 16) search(0, diff, []);
+
+  const solutions = singles.length ? singles : sets;
+  if (solutions.length === 1) {
+    solutions[0].forEach(([item, value]) => correctPrice(item, value));
+    return true;
+  }
+  (solutions.length ? solutions.flat().map(([item]) => item) : diff > 0 ? zeros.map(([item]) => item) : [])
+    .forEach((item) => { item.priceDoubt = true; });
+  return false;
+}
+
+/** Was dieser Artikel beim letzten Einkauf gekostet hat. */
+function lastPaidNormalPrice(name) {
+  const wanted = normalizeTextForMatch(name);
+  const entry = getEntries().find((e) => normalizeTextForMatch(e.name) === wanted);
+  return entry?.unitNormalPrice > 0 ? entry.unitNormalPrice : null;
 }
 
 /** „KERRYGOLD BUTTER“ -> „Kerrygold Butter“. Kurze Kürzel wie „G&G“ bleiben stehen. */
@@ -1164,6 +1251,7 @@ export function parseGermanReceiptText(rawText, options = {}) {
 
   const storeInfo = detectReceiptStore(text, stores);
   const dateInfo = detectReceiptDate(text, options.today || null);
+  const lastPriceFn = typeof options.lastPrice === 'function' ? options.lastPrice : lastPaidNormalPrice;
 
   const lines = text
     .split(/\r?\n/)
@@ -1175,6 +1263,8 @@ export function parseGermanReceiptText(rawText, options = {}) {
   let receiptTotal = null;
   let reachedFooter = false;
   let depositReturn = 0;
+  let savedSum = 0;
+  let afterSubtotal = false;
   let pendingQuantity = null;
   let pendingNameLine = '';
 
@@ -1184,6 +1274,29 @@ export function parseGermanReceiptText(rawText, options = {}) {
     // Deko-/Trennlinien ignorieren
     if (/^[-=*_~.#•·\s]+$/.test(line)) {
       pendingNameLine = '';
+      continue;
+    }
+
+    // Nur eine Angabe, wie viel alle Rabatte zusammen sind. Hilft am Ende beim Nachrechnen
+    if (SAVED_SUM_RE.test(line)) {
+      const amount = parseGermanPriceToken(line.match(/\d{1,4}\s*[.,]\s*\d{2}(?!\d)/)?.[0]);
+      if (amount > 0) {
+        savedSum = Math.max(savedSum, amount);
+        continue;
+      }
+    }
+
+    // Unter der Summe wurde noch etwas abgezogen: Es zählt, was wirklich zu zahlen war
+    if (reachedFooter && receiptTotal !== null && FINAL_TOTAL_RE.test(line)) {
+      const last = extractTrailingPrice(line);
+      const drop = last ? roundMoney(receiptTotal - last.price) : 0;
+      if (last?.price > 0 && drop > 0) {
+        const reason = lines.slice(0, i).reverse().map(extractTrailingPrice)
+          .find((l) => l && Math.abs(Math.abs(l.price) - drop) < 0.005);
+        if (reason && DEPOSIT_RETURN_RE.test(reason.prefix)) depositReturn = roundMoney(depositReturn + drop);
+        else basketDiscounts.push({ label: cleanReceiptItemName(reason?.prefix || '').text || 'Rabatt', amount: drop });
+        receiptTotal = last.price;
+      }
       continue;
     }
 
@@ -1223,6 +1336,7 @@ export function parseGermanReceiptText(rawText, options = {}) {
 
     // Zwischensumme überspringen, aber weiter parsen (danach können Coupons/Rabatte folgen)
     if (SUBTOTAL_LINE_RE.test(line)) {
+      afterSubtotal = items.length > 0;
       pendingQuantity = null;
       pendingNameLine = '';
       continue;
@@ -1358,7 +1472,8 @@ export function parseGermanReceiptText(rawText, options = {}) {
           target = items[items.length - 2];
         }
 
-        if (discountAbs <= target.totalFinalPrice + 0.01) {
+        const wholeBasket = afterSubtotal || BASKET_DISCOUNT_RE.test(discountLabel);
+        if (!wholeBasket && discountAbs <= target.totalFinalPrice + 0.01) {
           applyDiscountToItem(target, discountAbs, discountLabel);
         } else {
           // Größer als der vorherige Einzelartikel -> warenkorbweiter Coupon (nicht fälschlich zuordnen)
@@ -1469,10 +1584,22 @@ export function parseGermanReceiptText(rawText, options = {}) {
     );
   }
 
+  // Passen Artikel und Rabatte nicht zur Summe, erst falsch gelesene Ziffern suchen
+  const sumOf = (field) => items.reduce((acc, it) => acc + it[field], 0);
+  const basket = roundMoney(basketDiscounts.reduce((acc, d) => acc + d.amount, 0));
+  // Nennt der Bon mehr Rabatt, als in den Zeilen zu lesen war, fehlt eine Zeile
+  const unreadDiscount = Math.max(0, roundMoney(savedSum - sumOf('totalSavings') - basket));
+  if (receiptTotal !== null && items.length) {
+    const wrongBy = roundMoney(sumOf('totalFinalPrice') - basket - depositReturn - receiptTotal);
+    const missing = unreadDiscount > 0.004 && wrongBy > unreadDiscount - 0.02 ? unreadDiscount : 0;
+    if (Math.abs(wrongBy - missing) > 0.02) repairPrices(items, roundMoney(wrongBy - missing), lastPriceFn);
+    if (missing) basketDiscounts.push({ label: 'Rabatt', amount: missing });
+  }
+
   // Coupons auf den ganzen Einkauf: nur verteilen, wenn die Summe danach besser zum Bon passt
   const spreadDiscounts = [];
   for (const discount of basketDiscounts) {
-    const sum = items.reduce((acc, it) => acc + it.totalFinalPrice, 0) - depositReturn;
+    const sum = sumOf('totalFinalPrice') - depositReturn;
     const fits = receiptTotal === null || Math.abs(sum - discount.amount - receiptTotal) < Math.abs(sum - receiptTotal);
     if (fits && spreadBasketDiscount(items, discount.amount, discount.label)) spreadDiscounts.push(discount);
   }
