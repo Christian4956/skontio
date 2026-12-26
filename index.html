@@ -23,7 +23,7 @@
       if (paper) document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => { meta.content = paper; });
     } catch { /* unlesbare Einstellungen: es bleibt bei Hell */ }
   </script>
-  <link rel="stylesheet" href="./styles.css?v=55" />
+  <link rel="stylesheet" href="./styles.css?v=56" />
   <!-- Fallback-Bibliothek für ältere Browser ohne WASM/BarcodeDetector -->
   <script src="./vendor/html5-qrcode.min.js" defer></script>
 </head>
@@ -711,15 +711,27 @@
           </div>
         </div>
 
+        <!-- Nur beim Bearbeiten eines Produkts: ein Preis je Geschäft -->
+        <section id="store-prices" class="ladenpreise hidden" aria-labelledby="store-prices-title">
+          <h3 id="store-prices-title" class="ladenpreise-titel">Was kostet es wo?</h3>
+          <p id="store-prices-note" class="ladenpreise-hinweis hidden"></p>
+          <div id="store-prices-list"></div>
+          <button type="button" id="btn-store-prices-more" class="text-btn hidden"></button>
+          <label class="ladenpreise-wo">
+            <span>Gibt es bei</span>
+            <select id="store-prices-only" class="field field-select field-sm"></select>
+          </label>
+        </section>
+
         <!-- Price & Pure Two-Way Discount Calculator -->
-        <div class="price-box">
+        <div id="entry-price-box" class="price-box">
           <div class="normal-price-row">
             <label class="field-label" for="entry-normal-price">Normalpreis (Stück)</label>
             <span id="saved-price-hint" class="price-hint hidden"></span>
           </div>
 
           <div class="currency-input-wrap currency-input-lg">
-            <input type="text" id="entry-normal-price" class="currency-input tabular" inputmode="decimal" placeholder="0,00" autocomplete="off" required />
+            <input type="text" id="entry-normal-price" class="currency-input tabular" inputmode="decimal" placeholder="Preis" autocomplete="off" required />
             <span class="currency-unit">€</span>
           </div>
 
@@ -738,7 +750,7 @@
               <div class="discount-field">
                 <label class="field-label" for="entry-final-price">Endpreis (Stück)</label>
                 <div class="currency-input-wrap">
-                  <input type="text" id="entry-final-price" class="currency-input currency-input-strong tabular" inputmode="decimal" placeholder="0,00" autocomplete="off" />
+                  <input type="text" id="entry-final-price" class="currency-input currency-input-strong tabular" inputmode="decimal" placeholder="Preis" autocomplete="off" />
                   <span class="currency-unit">€</span>
                 </div>
               </div>
@@ -752,7 +764,7 @@
             <div class="live-result-banner" id="live-result-banner">
               <div class="live-result-main">
                 <span id="live-total-label" class="live-label">Du zahlst</span>
-                <strong id="live-total-final" class="live-final-amount marker">0,00 €</strong>
+                <strong id="live-total-final" class="live-final-amount marker">–</strong>
               </div>
               <div class="live-result-savings" id="live-savings-pill">
                 <span id="live-savings-text">Kein Rabatt</span>
@@ -1038,6 +1050,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=55"></script>
+  <script type="module" src="./js/app.js?v=56"></script>
 </body>
 </html>

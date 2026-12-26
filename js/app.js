@@ -1,6 +1,6 @@
-import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=55';
-import { initNotice } from './notice.js?v=55';
-import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=55';
+import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=56';
+import { initNotice } from './notice.js?v=56';
+import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=56';
 import {
   CATEGORIES,
   CUSTOM_CATEGORY_COLORS,
@@ -15,7 +15,7 @@ import {
   resolveCategoryHierarchy,
   restoreCustomCategory,
   restoreCustomSubcategory
-} from './categories.js?v=55';
+} from './categories.js?v=56';
 import {
   calcFromFinalPrice,
   calcFromPercent,
@@ -25,9 +25,10 @@ import {
   parseDecimal,
   roundMoney,
   roundPercent
-} from './calculator.js?v=55';
+} from './calculator.js?v=56';
 import {
   addCustomStore,
+  setProductPrices,
   clearAllEntries,
   compressProductPhoto,
   storeProductImagesLocally,
@@ -56,10 +57,11 @@ import {
   saveSettings,
   toggleFavoriteStore,
   upsertProduct
-} from './db.js?v=55';
-import { renderIcon } from './icons.js?v=55';
-import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=55';
-import { initShopping, tickOffPurchased } from './shopping.js?v=55';
+} from './db.js?v=56';
+import { renderIcon } from './icons.js?v=56';
+import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=56';
+import { initShopping, tickOffPurchased } from './shopping.js?v=56';
+import { chainLabel, storesForProduct } from './housebrands.js?v=56';
 import {
   animateStretchBubble,
   closeModalToOrigin,
@@ -68,11 +70,11 @@ import {
   pulsePop,
   resolveMotionLevel,
   swapDateLabel
-} from './motion.js?v=55';
-import { lookupBarcode } from './openfoodfacts.js?v=55';
-import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=55';
-import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=55';
-import { isReadableReceipt } from './recognize.js?v=55';
+} from './motion.js?v=56';
+import { lookupBarcode } from './openfoodfacts.js?v=56';
+import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=56';
+import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=56';
+import { isReadableReceipt } from './recognize.js?v=56';
 import {
   computeReceiptReviewSummary,
   computeSummary,
@@ -90,7 +92,7 @@ import {
   renderReceiptReviewList,
   renderStorePickerList,
   toISODate
-} from './ui.js?v=55';
+} from './ui.js?v=56';
 
 // --- App State ---
 const state = {
@@ -252,6 +254,13 @@ const els = {
 
   // Searchable Store Picker + Favorite
   btnPickStore: document.getElementById('btn-pick-store'),
+  storeControl: document.querySelector('#modal-entry .store-control-group'),
+  entryPriceBox: document.getElementById('entry-price-box'),
+  storePrices: document.getElementById('store-prices'),
+  storePricesNote: document.getElementById('store-prices-note'),
+  storePricesList: document.getElementById('store-prices-list'),
+  btnStorePricesMore: document.getElementById('btn-store-prices-more'),
+  storePricesOnly: document.getElementById('store-prices-only'),
   storePillText: document.getElementById('store-pill-text'),
   btnToggleFavorite: document.getElementById('btn-toggle-favorite'),
   storePickerDrawer: document.getElementById('store-picker-drawer'),
@@ -808,10 +817,20 @@ function updateStoreUI() {
   }
 }
 
+/** Das Produkt im offenen Fenster, so weit bekannt: reicht, um die passenden Geschäfte zu finden. */
+function productInForm() {
+  const barcode = els.entryBarcode.value.trim();
+  return { ...(getProductByBarcode(barcode) || {}), barcode, name: els.entryName.value, brand: state.entryBrand };
+}
+
 function renderStorePicker() {
+  const all = getAllStores();
+  const fit = storesForProduct(productInForm(), all);
+  const limited = Boolean(fit.only) && !state.showAllStores;
   renderStorePickerList({
     container: els.storePickerList,
-    stores: getAllStores(),
+    stores: limited ? fit.stores : all,
+    limitedTo: limited ? chainLabel(fit.only, all) : '',
     selectedId: els.entryStoreId.value,
     favoriteStoreId: state.currentFavoriteStoreId,
     query: els.inputStoreSearch.value
@@ -847,9 +866,105 @@ function selectStoreInSheet(storeId) {
     els.savedPriceHint.textContent = 'Gespeicherter Preis';
     els.savedPriceHint.classList.remove('hidden');
     recalculate({ source: 'normal' });
+  } else if (local && storeId && !els.entryId.value) {
+    // Der Preis eines anderen Geschäfts darf hier nicht stehen bleiben, selbst Getipptes schon
+    const known = [local.normalPrice, ...Object.values(local.pricesByStore || {})].filter((p) => p != null).map(formatInputMoney);
+    if (known.includes(els.entryNormalPrice.value)) {
+      els.entryNormalPrice.value = '';
+      els.entryFinalPrice.value = '';
+      els.entryDiscountPct.value = '';
+      state.calcLastEdited = 'percent';
+    }
+    if (!els.entryNormalPrice.value) {
+      els.savedPriceHint.textContent = `Noch kein Preis bei ${getStoreById(storeId)?.name || 'diesem Geschäft'}`;
+      els.savedPriceHint.classList.remove('hidden');
+    }
+    recalculate({ source: 'normal' });
   }
 
   updateStoreUI();
+  updatePriceInfo();
+}
+
+// --- Preise je Geschäft (Produkt bearbeiten) ---
+const VISIBLE_STORES = 5;
+
+function storePriceRow(store, price, isUsual) {
+  const id = escapeHtml(store.id);
+  const name = escapeHtml(store.name);
+  return `
+    <div class="ladenpreis" data-price-store="${id}">
+      <label for="ladenpreis-${id}">${name}</label>
+      <button type="button" class="fav-star-btn" data-usual-store="${id}" aria-pressed="${isUsual}" aria-label="${name} als üblichen Laden merken">${renderIcon('starFilled', { size: 17 })}</button>
+      <span class="ladenpreis-feld">
+        <input type="text" id="ladenpreis-${id}" class="tabular" inputmode="decimal" autocomplete="off" placeholder="noch kein Preis" value="${price != null && price > 0 ? formatInputMoney(price) : ''}" />
+        <span class="ladenpreis-euro" aria-hidden="true">€</span>
+      </span>
+    </div>`;
+}
+
+/** Schon Getipptes überlebt das Neuzeichnen, darum kommen die Werte aus `state.storePrices`. */
+function renderStorePrices() {
+  const all = getAllStores();
+  const draft = state.storePrices;
+  const fit = storesForProduct({ ...productInForm(), onlyStores: draft.onlyStores }, all);
+  const hasPrice = (s) => Boolean(draft.values[s.id]?.trim());
+  // Ein Preis, der schon eingetragen ist, wird nie versteckt
+  const stores = all.filter((s) => fit.stores.includes(s) || hasPrice(s))
+    .sort((a, b) => Number(hasPrice(b)) - Number(hasPrice(a)));
+  const always = stores.filter((s) => hasPrice(s) || s.isFavorite).length;
+  const visible = draft.showAll || stores.length <= VISIBLE_STORES + 1 ? stores.length : Math.max(VISIBLE_STORES, always);
+
+  els.storePricesList.innerHTML = (draft.loose != null
+    ? `<p class="ladenpreise-hinweis">Bisher ohne Geschäft: ${formatEuro(draft.loose)}</p>` : '')
+    + stores.slice(0, visible).map((s) => storePriceRow(s, null, s.id === draft.usual)).join('');
+  for (const row of els.storePricesList.querySelectorAll('.ladenpreis')) {
+    row.querySelector('input').value = draft.values[row.dataset.priceStore] || '';
+  }
+  els.btnStorePricesMore.textContent = `Weitere Geschäfte (${stores.length - visible})`;
+  els.btnStorePricesMore.classList.toggle('hidden', visible >= stores.length);
+
+  const label = chainLabel(fit.only, all);
+  els.storePricesNote.classList.toggle('hidden', !label);
+  els.storePricesNote.textContent = !label ? ''
+    : fit.source === 'brand' ? `Hausmarke erkannt, gibt es nur bei ${label}.`
+      : fit.source === 'barcode' ? `Eigener Barcode von ${label}, gibt es nur dort.`
+        : `Von dir festgelegt: nur bei ${label}.`;
+
+  const auto = storesForProduct({ ...productInForm(), onlyStores: undefined }, all);
+  const autoLabel = auto.only ? `Nur ${chainLabel(auto.only, all)} (erkannt)` : 'Allen Geschäften';
+  const options = [['auto', autoLabel]];
+  if (auto.only) options.push(['alle', 'Allen Geschäften']);
+  for (const s of all) if (!(auto.only?.length === 1 && auto.only[0] === s.id)) options.push([s.id, `Nur ${s.name}`]);
+  const chosen = !Array.isArray(draft.onlyStores) ? 'auto' : (draft.onlyStores[0] || (auto.only ? 'alle' : 'auto'));
+  els.storePricesOnly.innerHTML = options.map(([value, text]) => `<option value="${escapeHtml(value)}">${escapeHtml(text)}</option>`).join('');
+  els.storePricesOnly.value = chosen;
+  markCheapestStore();
+}
+
+function markCheapestStore() {
+  const rows = [...els.storePricesList.querySelectorAll('.ladenpreis')];
+  const priced = rows.map((row) => ({ row, price: parseDecimal(row.querySelector('input').value) })).filter(({ price }) => price > 0);
+  const min = Math.min(...priced.map(({ price }) => price));
+  const differs = priced.some(({ price }) => price !== min);
+  rows.forEach((row) => row.classList.remove('ist-guenstig'));
+  if (differs) priced.filter(({ price }) => price === min).forEach(({ row }) => row.classList.add('ist-guenstig'));
+}
+
+function openStorePrices(product) {
+  const values = {};
+  for (const [id, price] of Object.entries(product.pricesByStore || {})) if (price > 0) values[id] = formatInputMoney(price);
+  const loose = !Object.keys(values).length && product.normalPrice > 0 ? product.normalPrice : null;
+  // Ein Preis ohne Zuordnung gehört zum üblichen Laden, wenn es einen gibt
+  if (loose != null && product.favoriteStoreId && getStoreById(product.favoriteStoreId)) values[product.favoriteStoreId] = formatInputMoney(loose);
+  state.storePrices = {
+    values,
+    usual: product.favoriteStoreId || '',
+    loose: Object.keys(values).length ? null : loose,
+    onlyStores: Array.isArray(product.onlyStores) ? product.onlyStores : undefined,
+    showAll: false
+  };
+  renderStorePrices();
 }
 
 // --- Two-Way Discount Calculator ---
@@ -883,7 +998,8 @@ function renderLiveCalculatorBanner(calc, { pulse = false } = {}) {
   const qty = calc.quantity;
 
   els.liveTotalLabel.textContent = qty > 1 ? `Gesamt (${qty}×)` : 'Du zahlst';
-  els.liveTotalFinal.textContent = formatEuro(calc.totalFinalPrice);
+  const noPrice = !els.entryNormalPrice.value.trim() && !els.entryFinalPrice.value.trim();
+  els.liveTotalFinal.textContent = noPrice ? '–' : formatEuro(calc.totalFinalPrice);
 
   if (calc.totalSavings > 0.004) {
     els.liveResultBanner.classList.add('has-savings');
@@ -958,7 +1074,7 @@ const storeNameOf = (id) => (id ? getStoreById(id)?.name || '' : '');
 function updatePriceInfo() {
   const name = els.entryName.value;
   const final = els.entryMode.value === 'product' ? null : parseDecimal(els.entryFinalPrice.value);
-  const perUnit = unitPrice(name, final > 0 ? final : parseDecimal(els.entryNormalPrice.value));
+  const perUnit = els.entryMode.value === 'product' ? '' : unitPrice(name, final > 0 ? final : parseDecimal(els.entryNormalPrice.value));
   els.unitPriceHint.textContent = perUnit;
   els.unitPriceHint.classList.toggle('hidden', !perUnit);
   const html = priceHistoryHtml(
@@ -984,6 +1100,7 @@ function openEntryForm({
   storeId = '',
   favoriteStoreId = '',
   imageUrl = '',
+  brand = '',
   quantity = 1,
   unitNormalPrice = null,
   unitFinalPrice = null,
@@ -1005,6 +1122,8 @@ function openEntryForm({
   const resolvedCat = resolveCategoryHierarchy(categoryId, subcategoryId);
 
   els.entryMode.value = mode;
+  state.entryBrand = brand || getProductByBarcode(barcode)?.brand || '';
+  state.showAllStores = false;
   els.entryModalTitle.textContent = isProductMode
     ? 'Produkt bearbeiten'
     : (id ? 'Eintrag bearbeiten' : (barcode ? 'Gescanntes Produkt' : 'Ohne Barcode'));
@@ -1050,6 +1169,9 @@ function openEntryForm({
   els.entryQtyWrap.classList.toggle('hidden', isProductMode);
   els.entryDateGroup.classList.toggle('hidden', isProductMode);
   els.entryDiscountBlock.classList.toggle('hidden', isProductMode);
+  els.entryPriceBox.classList.toggle('hidden', isProductMode);
+  els.storeControl.classList.toggle('hidden', isProductMode);
+  els.storePrices.classList.toggle('hidden', !isProductMode);
 
   els.entryQty.value = String(quantity || 1);
 
@@ -1092,6 +1214,8 @@ function openEntryForm({
   els.btnDeleteEntry.classList.toggle('hidden', !(id || isProductMode));
   els.btnSaveEntry.textContent = 'Speichern';
 
+  // Beim Produkt will man erst die Preise sehen, nicht die Tastatur
+  els.modalEntry.dataset.ohneTastatur = String(isProductMode);
   if (!alreadyOpen) {
     openModal(els.modalEntry, triggerEl);
   }
@@ -1101,8 +1225,9 @@ function openEntryForm({
       if (els.modalEntry.classList.contains('hidden') || els.modalEntry.dataset.closing === 'true') return;
       if (document.activeElement?.matches('#form-entry input, #form-entry select')) return;
       if (!name) els.entryName.focus();
+      else if (isProductMode) return;
       else if (unitNormalPrice === null || unitNormalPrice === undefined) els.entryNormalPrice.focus();
-      else if (!isProductMode) els.entryDiscountPct.focus();
+      else els.entryDiscountPct.focus();
     }, 180);
   }
 }
@@ -1147,8 +1272,17 @@ async function handleBarcodeFound(barcode, triggerEl = null) {
     priceHintText = favStore ? `Favorit: ${favStore.name}` : 'Gespeicherter Preis';
   }
 
+  // Hausmarke mit nur einem möglichen Geschäft: gleich eintragen
+  if (!result.storeId) {
+    const fit = storesForProduct(result, getAllStores());
+    const own = fit.stores.filter((s) => s.isFavorite);
+    const likely = fit.stores.length === 1 ? fit.stores[0] : (own.length === 1 ? own[0] : null);
+    if (fit.only && likely) result.storeId = likely.id;
+  }
+
   openEntryForm({
     barcode,
+    brand: result.brand,
     name: result.name,
     categoryId: result.categoryId,
     subcategoryId: result.subcategoryId || '',
@@ -1177,7 +1311,6 @@ function openProductEditForm(barcode, triggerEl = null) {
   const product = getProductByBarcode(barcode);
   if (!product) return;
   const preferred = getProductPreferredDefaults(product);
-  const favStore = preferred.storeId ? getStoreById(preferred.storeId) : null;
 
   openEntryForm({
     mode: 'product',
@@ -1190,9 +1323,9 @@ function openProductEditForm(barcode, triggerEl = null) {
     imageUrl: product.imageUrl || '',
     unitNormalPrice: preferred.normalPrice,
     sourceHint: `Barcode ${product.barcode}`,
-    priceHintText: favStore ? `Favorit: ${favStore.name}` : '',
     triggerEl
   });
+  openStorePrices(product);
 }
 
 // --- Scanner: ein Fenster für Barcode und Kassenbon ---
@@ -2588,7 +2721,39 @@ function initEvents() {
 
   els.inputStoreSearch.addEventListener('input', () => renderStorePicker());
 
+  // Preise je Geschäft
+  els.storePricesList.addEventListener('input', (e) => {
+    const row = e.target.closest('.ladenpreis');
+    if (!row) return;
+    state.storePrices.values[row.dataset.priceStore] = e.target.value;
+    markCheapestStore();
+  });
+  els.storePricesList.addEventListener('click', (e) => {
+    const star = e.target.closest('[data-usual-store]');
+    if (!star) return;
+    state.storePrices.usual = star.dataset.usualStore;
+    els.storePricesList.querySelectorAll('[data-usual-store]').forEach((btn) => btn.setAttribute('aria-pressed', String(btn === star)));
+    showToast(`${getStoreById(star.dataset.usualStore)?.name} ist jetzt dein üblicher Laden dafür`);
+  });
+  els.btnStorePricesMore.addEventListener('click', () => {
+    state.storePrices.showAll = true;
+    renderStorePrices();
+  });
+  els.storePricesOnly.addEventListener('change', () => {
+    const value = els.storePricesOnly.value;
+    state.storePrices.onlyStores = value === 'auto' ? undefined : (value === 'alle' ? [] : [value]);
+    renderStorePrices();
+  });
+  els.entryName.addEventListener('change', () => {
+    if (els.entryMode.value === 'product') renderStorePrices();
+  });
+
   els.storePickerList.addEventListener('click', (e) => {
+    if (e.target.closest('[data-show-all-stores]')) {
+      state.showAllStores = true;
+      renderStorePicker();
+      return;
+    }
     const pinBtn = e.target.closest('[data-pin-favorite-store]');
     if (pinBtn) {
       e.stopPropagation();
@@ -2722,21 +2887,26 @@ function initEvents() {
     }
 
     if (isProductMode) {
-      if (normalVal !== null && normalVal <= 0) {
-        showToast('Bitte gib einen gültigen Preis ein.');
-        els.entryNormalPrice.focus();
-        return;
+      const draft = state.storePrices;
+      const prices = {};
+      for (const [id, raw] of Object.entries(draft.values)) {
+        if (!raw.trim()) continue;
+        const price = parseDecimal(raw);
+        if (price === null || price <= 0) {
+          showToast(`Der Preis bei ${getStoreById(id)?.name || 'einem Geschäft'} stimmt nicht.`);
+          document.getElementById(`ladenpreis-${id}`)?.focus();
+          return;
+        }
+        prices[id] = price;
       }
       upsertProduct({
         barcode,
         name,
         categoryId: els.entryCategory.value,
         subcategoryId: els.entrySubcategory?.value || '',
-        normalPrice: normalVal,
-        storeId,
-        setAsFavorite: state.setStoreAsFavorite || !storeId,
         imageUrl: els.entryImageUrl.value
       });
+      setProductPrices(barcode, { prices, favoriteStoreId: draft.usual, loosePrice: draft.loose, onlyStores: draft.onlyStores });
       await closeModal(els.modalEntry);
       renderAll({ animate: true });
       showToast('Produkt gespeichert');
@@ -2766,6 +2936,7 @@ function initEvents() {
       subcategoryId: els.entrySubcategory?.value || '',
       storeId,
       imageUrl: els.entryImageUrl.value,
+      ...(state.entryBrand ? { brand: state.entryBrand } : {}),
       quantity: calc.quantity,
       unitNormalPrice: calc.unitNormalPrice,
       unitFinalPrice: calc.unitFinalPrice,
@@ -2880,6 +3051,10 @@ function initEvents() {
     surface.style.transform = px === 0 ? '' : `translate3d(${px}px, 0, 0)`;
     row.dataset.swipeOffset = String(px);
     row.dataset.swipeDir = px > 0 ? 'right' : (px < 0 ? 'left' : '');
+    // Der Rotstift folgt dem Finger: bei 135 px ist der Name ganz durchgestrichen
+    row.style.setProperty('--zug', `${Math.min(0, px)}px`);
+    row.style.setProperty('--strich', `${Math.min(100, Math.max(0, -px / 1.35))}%`);
+    row.classList.toggle('ist-weit', Math.abs(px) >= 135);
   }
 
   function closeOpenSwipeRow(exceptRow = null) {
@@ -3029,7 +3204,7 @@ function initEvents() {
       const qty = Math.max(1, Number(bar?.dataset.qty) || 1);
       const plusBtn = confirmRebuy.closest('.product-db-card')?.querySelector('[data-open-qty-rebuy]');
       closeAllQuickQtyBars();
-      handleInstantRebuy(confirmRebuy.dataset.confirmRebuy, plusBtn, qty);
+      handleInstantRebuy(confirmRebuy.dataset.confirmRebuy, plusBtn, qty, bar?.querySelector('[data-qty-store]')?.value);
       return;
     }
 
@@ -3070,10 +3245,20 @@ function initEvents() {
     }
   });
 
-  function handleInstantRebuy(barcode, triggerBtn, quantity = 1) {
+  els.productsList.addEventListener('change', (e) => {
+    const select = e.target.closest('[data-qty-store]');
+    if (!select) return;
+    const bar = select.closest('.quick-qty-bar');
+    bar.dataset.unitPrice = select.selectedOptions[0].dataset.price;
+    updateQuickQtyBar(bar, Number(bar.dataset.qty) || 1);
+  });
+
+  function handleInstantRebuy(barcode, triggerBtn, quantity = 1, chosenStoreId = '') {
     const product = getProductByBarcode(barcode);
     if (!product) return;
-    const preferred = getProductPreferredDefaults(product);
+    const preferred = product.pricesByStore?.[chosenStoreId] > 0
+      ? { storeId: chosenStoreId, normalPrice: product.pricesByStore[chosenStoreId] }
+      : getProductPreferredDefaults(product);
 
     if (preferred.normalPrice == null || preferred.normalPrice <= 0) {
       handleBarcodeFound(barcode, triggerBtn);
@@ -3489,7 +3674,7 @@ function init() {
   initNotice();
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=55').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=56').catch(() => {});
   }
 }
 

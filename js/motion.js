@@ -188,7 +188,7 @@ function focusInitialInModal(modalEl) {
     root.querySelectorAll('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([disabled]), textarea:not([disabled])')
   ).find(isElementFocusableVisible);
 
-  if (primaryInput) {
+  if (primaryInput && modalEl.dataset.ohneTastatur !== 'true') {
     try { primaryInput.focus({ preventScroll: true }); } catch { /* noop */ }
     return;
   }

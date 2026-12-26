@@ -3,16 +3,16 @@ import {
   getCustomCategories,
   getSubcategoriesFor,
   resolveCategoryHierarchy
-} from './categories.js?v=55';
+} from './categories.js?v=56';
 import {
   formatEuro,
   formatInputMoney,
   formatPercent,
   roundMoney,
   roundPercent
-} from './calculator.js?v=55';
-import { getProductPreferredDefaults, getStoreById } from './db.js?v=55';
-import { renderIcon } from './icons.js?v=55';
+} from './calculator.js?v=56';
+import { getProductPreferredDefaults, getStoreById } from './db.js?v=56';
+import { renderIcon } from './icons.js?v=56';
 
 export function escapeHtml(str) {
   return String(str || '')
@@ -343,7 +343,7 @@ export function renderBreakdown({ container, entries, openCategories, totalSpent
   }).join('');
 }
 
-export function renderStorePickerList({ container, stores, selectedId, favoriteStoreId, query }) {
+export function renderStorePickerList({ container, stores, selectedId, favoriteStoreId, query, limitedTo = '' }) {
   const q = String(query || '').trim();
   const qLower = q.toLowerCase();
 
@@ -354,7 +354,16 @@ export function renderStorePickerList({ container, stores, selectedId, favoriteS
   const exactMatch = stores.some((s) => s.name.toLowerCase() === qLower);
   const rows = [];
 
-  if (q && !exactMatch) {
+  if (limitedTo) {
+    rows.push(`
+      <div class="picker-nur">
+        <span>Hausmarke, gibt es nur bei ${escapeHtml(limitedTo)}</span>
+        <button type="button" class="picker-alle" data-show-all-stores>Alle zeigen</button>
+      </div>
+    `);
+  }
+
+  if (q && !exactMatch && !limitedTo) {
     rows.push(`
       <button type="button" class="picker-option picker-option-add" data-add-store="${escapeHtml(q)}">
         <span>+ „${escapeHtml(q)}“ hinzufügen</span>
@@ -468,18 +477,22 @@ export function renderProductsList({
     const metaHtml = `<span>${escapeHtml(favStore ? favStore.name : catDisplay)}</span>`;
 
     const hasPrice = preferred.normalPrice != null && preferred.normalPrice > 0;
+    const pricedStores = Object.entries(p.pricesByStore || {})
+      .map(([id, price]) => ({ store: getStoreById(id), price }))
+      .filter(({ store, price }) => store && price > 0)
+      .sort((a, b) => a.price - b.price);
     const unitPriceAttr = hasPrice ? String(preferred.normalPrice) : '0';
 
     return `
       <div class="product-swipe-row" data-swipe-barcode="${escapeHtml(p.barcode)}">
         <div class="swipe-actions swipe-actions--left" aria-hidden="true">
           <button type="button" class="swipe-action-btn swipe-action-edit" data-swipe-edit="${escapeHtml(p.barcode)}" tabindex="-1">
-            <span>Bearbeiten</span>
+            <span class="wisch-wort">Bearbeiten</span>
           </button>
         </div>
         <div class="swipe-actions swipe-actions--right" aria-hidden="true">
           <button type="button" class="swipe-action-btn swipe-action-delete" data-swipe-delete="${escapeHtml(p.barcode)}" tabindex="-1">
-            <span>Löschen</span>
+            <span class="wisch-wort">Löschen</span>
           </button>
         </div>
 
@@ -488,12 +501,14 @@ export function renderProductsList({
             <button type="button" class="product-db-card-btn" data-edit-product="${escapeHtml(p.barcode)}">
               ${thumbHtml}
               <div class="product-db-info">
-                <div class="product-db-name">${escapeHtml(p.name)}</div>
+                <div class="product-db-name"><span class="durchstreichen">${escapeHtml(p.name)}</span></div>
                 <div class="product-db-meta">${metaHtml}</div>
               </div>
             </button>
             <div class="product-db-right">
-              <span class="product-db-price">${preferred.normalPrice != null ? formatEuro(preferred.normalPrice) : '–'}</span>
+              ${hasPrice
+                ? `<span class="product-db-price">${formatEuro(preferred.normalPrice)}</span>`
+                : '<span class="product-db-price product-db-price--fehlt">Preis fehlt</span>'}
               <button
                 type="button"
                 class="btn-instant-rebuy"
@@ -511,7 +526,11 @@ export function renderProductsList({
 
           ${hasPrice ? `
           <div class="quick-qty-bar" data-qty-bar="${escapeHtml(p.barcode)}" data-unit-price="${unitPriceAttr}" data-qty="1" aria-hidden="true">
-            <div class="quick-qty-inner">
+            <div class="quick-qty-inner${pricedStores.length > 1 ? ' mit-laden' : ''}">
+              ${pricedStores.length > 1 ? `
+              <select class="quick-qty-store" data-qty-store aria-label="Geschäft wählen">
+                ${pricedStores.map(({ store, price }) => `<option value="${escapeHtml(store.id)}" data-price="${price}"${store.id === preferred.storeId ? ' selected' : ''}>${escapeHtml(store.name)}, ${formatEuro(price)}</option>`).join('')}
+              </select>` : ''}
               <div class="quick-qty-stepper">
                 <button type="button" class="quick-qty-step" data-qty-delta="-1" aria-label="Weniger">−</button>
                 <span class="quick-qty-val tabular">1×</span>

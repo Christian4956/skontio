@@ -16,7 +16,7 @@ import {
   mergeCustomCategories,
   mergeCustomSubcategories,
   resolveCategoryHierarchy
-} from './categories.js?v=55';
+} from './categories.js?v=56';
 
 const KEYS = {
   ENTRIES: 'sparscan_entries_v1',
@@ -269,6 +269,7 @@ export function upsertProduct({
   storeId = '',
   setAsFavorite = false,
   allowClearPrice = false,
+  brand = '',
   imageUrl
 }) {
   if (!barcode) return null;
@@ -330,8 +331,10 @@ export function upsertProduct({
   const nextImage = imageUrl !== undefined ? imageUrl : (existing?.imageUrl || '');
 
   map[barcode] = {
+    ...(existing || {}),
     barcode,
     name: name || existing?.name || barcode,
+    brand: brand || existing?.brand || '',
     categoryId: resolvedCatId,
     subcategoryId: resolvedSubId,
     normalPrice: resolvedNormalPrice,
@@ -343,6 +346,35 @@ export function upsertProduct({
 
   writeJSON(KEYS.PRODUCTS, map);
   return map[barcode];
+}
+
+/**
+ * Setzt alle Preise eines Produkts auf einmal. `prices[storeId] = null` heißt: noch kein Preis.
+ * `onlyStores`: undefined = automatisch erkennen, [] = überall, sonst die Ketten-IDs.
+ */
+export function setProductPrices(barcode, { prices, favoriteStoreId = '', loosePrice = null, onlyStores }) {
+  const map = getProductsMap();
+  const product = map[barcode];
+  if (!product) return null;
+  const pricesByStore = {};
+  for (const [storeId, price] of Object.entries(prices)) {
+    if (typeof price === 'number' && price > 0) pricesByStore[storeId] = Math.round(price * 100) / 100;
+  }
+  const priced = Object.keys(pricesByStore);
+  const cheapest = priced.reduce((best, id) => (best && pricesByStore[best] <= pricesByStore[id] ? best : id), '');
+  const favorite = pricesByStore[favoriteStoreId] != null ? favoriteStoreId : (cheapest || favoriteStoreId);
+  const next = {
+    ...product,
+    pricesByStore,
+    favoriteStoreId: favorite,
+    normalPrice: pricesByStore[favorite] ?? loosePrice ?? null,
+    updatedAt: Date.now()
+  };
+  if (Array.isArray(onlyStores)) next.onlyStores = onlyStores;
+  else delete next.onlyStores;
+  map[barcode] = next;
+  writeJSON(KEYS.PRODUCTS, map);
+  return next;
 }
 
 export function deleteProduct(barcode) {
@@ -416,6 +448,7 @@ export function saveEntry(entry, { setAsFavorite = false } = {}) {
       normalPrice: record.unitNormalPrice,
       storeId: record.storeId || '',
       setAsFavorite,
+      brand: record.brand,
       imageUrl: record.imageUrl
     });
   }
@@ -992,6 +1025,11 @@ export function importBackupJSON(rawText) {
         imageUrl,
         updatedAt
       };
+      if (typeof incoming.brand === 'string' && incoming.brand.trim()) sanitizedIncoming.brand = incoming.brand.trim().slice(0, 120);
+      if (Array.isArray(incoming.onlyStores)) {
+        const only = incoming.onlyStores.filter((id) => typeof id === 'string').map(remapStoreId).filter(Boolean);
+        if (only.length || !incoming.onlyStores.length) sanitizedIncoming.onlyStores = only;
+      }
 
       const existing = map[code];
       if (!existing) {
@@ -1181,6 +1219,7 @@ export function exportProductListJSON({ name = '', barcodes = [] } = {}) {
       normalPrice,
       favoriteStoreId: p.favoriteStoreId || '',
       pricesByStore: cleanPrices,
+      brand: p.brand || '',
       imageUrl: isSafePackImageUrl(p.imageUrl) ? p.imageUrl : ''
     });
   }
@@ -1315,6 +1354,8 @@ export function importStorePackJSON(rawText) {
     const imageUrl = isSafePackImageUrl(item.imageUrl) ? item.imageUrl.trim() : '';
     if (imageUrl) withImagesCount += 1;
 
+    const brand = typeof item.brand === 'string' ? item.brand.trim().slice(0, 120) : '';
+
     const incomingPrices = {};
     if (v1Store && normalPrice != null) {
       incomingPrices[v1Store.id] = normalPrice;
@@ -1341,6 +1382,7 @@ export function importStorePackJSON(rawText) {
         normalPrice,
         favoriteStoreId: incomingFav,
         pricesByStore: incomingPrices,
+        brand,
         imageUrl,
         updatedAt: Date.now()
       };
@@ -1353,6 +1395,7 @@ export function importStorePackJSON(rawText) {
         categoryId: existingCat.categoryId || categoryId,
         subcategoryId: existingCat.subcategoryId
           || (existingCat.categoryId === categoryId ? subcategoryId : ''),
+        brand: existing.brand || brand,
         imageUrl: existing.imageUrl || imageUrl,
         favoriteStoreId: existing.favoriteStoreId || incomingFav,
         normalPrice: existing.normalPrice ?? normalPrice,

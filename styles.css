@@ -3270,3 +3270,50 @@ button {
   height: calc(var(--safe-top) + 32px);
   background: var(--bg);
 }
+
+/* Wischen bei Produkten: auf dem Papier bleiben. Links streicht der Rotstift den Namen durch,
+   rechts liegt der gelbe Textmarker unter „Bearbeiten“. */
+.swipe-action-btn { background: none; font-size: var(--text-callout); align-items: flex-end; padding-bottom: 14px; }
+.swipe-action-edit { color: var(--label); }
+.swipe-action-delete { color: var(--red-text); }
+.wisch-wort { padding: 0 6px; line-height: 28px; }
+.swipe-action-edit .wisch-wort { background: linear-gradient(var(--tag), var(--tag)) 0 60% / 100% 70% no-repeat; border-radius: 3px; color: var(--auf-gelb); }
+.swipe-action-delete .wisch-wort { border-bottom: 2px solid transparent; }
+.ist-weit .swipe-action-delete .wisch-wort { border-bottom-color: currentColor; font-weight: 700; }
+.ist-weit .swipe-action-edit .wisch-wort { font-weight: 700; }
+.durchstreichen { background: linear-gradient(var(--red-text), var(--red-text)) 0 56% / var(--strich, 0%) 2.5px no-repeat; transition: background-size 0.3s var(--ease-glide); }
+.is-dragging .durchstreichen { transition: none; }
+
+/* Produkte: Preis fehlt, Geschäft beim schnellen Eintragen */
+.product-db-price--fehlt { font-size: var(--text-footnote); font-weight: 500; color: var(--label-2); }
+.quick-qty-bar.open .quick-qty-inner.mit-laden { height: 112px; flex-wrap: wrap; align-content: space-around; gap: 0 8px; }
+.quick-qty-store { flex: 1 0 100%; height: 44px; padding: 0 10px; border: 1.5px solid var(--label-3); border-radius: var(--radius-md); background: var(--bg); color: var(--label); font: inherit; font-size: 1rem; }
+
+/* Produkt bearbeiten: ein Preis je Geschäft, jede Zeile eine Heftzeile */
+.ladenpreise { padding-top: 28px; }
+.ladenpreise-titel { margin: 0; font-size: var(--text-headline); font-weight: 700; line-height: 28px; }
+.ladenpreise-hinweis { margin: 0; line-height: 28px; font-size: var(--text-footnote); color: var(--label-2); }
+.ladenpreis { display: flex; align-items: center; gap: 8px; height: 56px; }
+.ladenpreis > label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-callout); font-weight: 600; line-height: 44px; }
+.ladenpreis .fav-star-btn { flex: none; background: none; color: var(--label-4); }
+.ladenpreis .fav-star-btn[aria-pressed="true"] { background: none; color: var(--tag); }
+.ladenpreis:has(input:placeholder-shown) .fav-star-btn, .ladenpreis:has(input:placeholder-shown) .ladenpreis-euro { visibility: hidden; }
+.ladenpreis-feld { position: relative; display: flex; align-items: center; flex: none; width: 132px; height: 40px; }
+.ladenpreis-feld input { width: 100%; height: 44px; padding: 0 24px 0 8px; border: 0; background: none; color: inherit; font: inherit; font-size: 1.125rem; font-weight: 700; text-align: right; outline: none; }
+.ladenpreis-feld input::placeholder { font-size: var(--text-footnote); font-weight: 400; color: var(--placeholder); }
+.ladenpreis-feld input:placeholder-shown { padding-right: 8px; }
+.ladenpreis-feld:focus-within { box-shadow: 0 2px 0 var(--label); }
+.ladenpreis-euro { position: absolute; right: 8px; font-weight: 700; pointer-events: none; }
+.ist-guenstig .ladenpreis-feld { background: linear-gradient(var(--tag), var(--tag)) 0 50% / 100% 30px no-repeat; color: var(--auf-gelb); border-radius: 4px; }
+.ladenpreise-wo { display: flex; align-items: center; gap: 12px; min-height: 56px; margin-top: 14px; font-size: var(--text-callout); }
+.ladenpreise-wo span { flex: none; }
+.ladenpreise-wo select { flex: 1; min-width: 0; min-height: 44px; }
+.picker-nur { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 12px; font-size: var(--text-footnote); color: var(--label-2); }
+.picker-alle { flex: none; min-height: 44px; text-decoration: underline; text-underline-offset: 4px; color: var(--label); }
+
+/* Beim Wischen nach links bleibt der Name stehen, nur Preis und Knopf machen Platz für „Löschen“ */
+.product-db-card-btn { transform: translate3d(calc(-1 * var(--zug, 0px)), 0, 0); transition: transform 0.3s var(--ease-glide); }
+.is-dragging .product-db-card-btn { transition: none; }
+.product-swipe-row[data-swipe-dir="left"] .product-db-right { opacity: 0; }
+.product-db-right { transition: opacity 0.16s ease; }
+.swipe-actions--right { width: 118px; z-index: 2; }

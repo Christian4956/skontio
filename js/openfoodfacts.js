@@ -1,5 +1,5 @@
-import { detectCategory, resolveCategoryHierarchy } from './categories.js?v=55';
-import { getProductPreferredDefaults } from './db.js?v=55';
+import { detectCategory, resolveCategoryHierarchy } from './categories.js?v=56';
+import { getProductPreferredDefaults } from './db.js?v=56';
 
 /**
  * Echte Beispiel-Barcodes zum schnellen Ausprobieren im Scanner.
@@ -53,6 +53,7 @@ export async function lookupBarcode(rawBarcode, getLocalProduct) {
       source: 'local',
       barcode,
       name: local.name,
+      brand: local.brand || '',
       categoryId: main.id,
       subcategoryId: sub ? sub.id : '',
       storeId: preferred.storeId,
@@ -99,6 +100,7 @@ export async function lookupBarcode(rawBarcode, getLocalProduct) {
       source: 'openfoodfacts',
       barcode,
       name: fullName || `Produkt ${barcode}`,
+      brand: (p.brands || '').trim().slice(0, 120),
       categoryId: cat.matched ? cat.categoryId : fallbackCat.main.id,
       subcategoryId: cat.matched ? (cat.subcategoryId || '') : (fallbackCat.sub ? fallbackCat.sub.id : ''),
       storeId: '',
