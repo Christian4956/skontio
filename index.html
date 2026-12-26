@@ -52,7 +52,7 @@
       if (paper) document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => { meta.content = paper; });
     } catch { /* unlesbare Einstellungen: es bleibt bei Hell */ }
   </script>
-  <link rel="stylesheet" href="./styles.css?v=69" />
+  <link rel="stylesheet" href="./styles.css?v=70" />
   <!-- Fallback-Bibliothek für ältere Browser ohne WASM/BarcodeDetector -->
   <script src="./vendor/html5-qrcode.min.js" defer></script>
 </head>
@@ -176,7 +176,7 @@
 
           <div class="dashboard-layout">
             <!-- Left / Top Summary Column -->
-            <div class="dashboard-overview">
+            <div class="dashboard-overview szene">
               <!-- Erst die Summe, dann wie viel gespart wurde, darunter das Budget -->
               <div class="rechnung">
                 <div class="rechnung-summe">
@@ -227,13 +227,13 @@
           </div>
           <div id="zettel-reiter" class="zettel-reiter" role="group" aria-label="Einkaufszettel wählen"></div>
           <div id="shopping-empty" class="zettel-leer"><span></span></div>
-          <div class="blatt">
+          <div class="szene szene--zettel"><div class="blatt">
           <ul id="shopping-items" class="zettel-liste"></ul>
           <form id="form-shopping" class="zettel-neu">
             <input type="text" id="shopping-input" placeholder="Was fehlt?" aria-label="Neuer Artikel für den Einkaufszettel" autocomplete="off" enterkeyhint="done" maxlength="80" />
             <button type="submit" class="btn btn--tinted">Eintragen</button>
           </form>
-          </div>
+          </div></div>
           <div id="shopping-total-row" class="hidden">
             <div class="rechnung-zeile zettel-summe"><span>Zusammen etwa</span><b id="shopping-total">0,00 €</b></div>
             <div class="rechnung-klein">nach deinen letzten Preisen</div>
@@ -259,7 +259,7 @@
             <h1 class="t-large-title page-large-title">Produkte</h1>
           </div>
 
-          <div class="products-search-row">
+          <div class="products-search-row szene">
             <div class="search-field products-search-field">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <circle cx="11" cy="11" r="7.5"/><path d="M21 21l-4.35-4.35"/>
@@ -302,6 +302,11 @@
             <h1 class="t-large-title page-large-title">Einstellungen</h1>
           </div>
 
+          <button type="button" class="tutorial-start" id="btn-anleitung">
+            <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true"><circle cx="24" cy="24" r="24" fill="#1b1a17"/><path d="M19 14.5v19L34.5 24z" fill="#ffd93b"/></svg>
+            <span><strong>Tutorial starten</strong><span>Zeigt dir Schritt für Schritt, wie Skontio geht</span></span>
+          </button>
+
           <div class="settings-layout">
             <div class="settings-column">
               <div class="settings-group">
@@ -316,7 +321,6 @@
                 <h2 class="settings-group-title">App</h2>
                 <div class="blatt">
                 <button type="button" class="einstell-zeile" data-open-postit="postit-aussehen" aria-haspopup="dialog"><span class="settings-label">Aussehen</span><span class="einstell-wert" id="settings-look-summary"></span><svg class="einstell-pfeil" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-                <button type="button" class="einstell-zeile" id="btn-anleitung"><span class="settings-label">Anleitung ansehen</span><span class="einstell-wert"></span><svg class="einstell-pfeil" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
                 <button type="button" class="einstell-zeile" data-open-postit="postit-feedback" aria-haspopup="dialog"><span class="settings-label">Feedback</span><span class="einstell-wert"></span><svg class="einstell-pfeil" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
                 </div>
               </div>
@@ -1117,6 +1121,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=69"></script>
+  <script type="module" src="./js/app.js?v=70"></script>
 </body>
 </html>

@@ -15,16 +15,18 @@
  *    Speicherfreigabe (`worker.terminate()` & Canvas-Cleanup im `finally`-Block).
  */
 
-import { detectCategory } from './categories.js?v=69';
-import { getAllStores, getEntries, findReceiptAlias, getProductByBarcode } from './db.js?v=69';
-import { splitDiscount } from './calculator.js?v=69';
-import { checkedText } from './ziffern.js?v=69';
-import { DEFAULT_STORES } from './stores.js?v=69';
+import { findPaper } from './papier.js?v=70';
+import { detectCategory } from './categories.js?v=70';
+import { getAllStores, getEntries, findReceiptAlias, getProductByBarcode } from './db.js?v=70';
+import { splitDiscount } from './calculator.js?v=70';
+import { checkedText } from './ziffern.js?v=70';
+import { DEFAULT_STORES } from './stores.js?v=70';
 
 // Alle OCR-Dateien liegen in vendor/ (siehe scripts/build-vendor.mjs) – kein Internet nötig
 const TESSERACT_DIR = new URL('../vendor/tesseract', import.meta.url).href;
 const TESSERACT_ESM_URL = `${TESSERACT_DIR}/tesseract.esm.min.js`;
-const DEFAULT_MAX_DIMENSION = 2000;
+const DEFAULT_MAX_DIMENSION = 5000;
+const MAX_PIXELS = 4e6;
 const MIN_UPSCALE_WIDTH = 700;
 
 let cachedTesseractPromise = null;
@@ -168,9 +170,59 @@ function computeOtsuThreshold(histogram, totalPixels) {
   return threshold;
 }
 
+/** Gleicht Schatten aus: Jede Stelle wird mit der Helligkeit des Papiers direkt drumherum verglichen. */
+function evenLight(gray, w, h) {
+  const cell = Math.max(24, Math.round(Math.min(w, h) / 24));
+  const cols = Math.ceil(w / cell);
+  const rows = Math.ceil(h / cell);
+  let paper = new Float32Array(cols * rows);
+  const hist = new Uint32Array(256);
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      hist.fill(0);
+      let n = 0;
+      for (let y = r * cell; y < Math.min(h, (r + 1) * cell); y += 2) {
+        for (let x = c * cell; x < Math.min(w, (c + 1) * cell); x += 2) { hist[gray[y * w + x]] += 1; n += 1; }
+      }
+      let v = 255;
+      for (let left = n * 0.15; v > 0; v -= 1) { left -= hist[v]; if (left <= 0) break; }
+      paper[r * cols + c] = v;
+    }
+  }
+  const brightest = Math.max(...paper);
+  // Ein schwarzes Logo ist kein Schatten: den hellsten Wert der Nachbarn nehmen, dann glätten
+  const around = (from, pick) => from.map((_, i) => {
+    const values = [];
+    for (let dr = -1; dr <= 1; dr += 1) {
+      for (let dc = -1; dc <= 1; dc += 1) {
+        const r = Math.floor(i / cols) + dr;
+        const c = (i % cols) + dc;
+        if (r >= 0 && c >= 0 && r < rows && c < cols) values.push(from[r * cols + c]);
+      }
+    }
+    return pick(values);
+  });
+  paper = around(paper, (v) => v.sort((a, b) => b - a)[Math.min(2, v.length - 1)]);
+  paper = around(paper, (v) => v.reduce((a, b) => a + b, 0) / v.length).map((v) => Math.max(v, brightest * 0.3, 30));
+  for (let y = 0; y < h; y += 1) {
+    const fy = Math.max(0, Math.min(rows - 1, y / cell - 0.5));
+    const r0 = Math.floor(fy);
+    const r1 = Math.min(rows - 1, r0 + 1);
+    for (let x = 0; x < w; x += 1) {
+      const fx = Math.max(0, Math.min(cols - 1, x / cell - 0.5));
+      const c0 = Math.floor(fx);
+      const c1 = Math.min(cols - 1, c0 + 1);
+      const top = paper[r0 * cols + c0] * (1 - fx + c0) + paper[r0 * cols + c1] * (fx - c0);
+      const low = paper[r1 * cols + c0] * (1 - fx + c0) + paper[r1 * cols + c1] * (fx - c0);
+      const v = (gray[y * w + x] * 245) / (top * (1 - fy + r0) + low * (fy - r0));
+      gray[y * w + x] = v > 255 ? 255 : v;
+    }
+  }
+}
+
 /**
  * Bereitet ein Kassenbon-Foto auf einem 2D-Canvas für optimale Tesseract-Erkennung vor:
- * - sicheres Herunterskalieren für iOS Safari (Standard max. 1600 px) bzw. leichtes Hochskalieren winziger Ausschnitte
+ * - sicheres Herunterskalieren für iOS Safari (höchstens 4 Millionen Punkte) bzw. leichtes Hochskalieren winziger Ausschnitte
  * - BT.601-Graustufenkonvertierung
  * - Perzentil-Kontraststreckung (2. bis 98. Perzentil gegen Staub/Lichtreflexe)
  * - 3×3-Gaussian-Unsharp-Mask für schärfere Thermodruck-Buchstaben
@@ -182,21 +234,22 @@ function computeOtsuThreshold(histogram, totalPixels) {
  * @returns {Promise<HTMLCanvasElement>}
  */
 export async function preprocessReceiptImage(fileOrBlob, options = {}) {
-  const maxDimension = Math.max(600, Math.min(2000, Number(options.maxDimension) || DEFAULT_MAX_DIMENSION));
+  const maxDimension = Math.max(600, Number(options.maxDimension) || DEFAULT_MAX_DIMENSION);
   const mode = options.mode || 'gentle';
 
   const loaded = await loadImageSource(fileOrBlob);
   try {
-    const srcW = Math.max(1, loaded.width);
-    const srcH = Math.max(1, loaded.height);
+    const whole = { cx: loaded.width / 2, cy: loaded.height / 2, w: loaded.width, h: loaded.height, angle: 0 };
+    const paper = options.wholeImage ? whole : findPaper(loaded.source, loaded.width, loaded.height);
+    const srcW = Math.max(1, paper.w);
+    const srcH = Math.max(1, paper.h);
     const maxSide = Math.max(srcW, srcH);
 
-    // Große Smartphone-Fotos herunter-, sehr kleine Ausschnitte bis max. 2x hochskalieren
-    let scale = 1;
-    if (maxSide > maxDimension) {
-      scale = maxDimension / maxSide;
-    } else if (srcW < MIN_UPSCALE_WIDTH) {
-      scale = Math.min(2, maxDimension / maxSide, MIN_UPSCALE_WIDTH / srcW);
+    // Nach Fläche verkleinern, nicht nach der langen Seite: Ein langer, schmaler Bon wäre sonst
+    // nur noch 400 Punkte breit und die Schrift nicht mehr lesbar. Sehr kleine Ausschnitte bis 2x größer.
+    let scale = Math.min(1, Math.sqrt((options.maxPixels || MAX_PIXELS) / (srcW * srcH)), maxDimension / maxSide);
+    if (scale === 1 && srcW < MIN_UPSCALE_WIDTH) {
+      scale = Math.max(1, Math.min(2, maxDimension / maxSide, MIN_UPSCALE_WIDTH / srcW));
     }
 
     const w = Math.max(1, Math.round(srcW * scale));
@@ -214,7 +267,11 @@ export async function preprocessReceiptImage(fileOrBlob, options = {}) {
     ctx.imageSmoothingQuality = 'high';
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, w, h);
-    ctx.drawImage(loaded.source, 0, 0, w, h);
+    ctx.translate(w / 2, h / 2);
+    ctx.scale(scale, scale);
+    ctx.rotate((-paper.angle * Math.PI) / 180);
+    ctx.drawImage(loaded.source, -paper.cx, -paper.cy, loaded.width, loaded.height);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
 
     const imageData = ctx.getImageData(0, 0, w, h);
     const rgba = imageData.data;
@@ -224,10 +281,10 @@ export async function preprocessReceiptImage(fileOrBlob, options = {}) {
     const gray = new Uint8Array(count);
     const hist = new Uint32Array(256);
     for (let i = 0, p = 0; i < count; i += 1, p += 4) {
-      const y = (rgba[p] * 77 + rgba[p + 1] * 150 + rgba[p + 2] * 29) >> 8;
-      gray[i] = y;
-      hist[y] += 1;
+      gray[i] = (rgba[p] * 77 + rgba[p + 1] * 150 + rgba[p + 2] * 29) >> 8;
     }
+    evenLight(gray, w, h);
+    for (let i = 0; i < count; i += 1) hist[gray[i]] += 1;
 
     // 2. Kontraststreckung anhand 2. und 98. Perzentil (robust gegen Glanzpunkte & dunkle Ränder)
     const lowTarget = Math.floor(count * 0.02);
@@ -431,10 +488,14 @@ function mapProgressStatus(rawStatus) {
 
 function createProgressEmitter(onProgress) {
   let maxEmitted = 0;
+  let again = false;
   return (status, phaseProgress = 0) => {
+    // Zweiter Versuch: Der Balken beginnt neu und sagt, warum es länger dauert
+    if (status === 'again') { again = true; maxEmitted = 0; return; }
     if (typeof onProgress !== 'function') return;
     const clampedPhase = Math.max(0, Math.min(1, Number(phaseProgress) || 0));
-    const { label, range } = mapProgressStatus(status);
+    const { label: usual, range } = mapProgressStatus(status);
+    const label = again && status !== 'done' ? 'Wird noch einmal genauer gelesen…' : usual;
     const mapped = range[0] + (range[1] - range[0]) * clampedPhase;
     const progress = status === 'done' ? 1 : Math.max(maxEmitted, Math.min(0.99, mapped));
     maxEmitted = progress;
@@ -492,9 +553,9 @@ export async function recognizeTextFromCanvas(canvas, options = {}) {
   emit('loading tesseract core', 0.1);
   const tesseract = await loadTesseract();
 
-  let worker = null;
+  let worker = options.keep?.worker || null;
   try {
-    worker = await tesseract.createWorker(lang, 1, {
+    worker = worker || await tesseract.createWorker(lang, 1, {
       workerPath: `${TESSERACT_DIR}/worker.min.js`,
       workerBlobURL: false,
       corePath: TESSERACT_DIR,
@@ -509,6 +570,7 @@ export async function recognizeTextFromCanvas(canvas, options = {}) {
 
     // PSM 6 hält Artikel und Preis in einer Zeile. PSM 4 verliert auf breiten Bons die Preisspalte
     // und dient nur als zweiter Versuch, wenn kaum Preise gefunden wurden.
+    if (options.keep) options.keep.worker = worker;
     const read = async (mode) => {
       await worker.setParameters({ tessedit_pageseg_mode: mode, preserve_interword_spaces: '1' });
       const { data } = await worker.recognize(canvas);
@@ -520,7 +582,7 @@ export async function recognizeTextFromCanvas(canvas, options = {}) {
       };
     };
 
-    let best = await read('6');
+    let best = await read(options.pageMode || '6');
     if (best.prices < 3) {
       const second = await read('4');
       if (second.prices > best.prices) best = second;
@@ -533,7 +595,7 @@ export async function recognizeTextFromCanvas(canvas, options = {}) {
       engine: 'tesseract-v5'
     };
   } finally {
-    if (worker) {
+    if (worker && !options.keep) {
       try {
         await worker.terminate();
       } catch {
@@ -550,6 +612,7 @@ export async function recognizeTextFromCanvas(canvas, options = {}) {
  * `headerOnly: true` verhindert Fehlzuordnungen durch Artikelnamen (z. B. "Müller Milchreis" auf einem REWE-Bon).
  */
 const BUILTIN_STORE_MATCHERS = [
+  { id: 'hit', name: 'HIT', patterns: [/\bh[ie]t\s+(?:\d{3,4}\b|handels)/i], headerPatterns: [/^\W*HIT\W*$/m] },
   { id: 'rewe', name: 'REWE', patterns: [/\brewe\s*(?:markt|city|center|to\s*go|group|digital)?\b/i] },
   { id: 'edeka', name: 'EDEKA', patterns: [/\bedeka\b/i, /\be[\s-]?center\b/i, /\be[\s-]?neukauf\b/i, /\bmarktkauf\b/i] },
   { id: 'lidl', name: 'Lidl', patterns: [/\blidl\b/i] },
@@ -557,12 +620,18 @@ const BUILTIN_STORE_MATCHERS = [
   { id: 'aldi-nord', name: 'ALDI Nord', patterns: [/\baldi\s*nord\b/i, /\baldi\s*einkauf\b/i] },
   { id: 'aldi-sued', name: 'ALDI', patterns: [/\baldi\b/i] },
   { id: 'kaufland', name: 'Kaufland', patterns: [/\bkaufland\b/i] },
-  { id: 'netto', name: 'Netto', patterns: [/\bnetto\s*marken[\s-]?discount\b/i, /\bnetto\b/i] },
+  {
+    id: 'netto',
+    name: 'Netto',
+    patterns: [/\bnetto\s*marken/i, /\bnetto[\s-]*online\b/i],
+    // „Netto“ steht auf jedem Bon in der Steuertabelle, deshalb nur als eigene Kopfzeile
+    headerPatterns: [/^\W*netto\W*$/im]
+  },
   { id: 'penny', name: 'Penny', patterns: [/\bpenny[\s-]?markt\b/i, /\bpenny\b/i] },
   {
     id: 'dm',
     name: 'dm',
-    patterns: [/\bdm[\s-]?drogerie\b/i, /\bdm\.de\b/i],
+    patterns: [/\bdm[\s-]{0,2}drog/i, /\bdm\.de\b/i],
     headerPatterns: [/^\s*dm\b/i, /\bdm\s+markt\b/i]
   },
   { id: 'rossmann', name: 'Rossmann', patterns: [/\brossmann\b/i, /\bdirk\s+rossmann\b/i] },
@@ -629,7 +698,8 @@ export function detectReceiptStore(rawText, stores = null) {
     .map((l) => l.trim())
     .filter(Boolean);
 
-  const headerLines = lines.slice(0, 10);
+  // „A L D I“ gesperrt gedruckt
+  const headerLines = lines.slice(0, 10).map((l) => l.replace(/^\W*((?:\p{Lu} ){2,}\p{Lu})\W*$/u, (_, w) => w.replace(/ /g, '')));
   const headerText = headerLines.join('\n');
   const fullText = lines.join('\n');
 
@@ -769,10 +839,10 @@ const RECEIPT_TOTAL_LINE_RE =
 
 // Zahlungszeilen (beenden nach bereits gelesenen Artikeln den Artikelbereich)
 const PAYMENT_LINE_RE =
-  /^\s*(?:(?:ec[\s-]?karte|girocard|kartenzahlung|kreditkarte|debitkarte|mastercard|maestro|v[\s-]?pay|amex|apple\s*pay|google\s*pay|kontaktlos|barzahlung|gegeben|erhalten|r[uü]ckgeld|wechselgeld|restgeld|zahlung|bezahlt|gutschein\s*einl[oö]sung?)\b|(?:bar|karte|visa)(?:\s*(?:eur|€))?(?:\s*[:=]?\s*\d|\s*$))/i;
+  /^\W*(?:geg\.|(?:ec[\s-]?(?:karte|cash)|(?:debit\s*)?master\s?(?:card)?\s*:?|geg\s+|girocard|kartenzahlung|kreditkarte|debitkarte|mastercard|maestro|v[\s-]?pay|amex|apple\s*pay|google\s*pay|kontaktlos|barzahlung|gegeben|erhalten|r[uü]ckgeld|wechselgeld|restgeld|zahlung|bezahlt|zur[uü]ck|gutschein\s*einl[oö]sung?)(?=\W|$)|(?:bar|karte|visa)(?:\s*(?:eur|€))?(?:\s*[:=]?\s*\d|\s*$))/i;
 
 // Zwischensumme (überspringen, aber Artikelliste NICHT beenden!)
-const SUBTOTAL_LINE_RE = /^\s*(?:zwischensumme|subtotal|teilsumme|posten|anzahl\s*artikel)\b/i;
+const SUBTOTAL_LINE_RE = /^\s*(?:zwischensumme|subtotal|teilsumme|posten|anzahl\s*artikel|barverkauf)\b/i;
 
 // Allgemeine Rausch-, Kopf-, Steuer- und TSE-Zeilen
 const NOISE_LINE_RE =
@@ -782,16 +852,16 @@ const COMPANY_OR_ADDRESS_RE =
   /\b(?:gmbh|ohg|co\.?\s*kg|mbh|kgaa|e\.?\s*k\.?|se\s*&\s*co|str\.|stra[sß]e|platz|allee|weg\s+\d|d-\d{5})\b|^\s*\d{5}\s+[a-zäöüß]/i;
 
 const VAT_TABLE_ROW_RE =
-  /^\s*(?:[a-z12]\s+)?\d{1,2}[.,]\d{1,2}\s*%/i;
+  /^\s*(?:[a-z12]\s*[=:]?\s*)?\d{1,2}[.,]\d{1,2}\s*%(?!\s*[a-zäöü]{3})/i;
 
 const DISCOUNT_LABEL_RE =
-  /\b(?:rabatt|aktion(?:s[\s-]?rabatt|s[\s-]?preis)?|coupon|preisnachlass|nachlass|sonderpreis|sparpreis|sofortrabatt|app[\s-]?rabatt|kundenrabatt|mitarbeiterrabatt|mhd[\s-]?rabatt|reduziert|einsparung|vorteil|angebot|bonus|lidl\s*plus|rewe\s*bonus|penny\s*app|kaufland\s*card|aldi\s*aktion|rossmann\s*app|dm[\s-]?coupon|%\s*rabatt|%\s*nachlass)\b/i;
+  /\b(?:rabatt|mwst\W{0,3}(?:senkung|rabatt|vor\w+)|aktion(?:s[\s-]?rabatt|s[\s-]?preis|snachlass)?|coupon|preisnachlass|nachlass|sonderpreis|sparpreis|sofortrabatt|app[\s-]?rabatt|kundenrabatt|mitarbeiterrabatt|mhd[\s-]?rabatt|reduziert|einsparung|vorteil|angebot|bonus|lidl\s*plus|rewe\s*bonus|penny\s*app|kaufland\s*card|aldi\s*aktion|rossmann\s*app|dm[\s-]?coupon|%\s*rabatt|%\s*nachlass)\b/i;
 
 // Steht so ein Wort in der Zeile, ist es ein Abzug, auch wenn das Minus auf dem Foto nicht lesbar war
-const SURE_DISCOUNT_RE = /(?:rabatt|nachlass|coupon|preisvorteil|app[\s-]?(?:vorteil|gutschein)|plus[\s-]?(?:vorteil|gutschein))\b/i;
+const SURE_DISCOUNT_RE = /(?:mwst\W{0,3}(?:senkung|vor\w+)|rabatt|nachlass|coupon|preisvorteil|app[\s-]?(?:vorteil|gutschein)|plus[\s-]?(?:vorteil|gutschein))\b/i;
 
 // Gilt für den ganzen Einkauf, nicht für den Artikel darüber
-const BASKET_DISCOUNT_RE = /gutschein|einkauf|warenkorb|gesamt/i;
+const BASKET_DISCOUNT_RE = /mwst|auf\s+alle|gutschein|einkauf|warenkorb|gesamt/i;
 
 // „Gesamter Preisvorteil 2,97“, „Sie haben 2,97 EUR gespart“: sagt nur, wie viel alle Rabatte zusammen sind
 const SAVED_SUM_RE = /gesamt\w*\s*(?:preis)?(?:vorteil|rabatt|ersparnis)|(?:preisvorteil|ersparnis|rabatte?)\s*(?:ins)?gesamt|gespart|ihre\s+ersparnis/i;
@@ -805,6 +875,38 @@ const DEPOSIT_RETURN_RE =
 const PFAND_ITEM_RE = /^\s*(?:einweg|mehrweg|kasten|flaschen|dpg)?\s*pfand\b/i;
 
 const STORNO_RE = /\b(?:storno|storniert|korrektur)\b/i;
+
+/** Wie viele Buchstaben sich unterscheiden. */
+function letterDistance(a, b) {
+  let row = [...Array(b.length + 1).keys()];
+  for (let i = 1; i <= a.length; i += 1) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j += 1) {
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    row = next;
+  }
+  return row[b.length];
+}
+
+/**
+ * Erkennt die Summenzeile auch dann, wenn das Wort falsch gelesen wurde. Kassen drucken „SUMME“ gern
+ * fett oder doppelt breit, und daraus wird dann „SEMME EUR“ oder „SHE EUR“.
+ */
+function isTotalLabel(label, price, sumSoFar, itemCount, onlyWithCurrency = false) {
+  const words = String(label).replace(/[([|]\s*\d+\s*[)\]|]?/g, ' ').replace(/^\W*\d{1,3}\s+(?=total|summe)/i, '')
+    .split(/[^\p{L}]+/u).filter(Boolean).map((w) => w.toLowerCase());
+  const currency = words.length > 1 && /\s(?:eur|euro|er|fr|ewr|elr|für)\W*$/i.test(label) && !/\d/.test(label);
+  while (words.length > 1 && /^(?:eur|euro|er|fr|ewr|elr|für|in|u|i)$/.test(words[words.length - 1])) words.pop();
+  const word = words.join('');
+  if (!word || /^zwi/.test(word)) return false;
+  if (/^(?:eur|euro)$/.test(word)) return itemCount > 0 && Math.abs(price - sumSoFar) < 0.005;
+  if (['summe', 'total', 'endsumme', 'gesamtbetrag', 'gesamtsumme', 'zuzahlen'].some((w) => letterDistance(word, w) <= (w.length > 6 ? 2 : 1)) || words.includes('summe')) return true;
+  if (!itemCount) return false;
+  if (currency && words.length === 1 && !/pfand|rabatt|bon|coupon/.test(word)) return true;
+  // Genau so viel wie alles darüber zusammen: Das ist die Summe, egal wie das Wort gelesen wurde
+  return (itemCount > 1 || onlyWithCurrency) && Math.abs(price - sumSoFar) < 0.005;
+}
 
 /**
  * Parst eine deutsche Zahl (inkl. Tausenderpunkt "1.299,00" und OCR-Punkt "1.99").
@@ -837,6 +939,31 @@ function parseGermanPriceToken(token) {
   return negative ? -num : num;
 }
 
+const TRAILING_PRICE_RE =
+  /^(.*?)(?:^|[\s€„“”"'‘’|])((?:[-−–—]\s?€?\s?|€\s?[-−–—]?\s?)?(?:\d{1,3}(?:\.\d{3})+|\d{1,5})\s?[.,]\s?\d{2}(?!\d)\s?[-−–—]?)(?:[.,](?=\s*[A-Z]))?(?:\s*(?:EURO?|€|EWR|ER)(?![a-zäöü]))?(?:\s*([A-Za-z]{1,2}\*?|\d{1,2}|[&*#%])(?:\s+[A-Zx])?)?(?:\s*[^\p{L}\d\s%.:]{1,2})*\s*$/u;
+
+// „1,50 L“ ist eine Menge und „19,00 %“ ein Steuersatz, kein Preis
+const NOT_A_TAX_FLAG_RE = /^(?:l|ml|cl|g|kg|gr|x|m|cm|mm|%|L|KG)$/;
+
+/**
+ * Preis, bei dem ein Zeichen fehlt oder falsch ist: „0,9% C“, „6,128 F“ (das B klebt als 8 daran), „2,7“, „„99“.
+ * `digits` ist das Muster in Cent, ein Punkt steht für die unlesbare Ziffer.
+ */
+function extractDamagedPrice(line) {
+  const text = String(line || '').trim();
+  const end = String.raw`(?:\s+[A-Za-z\d]{1,2})?(?:\s+[A-Z])?\W{0,3}$`;
+  let m = text.match(new RegExp(String.raw`^(.*\s)(\d{1,3})\s?[.,]\s?(\d)(\d)(\d)\d?${end}`));
+  if (m && !/\d\s*(?:kg|g|l|x)\W*$/i.test(text)) return { prefix: m[1].trim(), price: Number(`${m[2]}.${m[3]}${m[4]}`), digits: `${m[2]}(?:${m[3]}${m[4]}|${m[3]}${m[5]}|${m[4]}${m[5]})`, sure: true };
+  // „3:29“ oder „3-00“: das Komma falsch gelesen
+  m = text.match(new RegExp(String.raw`^(.*\p{L}.*\s{2,})(\d{1,3})\s?[:;-](\d\d)${end}`, 'u'));
+  if (m && !/uhr|zeit/i.test(text)) return { prefix: m[1].trim(), price: Number(`${m[2]}.${m[3]}`), digits: `${m[2]}${m[3]}`, sure: true };
+  m = text.match(new RegExp(String.raw`^(.*\s{2,}|\d{6,}\s+\d?\s*)(\d{1,3})\s?[.,]\s?(\d)[%$?&)]?${end}`));
+  if (m) return { prefix: m[1].trim(), price: Number(`${m[2]}.${m[3]}9`), digits: `${m[2]}(?:${m[3]}.|.${m[3]})` };
+  m = text.match(new RegExp(String.raw`^(.*\p{L}.*\s{2,})[„,.(‚]\s?(\d\d)${end}`, 'u'));
+  if (m) return { prefix: m[1].trim(), price: Number(`0.${m[2]}`), digits: `.*${m[2]}` };
+  return null;
+}
+
 /**
  * Extrahiert einen Preis am Zeilenende (inkl. optionalem führendem/nachgestelltem Minus, EUR/€ und Steuerkennzeichen A/B/1/2).
  */
@@ -845,22 +972,18 @@ function extractTrailingPrice(line) {
   const trimmed = String(line || '').trim();
   if (!trimmed) return null;
 
-  // Preis am Zeilenende: optionales Minus, Ziffern mit , oder . und genau 2 Nachkommastellen,
-  // optional nachgestelltes Minus (z. B. "0,50-"), optional EUR/€, optional Steuerflag (A/B/C/1/2/*)
-  const re =
-    /^(.*?)(?:^|\s)([-−–—]?\s*(?:\d{1,3}(?:\.\d{3})+|\d{1,5})\s*[.,]\s*\d{2}\s*[-−–—]?)(?:\s*(?:EUR|€))?(?:\s+([A-Da-d12]\*?|\*))?\s*$/;
-  const m = trimmed.match(re);
-  if (!m) return null;
+  // Preis am Zeilenende: optionales Minus, Ziffern mit , oder . und genau 2 Nachkommastellen, optional
+  // nachgestelltes Minus, EUR/€ und Steuerkennzeichen. Das Kennzeichen liest die Texterkennung oft falsch
+  // („8“ statt „B“) oder ohne Abstand („0,75A“), dahinter bleiben manchmal Flecken vom Papierrand.
+  const m = trimmed.match(TRAILING_PRICE_RE);
+  if (!m || NOT_A_TAX_FLAG_RE.test(m[3] || '')) return null;
 
-  const prefix = m[1].trim();
-  const rawPrice = m[2];
-  const taxFlag = (m[3] || '').replace(/\*/g, '').toUpperCase();
+  const prefix = m[1].replace(/[\s€]+$/, '');
+  const rawPrice = m[2].replace('€', '');
+  const taxFlag = /^[A-Da-d12]$/.test(m[3] || '') ? m[3].toUpperCase() : '';
 
   // Datum (z. B. 24.12.26) oder Uhrzeit am Ende nicht als Preis missverstehen
-  if (/\d\.$/.test(prefix) || /\d[.:]\d{1,2}$/.test(prefix) && /^\d{2}$/.test(rawPrice.trim())) {
-    return null;
-  }
-  // Prozentwert (z. B. "19,00%") wurde schon ausgeschlossen, weil % nicht im Suffix erlaubt ist
+  if (/(?:^|\s)\d{1,2}\.$/.test(prefix) || /^[\d\s.]+\.$/.test(prefix)) return null;
 
   const price = parseGermanPriceToken(rawPrice);
   if (price === null) return null;
@@ -899,7 +1022,7 @@ function parseQuantityWithTotalLine(line) {
   if (!trailing || trailing.price <= 0) return null;
 
   const qtyMatch = trailing.prefix.match(
-    /^(\d{1,2})\s*(?:stk\.?|st\.?|st[uü]ck)?\s*(?:x|×|\*|à|a|je)\s*(\d{1,4}\s*[.,]\s*\d{2})(?:\s*(?:EUR|€)(?:\/stk\.?)?)?\s*$/i
+    /^(\d{1,2})(?:[.,]0{3})?\s*(?:stk\.?|st\.?|st[uü]ck)?\s*(?:x|×|\*|à|a|je)\s*(\d{1,4}\s*[.,]\s*\d{2})(?:\s*(?:EUR|€)(?:\/stk\.?)?)?\s*$/i
   );
   if (!qtyMatch) return null;
 
@@ -951,10 +1074,18 @@ function cleanReceiptItemName(rawPrefix) {
     text = leadingCode[2].trim();
   }
 
+  // HIT: Nummer hinter dem Namen, „Leinsamen 4104420218949 3“ oder „Mutti Passata (563)“
+  const trailingCode = text.match(/^(.*\p{L}.*?)\s*-?\s*(\d[\dA-Z]{3,13})\s+\d(?:\s+[A-Z]{1,2})?[\s,]*$/u);
+  if (trailingCode) {
+    text = trailingCode[1];
+    if (/^\d{13}$/.test(trailingCode[2])) inlineBarcode = trailingCode[2];
+  }
+  text = text.replace(/\s*[([{]\d{3}[)\]}]$/, '');
+
   // Führendes/nachgestelltes Rauschen entfernen
   text = text
-    .replace(/^[*•·_|:;,+\-–—\s]+/, '')
-    .replace(/[*•·_|:;,+\-–—\s]+$/, '')
+    .replace(/^[*•·_|:;,+\-–—‘’'“”„\"»«{}\s]+/, '')
+    .replace(/[*•·_|:;,+\-–—‘’'“”„\"»«{}\s]+$/, '')
     .replace(/\s{2,}/g, ' ')
     .trim();
 
@@ -1137,6 +1268,7 @@ function lookalikePrices(price) {
   const text = String(cents(price)).padStart(3, '0');
   return [...text].flatMap((digit, i) => (LOOKALIKES[digit] || '').split(' ').filter(Boolean)
     .map((other) => Number(text.slice(0, i) + other + text.slice(i + 1))))
+    .concat(text.length === 4 && text[0] === '1' ? [Number(text.slice(1))] : [])
     .filter((value) => value > 0);
 }
 
@@ -1158,9 +1290,38 @@ function correctPrice(item, newCents) {
  */
 export function repairPrices(items, wrongBy, lastPrice = () => null) {
   let diff = cents(wrongBy);
-  if (!diff) return true;
   // Bei mehreren Stück passt Stückpreis mal Menge schon zusammen
   const open = items.filter((it) => it.quantity === 1);
+  const unclear = items.filter((it) => it.priceDigits);
+  const settle = () => unclear.forEach((it) => { it.priceDoubt = false; });
+  if (!diff) { settle(); return true; }
+  // 0. In höchstens zwei Preisen war eine Ziffer nicht lesbar: Die Summe sagt, welche es ist
+  if (unclear.length && unclear.length <= 2) {
+    const options = (it) => {
+      const re = new RegExp(`^${it.priceDigits}$`);
+      const max = Math.max(1000, cents(it.totalNormalPrice) + 100);
+      const found = [];
+      for (let v = 1; v < max; v += 1) if (re.test(String(v).padStart(3, '0'))) found.push(v);
+      return found;
+    };
+    const [a, b] = unclear;
+    const target = unclear.reduce((acc, it) => acc + cents(it.totalNormalPrice), 0) - diff;
+    const solve = (goal) => (b
+      ? options(a).flatMap((x) => options(b).filter((y) => x + y === goal).map((y) => [x, y]))
+      : options(a).filter((x) => x === goal).map((x) => [x]));
+    let found = solve(target);
+    // Zusätzlich eine 1 zu viel davor: „EH 14,37“ statt „EH 4,37“
+    const tens = open.filter((it) => !it.priceDigits && it.totalNormalPrice >= 10 && it.totalNormalPrice < 20);
+    if (!found.length && tens.length === 1) {
+      found = solve(target + 1000);
+      if (found.length === 1) correctPrice(tens[0], cents(tens[0].totalNormalPrice) - 1000);
+    }
+    if (found.length === 1) {
+      unclear.forEach((it, i) => { correctPrice(it, found[0][i]); delete it.priceReadAs; });
+      settle();
+      return true;
+    }
+  }
   const canBe = (it, value) => value >= cents(it.totalSavings);
 
   // 1. Früher schon gekauft: Der alte Preis unterscheidet sich nur in einer Ziffer und bringt die Summe näher
@@ -1255,7 +1416,8 @@ export function parseGermanReceiptText(rawText, options = {}) {
 
   const lines = text
     .split(/\r?\n/)
-    .map((l) => l.replace(/\t+/g, '  ').trim())
+    // Flecken und Papierkanten, die als Strich oder Anführungszeichen gelesen wurden
+    .map((l) => l.replace(/\t+/g, '  ').replace(/^[„\s]+(?=[\p{L}\d])/u, '').replace(/(^|\s)[‘’'“”|‚;]+(?=\s*[\p{L}\d])/gu, '$1').replace(/\s[|;}\]]+\s*$/, '').trim())
     .filter(Boolean);
 
   const items = [];
@@ -1267,6 +1429,32 @@ export function parseGermanReceiptText(rawText, options = {}) {
   let afterSubtotal = false;
   let pendingQuantity = null;
   let pendingNameLine = '';
+  // Preis steht über dem Namen (MediaMarkt, Saturn): Der nächste Text gehört dazu
+  let pendingPriced = null;
+  let stornoNext = false;
+  let joinNext = null;
+  let itemsWithCurrency = false;
+  const paid = [];
+  const pushItem = (name, { quantity = 1, unitPrice, totalPrice, taxFlag = '', digits = '' }) => {
+    const { text: cleanName, inlineBarcode } = cleanReceiptItemName(name);
+    if (!cleanName) return false;
+    items.push(buildParsedItem({
+      rawName: cleanName,
+      quantity,
+      unitNormalPrice: unitPrice || totalPrice,
+      totalNormalPrice: totalPrice,
+      taxFlag,
+      inlineBarcode,
+      findAliasFn,
+      getProductFn
+    }));
+    if (digits) Object.assign(items[items.length - 1], { priceDigits: digits, priceDoubt: true });
+    return true;
+  };
+  const flushPriced = () => {
+    if (pendingPriced) pushItem('Artikel', pendingPriced);
+    pendingPriced = null;
+  };
 
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
@@ -1275,6 +1463,33 @@ export function parseGermanReceiptText(rawText, options = {}) {
     if (/^[-=*_~.#•·\s]+$/.test(line)) {
       pendingNameLine = '';
       continue;
+    }
+
+    // Was mit Karte bezahlt wurde, steht meist mehrmals auf dem Bon und hilft, die Summe zu prüfen
+    if (/^\W*(?:geg|gegeben|betrag|master|visa|debit|girocard|ec|karten?zahlung|eur\b)/i.test(line) && !/\bbar(?:geld)?\b/i.test(line)) {
+      const amount = Math.abs(extractTrailingPrice(line)?.price || 0);
+      if (amount) paid.push(amount);
+    }
+
+    if (joinNext) {
+      const brand = joinNext;
+      joinNext = null;
+      if (!extractTrailingPrice(line) && isLikelyCandidateNameLine(line) && !/^\d{3,4}\s+\p{Lu}/u.test(line)) {
+        brand.rawName = `${brand.rawName} ${cleanReceiptItemName(line).text}`;
+        brand.name = calmCapitals(brand.rawName);
+        continue;
+      }
+    }
+    if (pendingPriced) {
+      if (!extractTrailingPrice(line) && isLikelyCandidateNameLine(line)) {
+        if (pushItem(line, pendingPriced) && /^(?:MediaMarkt|Saturn)$/.test(storeInfo.storeName)) joinNext = items[items.length - 1];
+        pendingPriced = null;
+        continue;
+      }
+      // Deichmann: oben der Preis nach Rabatt, darunter „Adidas 64,99“ und der Rabatt selbst
+      const next = extractTrailingPrice(line);
+      if (next && next.price >= pendingPriced.totalPrice && /\p{L}{3}/u.test(next.prefix) && !isTotalLabel(next.prefix, 0, 1, 0) && !PAYMENT_LINE_RE.test(line)) pendingPriced = null;
+      else flushPriced();
     }
 
     // Nur eine Angabe, wie viel alle Rabatte zusammen sind. Hilft am Ende beim Nachrechnen
@@ -1301,12 +1516,22 @@ export function parseGermanReceiptText(rawText, options = {}) {
     }
 
     // Gesamtsumme erkennen (auch im Footer-Übergang)
-    if (RECEIPT_TOTAL_LINE_RE.test(line)) {
-      const trailing = extractTrailingPrice(line);
+    const damaged = extractTrailingPrice(line) || /^\W*\d{1,2}\s*x\b/i.test(line) ? null : extractDamagedPrice(line);
+    // Bei der Summenzeile reicht auch ein Betrag mit einer Ziffer zu viel („SUMME EUR 23,167“)
+    const priced = extractTrailingPrice(line)
+      || (damaged?.sure && isTotalLabel(damaged.prefix, 0, 1, 0) ? { taxFlag: '', ...damaged } : null);
+    const sumSoFar = roundMoney(items.reduce((acc, it) => acc + it.totalFinalPrice, 0));
+    // Ein Artikel kann zufällig so viel kosten wie alles darüber. Dann hat er aber ein Steuerkennzeichen wie die
+    // anderen Artikel, und danach kommt keine Zahlung.
+    const sameAsTotal = !(priced?.taxFlag && items.some((it) => it.taxFlag))
+      && lines.slice(i + 1, i + 5).some((l) => PAYMENT_LINE_RE.test(l) || RECEIPT_TOTAL_LINE_RE.test(l) || /mwst|steuer|k-u-n-d/i.test(l));
+    if (RECEIPT_TOTAL_LINE_RE.test(line) || (!reachedFooter && priced?.price > 0 && isTotalLabel(priced.prefix, priced.price, sameAsTotal ? sumSoFar : -1, items.length, /(?:€|EUR)\W*$/.test(line) && !itemsWithCurrency))) {
+      // „Endsumme in €“ und der Betrag erst in der nächsten Zeile
+      const trailing = priced || extractTrailingPrice(/^\W*\d+\s?[.,]\s?\d{2}\W*(?:€|EUR)?$/.test(lines[i + 1] || '') ? lines[i + 1] : '');
       if (trailing && trailing.price > 0 && receiptTotal === null) {
         receiptTotal = roundMoney(trailing.price);
       }
-      if (items.length > 0) {
+      if (items.length > 0 && trailing) {
         reachedFooter = true;
       }
       pendingQuantity = null;
@@ -1316,10 +1541,10 @@ export function parseGermanReceiptText(rawText, options = {}) {
 
     // Zahlungszeilen (EC-Karte, Bar, Rückgeld...) markieren den Footer nach erkannten Artikeln
     if (PAYMENT_LINE_RE.test(line)) {
-      if (receiptTotal === null && !/r[uü]ckgeld|wechselgeld|gegeben|erhalten/i.test(line)) {
+      if (receiptTotal === null && !/r[uü]ck|wechselgeld|gegeben|erhalten|\bbar/i.test(line)) {
         const trailing = extractTrailingPrice(line);
-        if (trailing && trailing.price > 0) {
-          receiptTotal = roundMoney(trailing.price);
+        if (trailing && trailing.price) {
+          receiptTotal = roundMoney(Math.abs(trailing.price));
         }
       }
       if (items.length > 0) {
@@ -1335,7 +1560,7 @@ export function parseGermanReceiptText(rawText, options = {}) {
     }
 
     // Zwischensumme überspringen, aber weiter parsen (danach können Coupons/Rabatte folgen)
-    if (SUBTOTAL_LINE_RE.test(line)) {
+    if (SUBTOTAL_LINE_RE.test(line) || /^\W*z[wv]i\S{0,8}s[uü]\S{1,3}/i.test(line.replace(/[^\p{L}\d]/gu, ''))) {
       afterSubtotal = items.length > 0;
       pendingQuantity = null;
       pendingNameLine = '';
@@ -1379,62 +1604,61 @@ export function parseGermanReceiptText(rawText, options = {}) {
       continue;
     }
 
-    // Mengenzeile MIT Gesamtpreis direkt nach Namenszeile (z. B. "BARILLA SPAGHETTI\n 2 Stk x 1,49   2,98 B")
-    if (pendingNameLine) {
-      const qtyWithTotal = parseQuantityWithTotalLine(line);
-      if (qtyWithTotal) {
-        const { text: cleanName, inlineBarcode } = cleanReceiptItemName(pendingNameLine);
-        if (cleanName) {
-          items.push(
-            buildParsedItem({
-              rawName: cleanName,
-              quantity: qtyWithTotal.quantity,
-              unitNormalPrice: qtyWithTotal.unitPrice,
-              totalNormalPrice: qtyWithTotal.totalPrice,
-              taxFlag: qtyWithTotal.taxFlag,
-              inlineBarcode,
-              findAliasFn,
-              getProductFn
-            })
-          );
-        }
-        pendingNameLine = '';
-        pendingQuantity = null;
-        continue;
-      }
+    // HIT wiegt in zwei Zeilen: „kg  EUR/kg  EUR“ und darunter „0,384  14,49  5,56“
+    if (/^\W*kg\s+\S{2,4}\s?\/\s?\S{1,3}\s+\S{2,4}\W*$/i.test(line)) continue;
+    const weighed = pendingNameLine && line.match(/^(\d{1,3}[.,]\s?\d{3})\s+(\d{1,3}[.,]\s?\d{2})\s+(\d{1,4}[.,]\s?\d{2})\D{0,4}$/);
+    if (weighed && pushItem(pendingNameLine, { totalPrice: parseGermanPriceToken(weighed[3]) })) {
+      pendingNameLine = '';
+      pendingQuantity = null;
+      continue;
+    }
 
-      const weightWithTotal = parseWeightWithTotalLine(line);
-      if (weightWithTotal) {
-        const { text: cleanName, inlineBarcode } = cleanReceiptItemName(pendingNameLine);
-        if (cleanName) {
-          items.push(
-            buildParsedItem({
-              rawName: cleanName,
-              quantity: 1,
-              unitNormalPrice: weightWithTotal.totalPrice,
-              totalNormalPrice: weightWithTotal.totalPrice,
-              taxFlag: weightWithTotal.taxFlag,
-              inlineBarcode,
-              findAliasFn,
-              getProductFn
-            })
-          );
-        }
-        pendingNameLine = '';
-        pendingQuantity = null;
-        continue;
-      }
+    // Mengenzeile MIT Gesamtpreis direkt nach Namenszeile (z. B. "BARILLA SPAGHETTI\n 2 Stk x 1,49   2,98 B")
+    const withTotal = parseQuantityWithTotalLine(line) || (pendingNameLine && parseWeightWithTotalLine(line));
+    if (withTotal) {
+      if (!pendingNameLine) pendingPriced = withTotal;
+      else pushItem(pendingNameLine, withTotal);
+      pendingNameLine = '';
+      pendingQuantity = null;
+      continue;
     }
 
     // Standardzeile mit Preis am Ende prüfen
-    const trailing = extractTrailingPrice(line);
+    if (priced && /(?:€|EUR)\W*\w?\W*$/.test(line)) itemsWithCurrency = true;
+    const trailing = priced || (damaged && { taxFlag: '', ...damaged });
     if (!trailing) {
+      if (/storno/i.test(line)) stornoNext = true;
       // Eventuell eine Namenszeile für einen zweizeiligen Mengen-/Gewichtsartikel
       pendingNameLine = isLikelyCandidateNameLine(line) ? line : '';
       continue;
     }
 
+    // In der Zeile steht nur eine Nummer oder Menge: Der Name ist die Zeile darüber, sonst die darunter
+    const codeOnly = /^\W*(?:[\d.,]+\s*(?:stk?|stück)\b\W*\w{0,2}\W*|[\d\s.\-/|]{4,}|\d*\s*\d{6,}(?:\s+\d(?:\s+[A-Z]{1,2})?)?\W*|\d{6,}\s+\w\W*|\d\s+\d{7}[\d\s|[\]Il]*)$/i.test(trailing.prefix)
+      || (pendingNameLine && /^\d{6,14}\s/.test(trailing.prefix) && !/\p{L}{5}/u.test(trailing.prefix));
+    if (trailing.price > 0 && codeOnly && !RECEIPT_TOTAL_LINE_RE.test(line)) {
+      const info = { totalPrice: trailing.price, taxFlag: trailing.taxFlag, digits: trailing.digits };
+      const nameBelow = /^(?:MediaMarkt|Saturn|Deichmann)$/.test(storeInfo.storeName);
+      if (pendingNameLine && !nameBelow) pushItem(pendingNameLine.replace(/\s+\d{1,2}\s*%$/, ''), info);
+      else pendingPriced = info;
+      pendingNameLine = '';
+      pendingQuantity = null;
+      continue;
+    }
+
     pendingNameLine = '';
+
+    // Storno: Der Artikel steht noch einmal mit Minus da, oft unter einer eigenen Zeile „ZEILENSTORNO“
+    if (trailing.price < 0) {
+      const label = normalizeTextForMatch(cleanReceiptItemName(trailing.prefix).text);
+      const at = items.findLastIndex((it) => Math.abs(it.totalFinalPrice + trailing.price) < 0.005
+        && (stornoNext || normalizeTextForMatch(it.rawName) === label));
+      stornoNext = false;
+      if (at >= 0) {
+        items.splice(at, 1);
+        continue;
+      }
+    }
 
     // Leergut- / Pfandrückgabe niemals als Produktrabatt oder Kaufartikel werten
     if (DEPOSIT_RETURN_RE.test(trailing.prefix)) {
@@ -1451,6 +1675,18 @@ export function parseGermanReceiptText(rawText, options = {}) {
       }
       pendingQuantity = null;
       continue;
+    }
+
+    // Galeria: „Aktionsnachlass 20,00%  11,99“ und „Reduzierung auf 49,99“ nennen den Preis nach dem Rabatt
+    const above = items[items.length - 1];
+    if (above && trailing.price > 0 && trailing.price < above.totalFinalPrice) {
+      const percent = Number(trailing.prefix.match(/(\d{1,2})(?:[.,]\d{1,2})?\s*%/)?.[1] || 0);
+      const isAfter = /reduzier\w*\s+auf/i.test(trailing.prefix)
+        || (percent && /nachlass|rabatt/i.test(trailing.prefix) && Math.abs(above.totalFinalPrice * (1 - percent / 100) - trailing.price) < 0.02);
+      if (isAfter) {
+        applyDiscountToItem(above, above.totalFinalPrice - trailing.price, cleanReceiptItemName(trailing.prefix).text);
+        continue;
+      }
     }
 
     if (trailing.price > 0 && SURE_DISCOUNT_RE.test(trailing.prefix)) trailing.price = -trailing.price;
@@ -1582,17 +1818,26 @@ export function parseGermanReceiptText(rawText, options = {}) {
         getProductFn
       })
     );
+    if (trailing.digits) Object.assign(items[items.length - 1], { priceDigits: trailing.digits, priceDoubt: true });
   }
+
+  flushPriced();
 
   // Passen Artikel und Rabatte nicht zur Summe, erst falsch gelesene Ziffern suchen
   const sumOf = (field) => items.reduce((acc, it) => acc + it[field], 0);
   const basket = roundMoney(basketDiscounts.reduce((acc, d) => acc + d.amount, 0));
   // Nennt der Bon mehr Rabatt, als in den Zeilen zu lesen war, fehlt eine Zeile
   const unreadDiscount = Math.max(0, roundMoney(savedSum - sumOf('totalSavings') - basket));
+  // Summe falsch oder gar nicht gelesen: Der bezahlte Betrag steht noch an anderer Stelle
+  const shouldBe = roundMoney(sumOf('totalFinalPrice') - basket - depositReturn);
+  if (items.length && (receiptTotal === null || Math.abs(shouldBe - receiptTotal) > 0.004)) {
+    const often = paid.find((a) => paid.filter((b) => a === b).length > 1);
+    receiptTotal = paid.find((a) => Math.abs(a - shouldBe) < 0.005) ?? (Math.abs(shouldBe - (receiptTotal ?? 1e9)) > 0.02 ? often : null) ?? receiptTotal ?? paid[0] ?? null;
+  }
   if (receiptTotal !== null && items.length) {
     const wrongBy = roundMoney(sumOf('totalFinalPrice') - basket - depositReturn - receiptTotal);
     const missing = unreadDiscount > 0.004 && wrongBy > unreadDiscount - 0.02 ? unreadDiscount : 0;
-    if (Math.abs(wrongBy - missing) > 0.02) repairPrices(items, roundMoney(wrongBy - missing), lastPriceFn);
+    if (Math.abs(wrongBy - missing) > 0.02 || items.some((it) => it.priceDigits)) repairPrices(items, roundMoney(wrongBy - missing), lastPriceFn);
     if (missing) basketDiscounts.push({ label: 'Rabatt', amount: missing });
   }
 
@@ -1602,6 +1847,23 @@ export function parseGermanReceiptText(rawText, options = {}) {
     const sum = sumOf('totalFinalPrice') - depositReturn;
     const fits = receiptTotal === null || Math.abs(sum - discount.amount - receiptTotal) < Math.abs(sum - receiptTotal);
     if (fits && spreadBasketDiscount(items, discount.amount, discount.label)) spreadDiscounts.push(discount);
+  }
+
+  // Zweite Meinung: Steht ein anderer bezahlter Betrag mehrmals auf dem Bon, ist die Summe wohl falsch gelesen.
+  // Und nennt der Bon eine Artikelanzahl, muss sie passen.
+  const seen = (amount) => paid.filter((a) => a === amount).length;
+  const pieces = Number(text.match(/anzahl\s*(?:der\s*)?artikel\D{0,40}?(\d{1,3})\b/i)?.[1] || 0);
+  const totalDoubt = (receiptTotal !== null && !seen(receiptTotal) && paid.some((a) => seen(a) > 1))
+    || (pieces > 0 && pieces !== items.reduce((sum, it) => sum + it.quantity, 0));
+
+  // Schatten am linken Rand wird als Zeichen vor jedem Namen gelesen („2 Grüne Oliven“)
+  const smudge = /^(?:\d{1,2}|\p{L})\s+(?=\S*\p{L}{3}|\S\s\p{L}{3})/u;
+  if (items.length > 3 && items.filter((it) => smudge.test(it.rawName)).length >= items.length * 0.6) {
+    items.forEach((it) => {
+      const clean = it.rawName.replace(smudge, '');
+      if (!it.fromAlias && it.name === calmCapitals(it.rawName)) it.name = calmCapitals(clean);
+      it.rawName = clean;
+    });
   }
 
   const totalNormalPrice = roundMoney(items.reduce((sum, it) => sum + it.totalNormalPrice, 0));
@@ -1621,11 +1883,101 @@ export function parseGermanReceiptText(rawText, options = {}) {
     totalFinalPrice,
     totalSavings,
     receiptTotal,
+    totalDoubt,
     rawText: text
   };
 }
 
 // --- 4. Komplette lokale Kassenbon-Scan-Pipeline ---
+
+const READ_ATTEMPTS = [
+  { mode: 'gentle' },
+  { mode: 'grayscale' },
+  { mode: 'gentle', maxPixels: 2.2e6, wholeImage: true },
+  { mode: 'gentle', pageMode: '4' }
+];
+
+/**
+ * Kein Versuch ging allein auf: Setzt aus allen Versuchen das zusammen, was genau die Summe ergibt.
+ * Höchstens zwei Änderungen, und nur wenn es genau eine Möglichkeit gibt.
+ */
+export function combineReadings(readings) {
+  const alike = (a, b) => {
+    const [x, y] = [a, b].map((it) => normalizeTextForMatch(it.rawName).replace(/ /g, ''));
+    return letterDistance(x, y) <= Math.max(1, Math.floor(Math.max(x.length, y.length) * 0.35));
+  };
+  const totals = readings.map((r) => r.receiptTotal).filter((v) => v !== null);
+  const often = (v) => totals.filter((x) => x === v).length;
+  const wanted = [...new Set(totals)].sort((a, b) => often(b) - often(a));
+  for (const base of [...readings].sort((a, b) => b.rating - a.rating)) {
+    if (!base.items.length) continue;
+    const others = readings.filter((r) => r !== base && r.items.length);
+    // Gleiche Artikel in gleicher Reihenfolge einander zuordnen
+    const pairs = others.map((r) => {
+      let from = 0;
+      return base.items.map((it) => {
+        const at = r.items.findIndex((o, i) => i >= from && alike(it, o));
+        if (at >= 0) from = at + 1;
+        return at;
+      });
+    });
+    const moves = [];
+    const add = (move) => {
+      if (move.by && !moves.some((m) => m.by === move.by && m.at === move.at && m.kind === move.kind)) moves.push(move);
+    };
+    others.forEach((r, k) => {
+      base.items.forEach((item, at) => {
+        const other = r.items[pairs[k][at]];
+        const price = other && cents(other.totalNormalPrice);
+        if (other && price >= cents(item.totalSavings)) add({ kind: 'preis', at, price, by: price - cents(item.totalNormalPrice) });
+      });
+      r.items.forEach((item, i) => {
+        if (pairs[k].includes(i)) return;
+        const before = pairs[k].reduce((last, p, at) => (p >= 0 && p < i ? at : last), -1);
+        add({ kind: 'dazu', at: before, item, by: cents(item.totalFinalPrice) });
+      });
+    });
+    base.items.forEach((item, at) => {
+      if (pairs.filter((p) => p[at] < 0).length > others.length / 2) add({ kind: 'weg', at, by: -cents(item.totalFinalPrice) });
+    });
+    for (const total of wanted) {
+      const diff = cents(total) - cents(base.totalFinalPrice - base.depositReturn);
+      let found = diff ? moves.filter((m) => m.by === diff).map((m) => [m]) : [[]];
+      if (!found.length) {
+        found = moves.flatMap((m, i) => moves.slice(i + 1)
+          .filter((n) => m.by + n.by === diff && !(m.at === n.at && m.kind !== 'dazu' && n.kind !== 'dazu')).map((n) => [m, n]));
+      }
+      if (found.length !== 1) continue;
+      const items = base.items.map((it) => ({ ...it, priceDoubt: false }));
+      for (const m of found[0]) if (m.kind === 'preis') { correctPrice(items[m.at], m.price); delete items[m.at].priceReadAs; }
+      for (const m of found[0].filter((x) => x.kind !== 'preis').sort((a, b) => b.at - a.at)) {
+        if (m.kind === 'weg') items.splice(m.at, 1);
+        else items.splice(m.at + 1, 0, { ...m.item, priceDoubt: false });
+      }
+      const sum = (field) => roundMoney(items.reduce((acc, it) => acc + it[field], 0));
+      return {
+        ...base,
+        items,
+        receiptTotal: total,
+        totalNormalPrice: sum('totalNormalPrice'),
+        totalFinalPrice: sum('totalFinalPrice'),
+        totalSavings: sum('totalSavings')
+      };
+    }
+  }
+  return null;
+}
+
+/** Wie gut passt das Gelesene zusammen? `fits`: Artikel minus Rabatte und Pfand ergeben genau die Summe. */
+function rateReading(parsed) {
+  const count = parsed.items.length;
+  if (!count) return { fits: false, rating: parsed.receiptTotal === null ? 0 : 1 };
+  if (parsed.receiptTotal === null) return { fits: false, rating: 2 + Math.min(count, 50) / 100 };
+  const off = Math.abs(parsed.totalFinalPrice - parsed.depositReturn - parsed.receiptTotal);
+  const fits = off < 0.021 && !parsed.items.some((it) => it.priceDoubt);
+  if (fits && parsed.totalDoubt) return { fits: false, rating: 9 };
+  return { fits, rating: fits ? 10 : 3 + 5 * Math.max(0, 1 - off / parsed.receiptTotal) };
+}
 
 /**
  * Verarbeitet ein Kassenbon-Foto 100 % lokal auf dem Gerät:
@@ -1645,35 +1997,45 @@ export async function scanReceiptImage(file, options = {}) {
   const { onProgress, stores, maxDimension, preprocessMode } = options;
   const emit = createProgressEmitter(onProgress);
 
-  let canvas = null;
+  const keep = {};
+  const readings = [];
+  let best = null;
   try {
-    emit('preprocess', 0.1);
-    canvas = await preprocessReceiptImage(file, {
-      maxDimension,
-      mode: preprocessMode
-    });
-    emit('preprocess', 1);
-
-    const ocr = await recognizeTextFromCanvas(canvas, {
-      onProgress,
-      lang: 'deu',
-      _emit: emit
-    });
-
-    emit('parsing', 0.5);
-    const parsed = parseGermanReceiptText(ocr.text, { stores });
+    // Ergeben Artikel und Summe nicht dasselbe, wird das Foto noch einmal anders aufbereitet und gelesen.
+    // Jede Aufbereitung verliest sich an anderen Stellen, und an der Summe merkt man, welche stimmt.
+    const attempts = preprocessMode || maxDimension ? [{ mode: preprocessMode }] : READ_ATTEMPTS;
+    for (const attempt of attempts) {
+      if (readings.length) emit('again');
+      emit('preprocess', 0.1);
+      const canvas = await preprocessReceiptImage(file, { maxDimension, ...attempt });
+      try {
+        emit('preprocess', 1);
+        const ocr = await recognizeTextFromCanvas(canvas, { onProgress, lang: 'deu', pageMode: attempt.pageMode, keep, _emit: emit });
+        emit('parsing', 0.5);
+        const parsed = parseGermanReceiptText(ocr.text, { stores });
+        const found = { ...parsed, confidence: ocr.confidence, engine: ocr.engine, ...rateReading(parsed) };
+        readings.push(found);
+        if (!best || found.rating > best.rating) best = found;
+      } finally {
+        // Canvas-Speicher sofort freigeben (wichtig für iOS Safari RAM-Budget)
+        canvas.width = 0;
+        canvas.height = 0;
+      }
+      // Kein Kassenbon auf dem Bild: weitere Versuche bringen nichts
+      if (best.fits || !/\d[.,]\s?\d\d/.test(best.rawText)) break;
+    }
+    if (best.rating < 9 && readings.length > 1) {
+      const combined = combineReadings(readings);
+      if (combined) best = { ...combined, ...rateReading(combined) };
+    }
     emit('done', 1);
-
-    return {
-      ...parsed,
-      confidence: ocr.confidence,
-      engine: ocr.engine
-    };
+    if (options.debug) best.readings = readings.map((r) => r.rawText);
+    return best;
   } finally {
-    // Canvas-Speicher sofort freigeben (wichtig für iOS Safari RAM-Budget)
-    if (canvas) {
-      canvas.width = 0;
-      canvas.height = 0;
+    try {
+      await keep.worker?.terminate();
+    } catch {
+      // Ignorieren
     }
   }
 }

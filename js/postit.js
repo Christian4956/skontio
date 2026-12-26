@@ -3,7 +3,7 @@
  * Unten rechts steht eine Ecke hoch. Zieht man daran, löst sich der Zettel, und beim Loslassen fliegt er weg.
  * Man kann ihn auch als Ganzes wegwischen, auf das X darunter oder daneben tippen.
  */
-import { closeModalToOrigin, openModalWithOrigin, resolveMotionLevel } from './motion.js?v=69';
+import { closeModalToOrigin, openModalWithOrigin, resolveMotionLevel } from './motion.js?v=70';
 
 const CORNER = 34; // so weit steht die Ecke in Ruhe hoch
 const notes = new WeakMap();

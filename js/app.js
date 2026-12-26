@@ -1,7 +1,7 @@
-import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=69';
-import { initNotice } from './notice.js?v=69';
-import { initPullToReload } from './ziehen.js?v=69';
-import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=69';
+import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=70';
+import { initNotice } from './notice.js?v=70';
+import { initPullToReload } from './ziehen.js?v=70';
+import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=70';
 import {
   CATEGORIES,
   CUSTOM_CATEGORY_COLORS,
@@ -16,7 +16,7 @@ import {
   resolveCategoryHierarchy,
   restoreCustomCategory,
   restoreCustomSubcategory
-} from './categories.js?v=69';
+} from './categories.js?v=70';
 import {
   calcFromFinalPrice,
   calcFromPercent,
@@ -26,7 +26,7 @@ import {
   parseDecimal,
   roundMoney,
   roundPercent
-} from './calculator.js?v=69';
+} from './calculator.js?v=70';
 import {
   addCustomStore,
   setProductPrices,
@@ -58,13 +58,13 @@ import {
   saveSettings,
   toggleFavoriteStore,
   upsertProduct
-} from './db.js?v=69';
-import { renderIcon } from './icons.js?v=69';
-import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=69';
-import { initShopping, tickOffPurchased } from './shopping.js?v=69';
-import { chainLabel, storesForProduct } from './housebrands.js?v=69';
-import { groupStores } from './stores.js?v=69';
-import { catchUp, placeholderName, waitFor, waitingBarcodes } from './nachholen.js?v=69';
+} from './db.js?v=70';
+import { renderIcon } from './icons.js?v=70';
+import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=70';
+import { initShopping, tickOffPurchased } from './shopping.js?v=70';
+import { chainLabel, storesForProduct } from './housebrands.js?v=70';
+import { groupStores } from './stores.js?v=70';
+import { catchUp, placeholderName, waitFor, waitingBarcodes } from './nachholen.js?v=70';
 import {
   animateStretchBubble,
   closeModalToOrigin,
@@ -73,14 +73,14 @@ import {
   pulsePop,
   resolveMotionLevel,
   swapDateLabel
-} from './motion.js?v=69';
-import { closePostit, openPostit } from './postit.js?v=69';
-import { startTutorial } from './anleitung.js?v=69';
-import { initTripDiscount } from './rabatt.js?v=69';
-import { lookupBarcode } from './openfoodfacts.js?v=69';
-import { parseGermanReceiptText, scanReceiptImage, spreadBasketDiscount } from './receipt.js?v=69';
-import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=69';
-import { isReadableReceipt } from './recognize.js?v=69';
+} from './motion.js?v=70';
+import { closePostit, openPostit } from './postit.js?v=70';
+import { startTutorial } from './anleitung.js?v=70';
+import { initTripDiscount } from './rabatt.js?v=70';
+import { lookupBarcode } from './openfoodfacts.js?v=70';
+import { parseGermanReceiptText, scanReceiptImage, spreadBasketDiscount } from './receipt.js?v=70';
+import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=70';
+import { isReadableReceipt } from './recognize.js?v=70';
 import {
   computeReceiptReviewSummary,
   computeSummary,
@@ -98,7 +98,7 @@ import {
   renderReceiptReviewList,
   renderStorePickerList,
   toISODate
-} from './ui.js?v=69';
+} from './ui.js?v=70';
 
 // --- App State ---
 const state = {
@@ -3957,7 +3957,7 @@ function init() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) catchUpWaiting(); });
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=69').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=70').catch(() => {});
   }
 }
 

@@ -1,5 +1,5 @@
-import { detectCategory, resolveCategoryHierarchy } from './categories.js?v=69';
-import { getProductPreferredDefaults } from './db.js?v=69';
+import { detectCategory, resolveCategoryHierarchy } from './categories.js?v=70';
+import { getProductPreferredDefaults } from './db.js?v=70';
 
 /**
  * Echte Beispiel-Barcodes zum schnellen Ausprobieren im Scanner.
