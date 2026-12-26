@@ -1,6 +1,6 @@
-import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=63';
-import { initNotice } from './notice.js?v=63';
-import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=63';
+import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=65';
+import { initNotice } from './notice.js?v=65';
+import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=65';
 import {
   CATEGORIES,
   CUSTOM_CATEGORY_COLORS,
@@ -15,7 +15,7 @@ import {
   resolveCategoryHierarchy,
   restoreCustomCategory,
   restoreCustomSubcategory
-} from './categories.js?v=63';
+} from './categories.js?v=65';
 import {
   calcFromFinalPrice,
   calcFromPercent,
@@ -25,7 +25,7 @@ import {
   parseDecimal,
   roundMoney,
   roundPercent
-} from './calculator.js?v=63';
+} from './calculator.js?v=65';
 import {
   addCustomStore,
   setProductPrices,
@@ -57,13 +57,13 @@ import {
   saveSettings,
   toggleFavoriteStore,
   upsertProduct
-} from './db.js?v=63';
-import { renderIcon } from './icons.js?v=63';
-import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=63';
-import { initShopping, tickOffPurchased } from './shopping.js?v=63';
-import { chainLabel, storesForProduct } from './housebrands.js?v=63';
-import { groupStores } from './stores.js?v=63';
-import { catchUp, placeholderName, waitFor, waitingBarcodes } from './nachholen.js?v=63';
+} from './db.js?v=65';
+import { renderIcon } from './icons.js?v=65';
+import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=65';
+import { initShopping, tickOffPurchased } from './shopping.js?v=65';
+import { chainLabel, storesForProduct } from './housebrands.js?v=65';
+import { groupStores } from './stores.js?v=65';
+import { catchUp, placeholderName, waitFor, waitingBarcodes } from './nachholen.js?v=65';
 import {
   animateStretchBubble,
   closeModalToOrigin,
@@ -72,12 +72,12 @@ import {
   pulsePop,
   resolveMotionLevel,
   swapDateLabel
-} from './motion.js?v=63';
-import { closePostit, openPostit } from './postit.js?v=63';
-import { lookupBarcode } from './openfoodfacts.js?v=63';
-import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=63';
-import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=63';
-import { isReadableReceipt } from './recognize.js?v=63';
+} from './motion.js?v=65';
+import { closePostit, openPostit } from './postit.js?v=65';
+import { lookupBarcode } from './openfoodfacts.js?v=65';
+import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=65';
+import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=65';
+import { isReadableReceipt } from './recognize.js?v=65';
 import {
   computeReceiptReviewSummary,
   computeSummary,
@@ -95,7 +95,7 @@ import {
   renderReceiptReviewList,
   renderStorePickerList,
   toISODate
-} from './ui.js?v=63';
+} from './ui.js?v=65';
 
 // --- App State ---
 const state = {
@@ -1100,6 +1100,7 @@ function renderLiveCalculatorBanner(calc, { pulse = false } = {}) {
   els.liveTotalLabel.textContent = qty > 1 ? `Gesamt (${qty}×)` : 'Du zahlst';
   const noPrice = !els.entryNormalPrice.value.trim() && !els.entryFinalPrice.value.trim();
   els.liveTotalFinal.textContent = noPrice ? '–' : formatEuro(calc.totalFinalPrice);
+  els.liveTotalFinal.classList.toggle('ist-leer', noPrice);
 
   if (calc.totalSavings > 0.004) {
     els.liveResultBanner.classList.add('has-savings');
@@ -3907,7 +3908,7 @@ function init() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) catchUpWaiting(); });
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=63').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=65').catch(() => {});
   }
 }
 

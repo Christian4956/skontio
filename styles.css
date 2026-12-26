@@ -1,7 +1,10 @@
 /*
- * Skontio als Notizblock: liniertes Papier, roter Rand, blaue Tinte, gelber Textmarker.
- * Übersicht und Einkaufszettel stehen auf einem Raster von 28px, damit jeder Text auf einer Linie sitzt.
- * Der Rand links trägt Menge, Häkchen und Pfeil. Rot steht nur für Rabatt und Löschen.
+ * Skontio als Notizblock, gedruckt und beschrieben:
+ * - Was die App druckt (Preise, Menüs, Knöpfe), steht in der Schrift des Handys (--font).
+ * - Was ein Mensch schreibt (Einkaufszettel, Titel der Post-its), steht in Handschrift (--hand).
+ * - Eine Linie trennt immer zwei echte Zeilen. Es gibt keine Linien als Hintergrundmuster.
+ * - Gelb: Summe, wichtigster Knopf, Anteile. Rot: Löschen und Budget überschritten. Grün: gespart.
+ * - Ein Radius für Knöpfe und Felder. Nichts ist absichtlich schief.
  */
 @font-face {
   font-family: "Playpen Sans";
@@ -37,7 +40,7 @@
   --accent-text: var(--label);
   --accent-tint: var(--fill-2);
 
-  --save-text: #c2122b;
+  --save-text: #1c7048;
   --red-fill: #c4001a;
   --red-text: #c2122b;
   --warn: #9a5b00;
@@ -51,9 +54,9 @@
   --rand-breite: 44px;
 
   --radius-sm: 6px;
-  --radius-md: 6px;
+  --radius-md: 10px;
   --radius-lg: 12px;
-  --radius-pill: 6px;
+  --radius-pill: 10px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -62,7 +65,8 @@
   --space-6: 24px;
   --space-8: 32px;
 
-  --font: "Playpen Sans", -apple-system, "Roboto", "Segoe UI", sans-serif;
+  --font: -apple-system, BlinkMacSystemFont, "Roboto", "Segoe UI", system-ui, sans-serif;
+  --hand: "Playpen Sans", var(--font);
   --font-display: var(--font);
   --text-title-2: 1.375rem;
   --text-title-3: 1.25rem;
@@ -100,7 +104,7 @@
   --fill: #48443c;
   --fill-2: #34312c;
   --rand: #8a4f47;
-  --save-text: #ff9d8f;
+  --save-text: #7fcf9f;
   --red-text: #ff9d8f;
   --warn: #ffb938;
   --warn-text: #ffcb6b;
@@ -125,7 +129,7 @@
     --fill: #48443c;
     --fill-2: #34312c;
     --rand: #8a4f47;
-  --save-text: #ff9d8f;
+  --save-text: #7fcf9f;
     --red-text: #ff9d8f;
     --warn: #ffb938;
     --warn-text: #ffcb6b;
@@ -2614,12 +2618,10 @@ button {
 }
 .view.active, .papier {
   background-color: var(--bg);
-  background-image:
-    linear-gradient(var(--rand), var(--rand)),
-    linear-gradient(transparent 27px, var(--separator) 27px);
-  background-repeat: no-repeat, repeat;
-  background-size: 2px 100%, 100% var(--zeile);
-  background-position: var(--rand-breite) 0, 0 calc(var(--oben) - 5px);
+  background-image: linear-gradient(var(--rand), var(--rand));
+  background-repeat: no-repeat;
+  background-size: 1px 100%;
+  background-position: var(--rand-breite) 0;
 }
 .papier { position: absolute; inset: 0 0 calc(var(--zeile) * -1); width: 100%; max-width: 760px; margin: 0 auto; }
 .screen { position: relative; }
@@ -2699,10 +2701,10 @@ button {
 .budget-track { display: block; height: 28px; padding: 5px 0 11px; }
 .budget-track::before { content: ""; display: block; height: 12px; margin-bottom: -12px; border: 1.5px solid var(--label); border-radius: 5px 7px 4px 8px; }
 .budget-fill { display: block; height: 12px; border-radius: 5px 4px 6px 8px; background: repeating-linear-gradient(115deg, var(--label) 0 2.5px, transparent 2.5px 5px); transition: width 0.4s var(--ease-glide); }
-.budget-fill.over { background: repeating-linear-gradient(115deg, var(--save-text) 0 2.5px, transparent 2.5px 5px); }
+.budget-fill.over { background: var(--red-text); }
 .budget-remaining { display: inline-flex; align-items: center; gap: 5px; }
 .budget-remaining.warn { font-weight: 600; }
-.budget-remaining.over { font-weight: 600; color: var(--save-text); }
+.budget-remaining.over { font-weight: 600; color: var(--red-text); }
 
 /* =========================================================
    WOFÜR: jede Kategorie zwei Zeilen, Anteil als Textmarker
@@ -2736,7 +2738,7 @@ button {
 .entry-name { font-size: var(--text-callout); overflow-wrap: anywhere; }
 .entry-meta, .item-price-normal { color: var(--label-2); font-size: var(--text-footnote); }
 .item-price-final { font-size: var(--text-callout); font-weight: 600; }
-.item-price-normal s { text-decoration-color: var(--save-text); text-decoration-thickness: 2px; }
+
 
 .empty-state { padding: 28px 0; }
 .empty-title { margin: 0; line-height: 28px; font-size: var(--text-headline); font-weight: 600; }
@@ -2752,7 +2754,7 @@ button {
 .zettel-row { position: relative; display: flex; align-items: flex-end; gap: 12px; width: calc(100% + var(--rand-breite) + 12px); min-height: 56px; margin-left: calc((var(--rand-breite) + 12px) * -1); padding: 28px 0 0 calc(var(--rand-breite) + 12px); line-height: 28px; text-align: left; font-size: 1.125rem; }
 .haken { position: absolute; left: 9px; bottom: 2px; height: 28px; }
 .haken-box { stroke: var(--label); stroke-width: 1.8; }
-.haken-strich { stroke: var(--save-text); stroke-width: 3.2; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.haken-strich { stroke: var(--label); stroke-width: 3.2; stroke-dasharray: 1; stroke-dashoffset: 1; }
 [aria-checked="true"] .haken-strich { stroke-dashoffset: 0; }
 .gerade-abgehakt .haken-strich { animation: haken 0.28s ease-out; }
 @keyframes haken { from { stroke-dashoffset: 1; } }
@@ -2844,7 +2846,7 @@ button {
   gap: 3px;
   flex-shrink: 0;
   border: 2px solid var(--label);
-  border-radius: 12px 16px 10px 15px / 14px 10px 16px 11px;
+  border-radius: var(--radius-md);
   background: var(--tag);
   color: var(--auf-gelb);
 }
@@ -2905,7 +2907,7 @@ button {
 }
 
 /* Zweitrangige Knöpfe: flach, ohne Rahmen */
-.btn--prominent, .btn--tinted, .btn--coffee, .settings-pill-btn { border: 1.5px solid var(--label); border-radius: 12px 16px 10px 15px / 14px 10px 16px 11px; }
+.btn--prominent, .btn--tinted, .btn--coffee, .settings-pill-btn { border: 1.5px solid var(--label); border-radius: var(--radius-md); }
 .btn--tinted, .settings-pill-btn { background: none; }
 .btn--tinted:active, .settings-pill-btn:active { background: var(--fill); }
 .btn--destructive, .settings-pill-btn--danger { background: none; border: 1.5px solid var(--red-text); color: var(--red-text); }
@@ -2966,8 +2968,9 @@ button {
  * Oben endet der Text ohne Strich und ohne Verlauf genau unter der Uhrzeit. Das Milchglas vom iPhone kam von
  * farbigen Flächen am oberen Rand (gelbes Startbild, gelbe Kante): dort nur die Papierfarbe verwenden.
  */
-.status-cover { height: var(--safe-top); background: linear-gradient(var(--rand), var(--rand)) calc(max((100vw - 760px) / 2, 0px) + var(--rand-breite)) 0 / 2px 100% no-repeat var(--bg); }
-:root[data-platform="ios"][data-homescreen] .main-pane { --oben: calc(var(--safe-top) + 8px); }
+.status-cover { height: var(--safe-top); background: linear-gradient(var(--rand), var(--rand)) calc(max((100vw - 760px) / 2, 0px) + var(--rand-breite)) 0 / 1px 100% no-repeat var(--bg); }
+/* Der Schutzstreifen unter der Uhrzeit ist 32px hoch, der Titel muss darunter beginnen */
+:root[data-platform="ios"][data-homescreen] .main-pane { --oben: calc(var(--safe-top) + 28px); }
 /* Marker liegt über dem Papier, aber unter dem Wort */
 .segmented, .tabbar { isolation: isolate; }
 .segmented-indicator, .tabbar-indicator { z-index: 0; }
@@ -3090,7 +3093,7 @@ button {
 
 /* Produkte: jede Zeile liegt auf den Linien, das Kärtchen trägt dasselbe Papier */
 .product-swipe-row { border: 0; }
-.product-db-card { padding: 28px 0 0; background: linear-gradient(transparent 27px, var(--separator) 27px) 0 -5px / 100% var(--zeile) var(--bg); }
+.product-db-card { padding: 28px 0 0; background: var(--bg); }
 .product-db-card-btn { min-height: 56px; }
 .product-db-name, .product-db-meta { line-height: 28px; margin: 0; padding: 0; }
 .product-db-name { -webkit-line-clamp: 2; }
@@ -3121,7 +3124,7 @@ button {
 
 /* Fenster sind Blätter vom selben Block */
 .sheet:not(.sheet-scanner) {
-  background: linear-gradient(transparent 27px, var(--separator) 27px) 0 -5px / 100% var(--zeile) local, var(--bg-cell);
+  background: var(--bg-cell);
 }
 
 /* Alles sitzt auf den Linien: Abstände in Fenstern und Einstellungen sind Vielfache von 28px */
@@ -3129,7 +3132,7 @@ button {
 .floating-dock { border-top: 1.5px solid var(--label-3); }
 .product-db-thumb { display: none; }
 .product-db-thumb:has(img) { display: flex; }
-.search-field, .btn-filter-toggle { border: 1.5px solid var(--label); border-radius: 12px 16px 10px 15px / 14px 10px 16px 11px; }
+.search-field, .btn-filter-toggle { border: 1.5px solid var(--label); border-radius: var(--radius-md); }
 .zettel-neu .btn { margin-bottom: -5px; }
 
 .settings-item-row { min-height: 84px; }
@@ -3171,7 +3174,7 @@ button {
 .grundpreis, .verlauf h3, .verlauf-zeile, .verlauf-hinweis { line-height: 28px; min-height: 28px; margin: 0; border: 0; }
 .verlauf { margin-top: 28px; }
 
-.legal-doc { gap: 0; padding: 0; background: linear-gradient(transparent 27px, var(--separator) 27px) 0 -5px / 100% var(--zeile) local, var(--bg-cell); }
+.legal-doc { gap: 0; padding: 0; background: var(--bg-cell); }
 .legal-doc h3, .legal-doc p, .legal-stand { line-height: 28px; margin: 0 !important; }
 .legal-doc p + h3 { margin-top: 28px !important; }
 .legal-doc p + p { margin-top: 0 !important; }
@@ -3214,7 +3217,7 @@ button {
 .receipt-summary-row { line-height: 28px; margin: 0; }
 .pack-builder-body .field-group { height: 84px; gap: 0; }
 .pack-builder-filters { margin: 0; gap: 12px; }
-.pack-builder-list { max-height: 280px; background: linear-gradient(transparent 27px, var(--separator) 27px) 0 -5px / 100% var(--zeile) local, var(--bg-cell); }
+.pack-builder-list { max-height: 280px; background: var(--bg-cell); }
 .pack-builder-footer { padding: 0; }
 @media (max-width: 519px) { .pack-builder-filters { height: 112px; grid-auto-rows: 44px; } }
 @media (min-width: 520px) { .pack-builder-filters { height: 56px; align-items: start; } }
@@ -3364,7 +3367,7 @@ button {
   --fill: #efd062; --fill-2: var(--papier-dunkel); --separator: #dcc262;
   --tag: #ffbe2e; --auf-gelb: #1b2a52;
   --accent: var(--label); --accent-fill: var(--tag); --accent-fill-hover: var(--tag); --accent-on-fill: var(--auf-gelb); --accent-text: var(--label); --accent-tint: var(--fill-2);
-  --save-text: #a50f26; --red-text: #a50f26;
+  --save-text: #17583a; --red-text: #a50f26;
   display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; max-width: none; max-height: none; padding: 0; overflow: hidden;
   background: linear-gradient(var(--papier-dunkel), var(--papier) 64px); color: var(--label); border-radius: 0;
 }
@@ -3422,7 +3425,7 @@ body:has(.postit-overlay:not(.hidden)) .toast { bottom: calc(var(--safe-bottom) 
 .reiter-neu { color: var(--label); text-decoration: underline; text-underline-offset: 4px; }
 .reiter:active { opacity: 0.6; }
 .zettel-leer { padding-top: 28px; }
-.postit .fav-store-chip:not(.is-fav) { border: 1.5px solid var(--separator); border-radius: 9px 12px 8px 11px / 11px 8px 12px 9px; }
+.postit .fav-store-chip:not(.is-fav) { border: 1.5px solid var(--separator); border-radius: var(--radius-md); }
 .postit .currency-input-wrap { background-color: color-mix(in srgb, var(--papier) 45%, #fff); }
 .postit .currency-input-wrap input:not([type="file"]) { background: none; }
 /* Safari zeichnet den Schatten des Halters nur, wenn das Blatt keine eigene Ebene hat */
@@ -3454,3 +3457,159 @@ body:has(.postit-overlay:not(.hidden)) .toast { bottom: calc(var(--safe-bottom) 
   .tastatur-offen .postit-overlay { --seite: min(100vw - 44px, 372px, 100dvh - var(--tastatur) - var(--safe-top) - 12px); }
 }
 .tastatur-offen .modal-overlay .sheet:not(.postit) { padding-bottom: 28px; }
+
+/* =========================================================
+   ZEILEN, SCHRIFT UND KNÖPFE: eine Regel für alle Seiten
+   ========================================================= */
+.zettel-text, #shopping-input, .postit-titel, .los-gehts { font-family: var(--hand); }
+
+.date-label, .page-large-title { font-size: 1.75rem; line-height: 34px; letter-spacing: -0.02em; }
+.date-label.is-long { font-size: clamp(1.0625rem, 5.2vw, 1.375rem); }
+.section-title, .settings-group-title { letter-spacing: -0.01em; }
+.page-head { min-height: 48px; }
+
+/* Jede Zeile läuft vom roten Rand bis zur Blattkante */
+.cat-accordion, .einstell-zeile, .product-swipe-row {
+  margin: 0 -16px 0 -12px;
+  border-bottom: 1px solid var(--separator);
+}
+.cat-accordion, .einstell-zeile { padding-left: 12px; padding-right: 16px; }
+.product-db-card { padding: 10px 16px 10px 12px; }
+.einstell-zeile { width: auto; min-width: calc(100% + 28px); align-items: center; min-height: 52px; padding-top: 0; }
+.einstell-pfeil { margin: 0; color: var(--label-3); }
+.settings-group-title { padding: 28px 0 6px; font-size: var(--text-subhead); font-weight: 600; color: var(--label-2); letter-spacing: 0; }
+
+/* Auswahl: gerade Unterstreichung in Tinte */
+.segmented-indicator::after { left: 0; right: 0; bottom: 0; height: 2px; border-radius: 0; background: var(--label); transform: none; }
+.segmented button { padding: 14px 0 6px; font-size: var(--text-subhead); }
+.segmented button[aria-pressed="true"], .segmented button[aria-selected="true"] { color: var(--label); font-weight: 600; }
+.tabbar-indicator { display: none; }
+.tab { font-size: 0.75rem; gap: 5px; }
+.tabbar .tab[aria-current="page"], .tabbar .tab[aria-current="page"] > span { color: var(--label); font-weight: 600; }
+.tab[aria-current="page"] svg { stroke-width: 2.3; }
+
+/* Summe: groß, linksbündig, der einzige Textmarker der App */
+.rechnung { padding-top: 20px; }
+.rechnung-summe { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 0; height: auto; font-size: var(--text-subhead); font-weight: 400; color: var(--label-2); }
+.rechnung-summe .marker { margin: 0 0 8px -4px; padding: 0 4px; font-size: clamp(2.5rem, 13vw, 3.25rem); line-height: 1.1; letter-spacing: -0.035em; font-weight: 700; color: var(--label); transform: none; }
+.marker::before { inset: 58% 0 6%; border-radius: 1px; transform: none; }
+.rechnung-paar { justify-content: flex-start; gap: 16px; }
+.gespart { font-weight: 500; }
+.live-final-amount.marker { color: var(--label); margin-left: -4px; padding: 0 4px; letter-spacing: -0.03em; }
+.live-final-amount.marker::before { inset: 56% 0 20%; }
+
+.budget { margin-top: 24px; font-size: var(--text-subhead); }
+.budget-track { height: 14px; padding: 4px 0; }
+.budget-track::before { height: 6px; margin-bottom: -6px; border: 0; border-radius: 3px; background: var(--fill); }
+.budget-fill, .budget-fill.warn, .budget-fill.over { height: 6px; border: 0; border-radius: 3px; }
+.budget-row--sub { color: var(--label-2); }
+.budget-edit, .text-btn, .btn-today-pill { text-decoration-thickness: 1px; text-decoration-color: var(--label-3); }
+
+/* Wofür */
+.dashboard-breakdown { margin-top: 20px; }
+.dashboard-breakdown .section-header { margin-bottom: 4px; }
+.cat-accordion + .cat-accordion { margin-top: 0; }
+.cat-header { padding: 12px 0 16px; line-height: 24px; }
+.cat-header .rand { top: 14px; color: var(--label-3); }
+.cat-total { font-weight: 600; }
+.cat-count, .cat-saved { font-size: var(--text-footnote); line-height: 20px; }
+.cat-share { top: auto; bottom: 8px; height: 3px; }
+.cat-share span { border-radius: 2px; }
+.cat-items .entry-row { padding: 6px 0; line-height: 22px; }
+.cat-items .entry-row:last-child { padding-bottom: 16px; }
+
+/* Einkaufszettel */
+.zettel-reiter { gap: 20px; margin-left: 0; padding-left: 0; height: 48px; }
+.reiter { height: 48px; padding: 14px 0 0; line-height: 24px; font-size: var(--text-subhead); font-weight: 500; }
+.reiter > span { height: auto; line-height: inherit; }
+.reiter[aria-pressed="true"] { font-weight: 600; box-shadow: inset 0 -2px 0 var(--label); }
+.reiter[aria-pressed="true"] > span { margin: 0; padding: 0; background: none; color: inherit; }
+.reiter small, .reiter[aria-pressed="true"] small { margin-left: 5px; font-weight: 400; color: var(--label-2); }
+.reiter-neu { text-decoration: none; }
+.zettel-row { align-items: center; width: calc(100% + var(--rand-breite) + 28px); min-height: 54px; padding: 8px 16px 8px calc(var(--rand-breite) + 12px); border-bottom: 1px solid var(--separator); }
+.haken { top: 50%; bottom: auto; margin-top: -14px; }
+.zettel-preis { font-size: var(--text-subhead); }
+.zettel-neu { align-items: center; height: 58px; margin: 0 -16px 0 -12px; padding: 0 16px 0 12px; border-bottom: 1px solid var(--separator); }
+.zettel-neu:focus-within { margin-bottom: 0; border-bottom: 1px solid var(--label); }
+.zettel-neu input { padding: 0; }
+.zettel-neu .btn { margin: 0; }
+#shopping-total-row { padding-top: 14px; }
+#shopping-total-row b { font-weight: 600; }
+.vorschlag { align-items: center; height: 48px; padding: 0; }
+
+/* Produkte */
+.product-db-name { font-size: var(--text-body); line-height: 22px; font-weight: 500; }
+.product-db-meta { font-size: var(--text-footnote); line-height: 20px; }
+.product-db-card-btn { min-height: 46px; }
+.product-db-thumb { border-radius: var(--radius-sm); }
+.product-db-price { font-size: var(--text-body); font-weight: 500; }
+.product-db-right { gap: 4px; }
+.btn-instant-rebuy { margin-right: -10px; border: 0; border-radius: var(--radius-md); background: none; }
+.products-search-row { margin-bottom: 10px; }
+
+/* Knöpfe und Felder: eine Form, Flächen statt Umrisse */
+.btn--prominent, .btn--coffee, .dock-scan-btn { border: 0; }
+.btn--tinted, .settings-pill-btn, .btn-filter-toggle, .search-field { border: 0; background-color: var(--fill-2); }
+.fav-store-chip { background-color: var(--fill-2); }
+.currency-input-wrap, .price-box .currency-input-wrap, .field, .product-thumb, .pill-toggle-btn, .qty-stepper, .quick-qty-stepper, .quick-qty-store { border: 1px solid var(--label-4); border-radius: var(--radius-md); }
+.dock-scan-btn { min-height: 54px; gap: 10px; border-radius: 14px; }
+.dock-scan-btn svg { width: 26px; height: 26px; }
+.dock-scan-label { font-size: 1.125rem; font-weight: 600; }
+.floating-dock { border-top: 1px solid var(--separator); }
+.text-btn { font-weight: 400; }
+
+/* Post-its: ein glattes Blatt, Handschrift nur im Titel */
+.sheet.postit { background: var(--papier); }
+.postit-zu { border: 0; }
+.postit .btn--tinted, .postit .settings-pill-btn, .postit .fav-store-chip:not(.is-fav) { border: 0; background-color: var(--papier-dunkel); }
+.postit .field, .postit .currency-input-wrap { border-color: var(--label-4); }
+.postit .settings-block .segmented button { padding: 10px 0 6px; }
+.postit .settings-block .segmented .segmented-indicator::after { bottom: 4px; }
+
+@media (min-width: 700px) {
+  .product-swipe-row { margin: 0; }
+  .product-db-card { padding-left: 0; padding-right: 0; }
+  .btn-instant-rebuy { margin-right: 0; }
+}
+
+/* Alle Seitentitel sitzen gleich hoch */
+.date-nav, .page-head, .zettel-kopf { height: 48px; min-height: 48px; align-items: center; margin-bottom: 4px; }
+.date-nav .icon-circle-btn { height: 48px; align-items: center; padding: 0; }
+.page-head .text-btn { min-height: 48px; padding: 0; line-height: 48px; }
+.period-row { height: 48px; align-items: center; }
+.period-row .icon-circle-btn { align-items: center; padding: 0; }
+.section-header { align-items: center; }
+#view-products .page-head { margin-bottom: 8px; }
+.settings-column:first-child .settings-group:first-child .settings-group-title { padding-top: 12px; }
+
+/* Die Zeile lässt den roten Rand frei */
+.product-swipe-row { margin-left: -11px; }
+.product-db-card { padding-left: 11px; }
+
+/* Textmarker auf dunklem Papier: gedämpft, damit die helle Zahl lesbar bleibt */
+:root[data-theme="dark"] .marker::before { background: #75602c; }
+@media (prefers-color-scheme: dark) { :root[data-theme="system"] .marker::before { background: #75602c; } }
+.live-final-amount.ist-leer::before { display: none; }
+@media (min-width: 700px) { .product-swipe-row { margin: 0; } .product-db-card { padding-left: 0; } }
+
+.date-label { font-size: clamp(1.25rem, 7vw, 1.75rem); }
+.section-title { padding-top: 8px; }
+.period-row .btn-settings { padding-top: 8px; }
+.zettel-reiter { margin-bottom: 6px; }
+.ladenpreis { border-bottom: 1px solid var(--separator); }
+.ladenpreise-hinweis { margin-bottom: 4px; }
+.btn-instant-rebuy[aria-expanded="true"] { background: var(--fill-2); color: var(--label); }
+.btn--destructive, .settings-pill-btn--danger { border: 0; background-color: color-mix(in srgb, var(--red-text) 9%, var(--bg)); }
+
+/* Kassenbon: enger zusammen, eine Linie je Artikel */
+.receipt-review-top { min-height: 40px; }
+.receipt-review-top .inline-help-link { padding-top: 8px; }
+.receipt-list-toolbar { min-height: 48px; }
+.receipt-item-card { border-bottom: 1px solid var(--separator); padding-bottom: 12px; }
+.receipt-item-summary:has(.receipt-item-title) { padding-top: 12px; min-height: 40px; }
+.receipt-check-wrap { padding-top: 14px; min-height: 40px; }
+.receipt-item-details { padding-bottom: 12px; }
+.receipt-review-footer { border-top: 1px solid var(--separator); }
+
+/* Das X liegt auf der abgedunkelten Seite: immer hell, auch im dunklen Modus */
+.postit-zu { background: #ffffff; color: #1b2a52; }
