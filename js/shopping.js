@@ -1,15 +1,31 @@
 /** Einkaufszettel: aufschreiben, abhaken, beim Scannen von selbst abhaken. */
 
-import { formatEuro } from './calculator.js?v=45';
-import { generateId, getEntries, getProductsList, getShoppingList, saveShoppingList } from './db.js?v=45';
-import { escapeHtml } from './ui.js?v=45';
+import { formatEuro, roundMoney } from './calculator.js?v=47';
+import { SUBCATEGORIES, detectCategory } from './categories.js?v=47';
+import { generateId, getEntries, getProductsList, getShoppingList, saveShoppingList } from './db.js?v=47';
+import { escapeHtml } from './ui.js?v=47';
 
 const MAX_SUGGESTIONS = 5;
+
+/** „2 Milch“ oder „3x Joghurt“ sind Stückzahlen, „500 g Mehl“ nicht. */
+function pieces(text) {
+  const m = text.match(/^(\d{1,2})\s*(?:[x×]\s*|\s)(?!(?:kg|g|gr|ml|cl|l|liter)\b)\p{L}/iu);
+  return m ? Math.max(1, Number(m[1])) : 1;
+}
+
+/** Reihenfolge wie im Laden: Obst, Kühlregal, Brot und so weiter. Unbekanntes ans Ende. */
+function shelf(text) {
+  const found = detectCategory({ name: text });
+  if (!found.matched) return 999;
+  const index = SUBCATEGORIES.findIndex((s) => s.id === found.subcategoryId);
+  return index < 0 ? 998 : index;
+}
 
 /** Wörter ohne Mengen und Endungen, damit „Bananen“ auch „Banane Bio 1 kg“ findet. */
 function wordStems(text) {
   return String(text || '')
     .toLowerCase()
+    .replace(/[äöüß]/g, (c) => ({ ä: 'ae', ö: 'oe', ü: 'ue', ß: 'ss' })[c])
     .split(/[^\p{L}]+/u)
     .filter((word) => word.length >= 3)
     .map((word) => (word.length > 4 ? word.replace(/(en|n|e|s)$/, '') : word));
@@ -22,12 +38,21 @@ export function matchesItem(itemText, productName) {
   return wanted.every((word) => available.has(word));
 }
 
+/** Findet auch „Vollmilch“ für „Milch“, aber nicht „Schwein“ für „Wein“. */
+function matchesCompound(itemText, productName) {
+  const wanted = wordStems(itemText);
+  const available = wordStems(productName);
+  return wanted.length > 0 && wanted.every((word) => available.some((name) => name === word
+    || (word.length >= 4 && name.endsWith(word) && name.length - word.length >= 3 && name.slice(0, -word.length) !== 'sch')));
+}
+
 /** Hakt alles ab, was gerade gekauft wurde. */
 export function tickOffPurchased(names) {
   const list = getShoppingList();
   let changed = false;
   for (const name of names) {
-    const item = list.find((it) => !it.done && matchesItem(it.text, name));
+    const item = list.find((it) => !it.done && matchesItem(it.text, name))
+      || list.find((it) => !it.done && matchesCompound(it.text, name));
     if (item) {
       item.done = true;
       changed = true;
@@ -41,7 +66,7 @@ function byNewest(a, b) {
 }
 
 function lastPrice(text, entries, products) {
-  const entry = entries.find((e) => matchesItem(text, e.name));
+  const entry = entries.find((e) => matchesItem(text, e.name)) || entries.find((e) => matchesCompound(text, e.name));
   if (entry) return entry.unitFinalPrice;
   return products.find((p) => p.normalPrice != null && matchesItem(text, p.name))?.normalPrice ?? null;
 }
@@ -76,7 +101,8 @@ export function initShopping({ showToast }) {
     let total = 0;
 
     itemsEl.innerHTML = list.map((item) => {
-      const price = lastPrice(item.text, entries, products);
+      const single = lastPrice(item.text, entries, products);
+      const price = single == null ? null : roundMoney(single * pieces(item.text));
       if (price != null && !item.done) total += price;
       return `
         <li>
@@ -107,7 +133,11 @@ export function initShopping({ showToast }) {
     const list = getShoppingList();
     const known = list.find((it) => it.text.toLowerCase() === clean.toLowerCase());
     if (known) known.done = false;
-    else list.push({ id: generateId(), text: clean, done: false });
+    else {
+      const place = shelf(clean);
+      const at = list.findIndex((it) => shelf(it.text) > place);
+      list.splice(at < 0 ? list.length : at, 0, { id: generateId(), text: clean, done: false });
+    }
     saveShoppingList(list);
     input.value = '';
     render();
@@ -117,6 +147,7 @@ export function initShopping({ showToast }) {
     e.preventDefault();
     add(input.value);
     input.focus();
+    input.scrollIntoView({ block: 'center' });
   });
   input.addEventListener('input', render);
   suggestEl.addEventListener('click', (e) => {

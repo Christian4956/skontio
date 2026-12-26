@@ -15,8 +15,8 @@
  *    Speicherfreigabe (`worker.terminate()` & Canvas-Cleanup im `finally`-Block).
  */
 
-import { detectCategory } from './categories.js?v=45';
-import { getAllStores, findReceiptAlias, getProductByBarcode } from './db.js?v=45';
+import { detectCategory } from './categories.js?v=47';
+import { getAllStores, findReceiptAlias, getProductByBarcode } from './db.js?v=47';
 
 // Alle OCR-Dateien liegen in vendor/ (siehe scripts/build-vendor.mjs) – kein Internet nötig
 const TESSERACT_DIR = new URL('../vendor/tesseract', import.meta.url).href;
@@ -774,6 +774,9 @@ const VAT_TABLE_ROW_RE =
 const DISCOUNT_LABEL_RE =
   /\b(?:rabatt|aktion(?:s[\s-]?rabatt|s[\s-]?preis)?|coupon|preisnachlass|nachlass|sonderpreis|sparpreis|sofortrabatt|app[\s-]?rabatt|kundenrabatt|mitarbeiterrabatt|mhd[\s-]?rabatt|reduziert|einsparung|vorteil|angebot|bonus|lidl\s*plus|rewe\s*bonus|penny\s*app|kaufland\s*card|aldi\s*aktion|rossmann\s*app|dm[\s-]?coupon|%\s*rabatt|%\s*nachlass)\b/i;
 
+// Steht so ein Wort in der Zeile, ist es ein Abzug, auch wenn das Minus auf dem Foto nicht lesbar war
+const SURE_DISCOUNT_RE = /(?:rabatt|nachlass|coupon)\b/i;
+
 const DEPOSIT_RETURN_RE =
   /\b(?:leergut|pfandbon|pfandr[uü]ckgabe|pfand\s*r[uü]ck|einweg\s*r[uü]ck|mehrweg\s*r[uü]ck|flaschenr[uü]ck|automat)\b/i;
 
@@ -1001,7 +1004,7 @@ function buildParsedItem({
   // 1. Zuerst lokales Abkürzungsgedächtnis prüfen
   const alias = typeof findAliasFn === 'function' ? findAliasFn(rawName) : null;
 
-  let displayName = rawName;
+  let displayName = calmCapitals(rawName);
   let barcode = inlineBarcode || '';
   let categoryId = '';
   let subcategoryId = '';
@@ -1095,6 +1098,29 @@ function applyDiscountToItem(item, discountAbs, label = '') {
   }
 }
 
+/** Verteilt einen Rabatt auf den ganzen Einkauf im Verhältnis der Preise, auf den Cent genau. */
+function spreadBasketDiscount(items, amount, label) {
+  const sum = roundMoney(items.reduce((acc, it) => acc + it.totalFinalPrice, 0));
+  if (sum <= 0 || amount > sum) return false;
+  let left = amount;
+  let base = sum;
+  for (const item of items) {
+    const share = Math.min(item.totalFinalPrice, base > 0 ? roundMoney((left * item.totalFinalPrice) / base) : 0);
+    base = roundMoney(base - item.totalFinalPrice);
+    left = roundMoney(left - share);
+    if (share > 0) applyDiscountToItem(item, share, label);
+  }
+  return true;
+}
+
+/** „KERRYGOLD BUTTER“ -> „Kerrygold Butter“. Kurze Kürzel wie „G&G“ bleiben stehen. */
+function calmCapitals(name) {
+  if (/\p{Ll}{2}/u.test(name)) return name;
+  return name.replace(/\p{L}+/gu, (word) => (word.length > 3 || /^(BIO|EIS|TEE)$/.test(word)
+    ? word[0] + word.slice(1).toLowerCase()
+    : word));
+}
+
 function isLikelyCandidateNameLine(line) {
   const s = String(line || '').trim();
   if (s.length < 2 || s.length > 64) return false;
@@ -1137,6 +1163,7 @@ export function parseGermanReceiptText(rawText, options = {}) {
   const basketDiscounts = [];
   let receiptTotal = null;
   let reachedFooter = false;
+  let depositReturn = 0;
   let pendingQuantity = null;
   let pendingNameLine = '';
 
@@ -1286,6 +1313,7 @@ export function parseGermanReceiptText(rawText, options = {}) {
 
     // Leergut- / Pfandrückgabe niemals als Produktrabatt oder Kaufartikel werten
     if (DEPOSIT_RETURN_RE.test(trailing.prefix)) {
+      depositReturn = roundMoney(depositReturn + Math.abs(trailing.price));
       pendingQuantity = null;
       continue;
     }
@@ -1299,6 +1327,8 @@ export function parseGermanReceiptText(rawText, options = {}) {
       pendingQuantity = null;
       continue;
     }
+
+    if (trailing.price > 0 && SURE_DISCOUNT_RE.test(trailing.prefix)) trailing.price = -trailing.price;
 
     // Negative Zeile -> Rabatt / Aktion / Coupon / Preisnachlass auf den vorherigen Artikel!
     if (trailing.price < 0) {
@@ -1339,6 +1369,23 @@ export function parseGermanReceiptText(rawText, options = {}) {
     let namePart = trailing.prefix;
     let quantity = 1;
     let unitNormalPrice = trailing.price;
+
+    // Lidl: „Gurke 0,49 x 2   0,98“, dm: „2x 2,95 Alverde Shampoo   5,90“ und „1 Balea Duschgel   0,95“
+    const priceFirst = namePart.match(/^(.*?\p{L}.*?)\s+(\d{1,4}\s*[.,]\s*\d{2})\s*[x×*]\s*(\d{1,2})$/iu);
+    const priceSecond = namePart.match(/^(\d{1,2})\s*[x×*]\s*(\d{1,4}[.,]\d{2})\s+(.*\p{L}.*)$/iu);
+    const [nameOf, unitOf, countOf] = priceFirst
+      ? [priceFirst[1], priceFirst[2], priceFirst[3]]
+      : priceSecond ? [priceSecond[3], priceSecond[2], priceSecond[1]] : [];
+    const count = Number(countOf);
+    const unit = parseGermanPriceToken(unitOf);
+    if (count >= 1 && unit > 0 && Math.abs(count * unit - trailing.price) <= 0.02) {
+      namePart = nameOf.trim();
+      quantity = count;
+      unitNormalPrice = unit;
+      pendingQuantity = null;
+    } else if (storeInfo.storeName === 'dm') {
+      namePart = namePart.replace(/^1\s+(?=\p{L}{2})/u, '');
+    }
 
     // Inline-Menge am Ende des Namens (z. B. "MILKA ALPENMILCH  2 x 1,49   2,98 B")
     const inlineEndQty = namePart.match(
@@ -1411,6 +1458,14 @@ export function parseGermanReceiptText(rawText, options = {}) {
     );
   }
 
+  // Coupons auf den ganzen Einkauf: nur verteilen, wenn die Summe danach besser zum Bon passt
+  const spreadDiscounts = [];
+  for (const discount of basketDiscounts) {
+    const sum = items.reduce((acc, it) => acc + it.totalFinalPrice, 0) - depositReturn;
+    const fits = receiptTotal === null || Math.abs(sum - discount.amount - receiptTotal) < Math.abs(sum - receiptTotal);
+    if (fits && spreadBasketDiscount(items, discount.amount, discount.label)) spreadDiscounts.push(discount);
+  }
+
   const totalNormalPrice = roundMoney(items.reduce((sum, it) => sum + it.totalNormalPrice, 0));
   const totalFinalPrice = roundMoney(items.reduce((sum, it) => sum + it.totalFinalPrice, 0));
   const totalSavings = roundMoney(items.reduce((sum, it) => sum + it.totalSavings, 0));
@@ -1422,7 +1477,8 @@ export function parseGermanReceiptText(rawText, options = {}) {
     date: dateInfo.date,
     dateDetected: dateInfo.dateDetected,
     items,
-    basketDiscounts,
+    basketDiscounts: spreadDiscounts,
+    depositReturn,
     totalNormalPrice,
     totalFinalPrice,
     totalSavings,

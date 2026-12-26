@@ -215,6 +215,9 @@
 
 html,
 body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
   touch-action: pan-x pan-y;
 }
 
@@ -225,7 +228,7 @@ html {
 
 body {
   margin: 0;
-  min-height: 100dvh;
+  min-height: 100%;
   font-family: var(--font);
   font-size: var(--text-body);
   line-height: 1.375rem;
@@ -1157,26 +1160,6 @@ button {
   font-size: var(--text-footnote);
 }
 
-.quick-qty-cancel {
-  position: relative;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: var(--fill-2);
-  color: var(--label-2);
-  font-size: 1.2rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.quick-qty-cancel::before {
-  content: "";
-  position: absolute;
-  inset: -3px;
-}
-
 /* Produktlisten-Builder Modal */
 .sheet-pack-builder {
   max-width: 540px;
@@ -1615,7 +1598,7 @@ button {
 }
 
 /* Smooth Grid Accordions */
-.breakdown-list { display: flex; flex-direction: column; gap: 10px; }
+.breakdown-list { display: flex; flex-direction: column; }
 
 /* Empty State */
 
@@ -2601,17 +2584,29 @@ button {
 
 /* =========================================================
    PAPIER
+   Die Seite rollt in .screen, nicht im Dokument. So bleibt hinter ihr .papier
+   sichtbar, wenn man über Anfang oder Ende hinauszieht, und das Blatt hört nie auf.
    ========================================================= */
-.screen {
+.main-pane {
   --oben: calc(var(--safe-top) + 24px);
-  min-height: 100dvh;
+  position: relative;
+  flex: none;
+  height: 100dvh;
+  overflow: hidden;
+}
+.screen { min-height: 0; padding: 0; overflow: hidden auto; }
+.view.active {
+  min-height: calc(100% + 1px);
   padding: var(--oben) 16px calc(112px + var(--safe-bottom)) calc(var(--rand-breite) + 12px);
+}
+.view.active, .papier {
+  background-color: var(--bg);
   background-image: linear-gradient(var(--rand), var(--rand));
   background-repeat: no-repeat;
   background-size: 2px 100%;
   background-position: var(--rand-breite) 0;
 }
-.screen:has(#view-dashboard.active, #view-shopping.active) {
+#view-dashboard.active, #view-shopping.active, .papier:has(~ .screen > :is(#view-dashboard, #view-shopping).active) {
   background-image:
     linear-gradient(var(--rand), var(--rand)),
     linear-gradient(transparent 27px, var(--separator) 27px);
@@ -2619,6 +2614,8 @@ button {
   background-size: 2px 100%, 100% var(--zeile);
   background-position: var(--rand-breite) 0, 0 calc(var(--oben) - 5px);
 }
+.papier { position: absolute; inset: 0 0 calc(var(--zeile) * -1); width: 100%; max-width: 760px; margin: 0 auto; }
+.screen { position: relative; }
 /* Spalte links vom roten Strich */
 .rand {
   position: absolute;
@@ -2668,9 +2665,9 @@ button {
 
 /* Auswahl: mit dem Stift unterstrichen */
 .segmented { position: relative; display: flex; gap: 20px; }
-.segmented button { position: relative; z-index: 1; min-height: 48px; padding-top: 20px; line-height: 28px; color: var(--label-2); font-size: var(--text-callout); font-weight: 400; white-space: nowrap; }
+.segmented button { position: relative; z-index: 1; min-height: 48px; padding-top: 20px; line-height: 28px; color: var(--label-2); font-size: var(--text-callout); font-weight: 500; white-space: nowrap; }
 .segmented button::before { content: ""; position: absolute; inset: 0 -10px; }
-.segmented button[aria-pressed="true"], .segmented button[aria-selected="true"] { color: var(--label); font-weight: 700; }
+.segmented button[aria-pressed="true"], .segmented button[aria-selected="true"] { color: var(--label); }
 .segmented-indicator { position: absolute; top: 0; left: 0; height: 100%; pointer-events: none; }
 .segmented-indicator::after, .tabbar-indicator::after { content: ""; position: absolute; left: -2px; right: -3px; bottom: 2px; height: 4px; border-radius: 60% 40% 70% 30%; background: var(--label); transform: rotate(-0.7deg); }
 .segmented--compact { gap: 16px; }
@@ -2923,7 +2920,9 @@ button {
 #entry-qty, .receipt-mini-field .field, .receipt-item-cats .field, .receipt-final-input { font-size: 1rem; }
 .settings-dual-btn { padding: 0 6px; font-size: var(--text-subhead); }
 @media (min-width: 900px) {
-  .screen { --oben: 24px; max-width: 1120px; padding-right: 32px; padding-bottom: 32px; }
+  .main-pane { --oben: 24px; }
+  .screen, .papier { max-width: 1120px; }
+  .view.active { padding-right: 32px; padding-bottom: 32px; }
   .btn-settings { display: none; }
 }
 
@@ -2950,10 +2949,21 @@ button {
 .segmented-indicator::after { left: -6px; right: -6px; bottom: 2px; }
 .tabbar-indicator::after { left: 4%; right: 4%; bottom: 0; height: 21px; }
 .budget-fill, .budget-fill.warn { background: var(--tag); border: 1.5px solid var(--label); }
-.budget-fill[style*="width: 0.0%"] { border: 0; }
+.budget-fill[style*="width: 0%"] { border: 0; }
 .btn-instant-rebuy { background: var(--tag); color: #1b2a52; }
-/* Oben deckt Papier die Uhrzeit-Zeile ab (gegen den iPhone-Schleier), darunter eine gelbe Kante */
-.status-cover { box-sizing: content-box; background: var(--bg); border-bottom: 4px solid var(--tag); height: var(--safe-top); }
+/*
+ * Oben deckt Papier die Uhrzeit-Zeile ab. In Apps vom Homebildschirm legt das iPhone dort eine
+ * Unschärfe über alles, sie reicht 35px unter die Uhrzeit-Zeile (gemessen). Bis dahin bleibt es leer,
+ * erst darunter kommt die gelbe Kante.
+ */
+.status-cover { box-sizing: content-box; background: var(--bg); border-bottom: 3px solid var(--tag); height: calc(var(--safe-top) + var(--schleier, 0px)); }
+:root[data-platform="ios"][data-homescreen] .status-cover { --schleier: 37px; }
+:root[data-platform="ios"][data-homescreen] .main-pane { --oben: calc(var(--safe-top) + 36px); }
+/* Marker liegt über dem Papier, aber unter dem Wort */
+.segmented, .tabbar { isolation: isolate; }
+.segmented-indicator, .tabbar-indicator { z-index: 0; }
+.tabbar .tab { position: relative; z-index: 1; }
+.cat-accordion + .cat-accordion { margin-top: 28px; }
 :root[data-theme="dark"] :is(.segmented-indicator, .tabbar-indicator)::after { opacity: 0.45; }
 @media (prefers-color-scheme: dark) { :root[data-theme="system"] :is(.segmented-indicator, .tabbar-indicator)::after { opacity: 0.45; } }
 .product-db-name { line-height: 1.4; padding-bottom: 2px; }
@@ -2966,3 +2976,85 @@ button {
   .search-field { padding-left: 8px; }
   .btn-filter-toggle { padding: 0 10px; }
 }
+
+/* Artikel eintragen: Geschäft und Menge oben, Kategorie und Datum darunter im Klartext */
+.store-control-group { flex: 1 1 170px; min-width: 0; }
+.pill-toggle-btn, .fav-star-btn, .picker-star-btn { min-height: 44px; border-radius: var(--radius-md); }
+.fav-star-btn, .picker-star-btn { width: 44px; height: 44px; }
+.qty-stepper { grid-template-columns: 44px 44px 44px; height: 44px; border-radius: var(--radius-md); }
+.qty-input { height: 100%; }
+#btn-toggle-more { flex: 1 1 140px; min-width: 0; }
+.more-summary-inner { display: block; overflow: hidden; text-overflow: ellipsis; }
+.picker-drawer, .more-options-drawer { padding: 12px; background: var(--fill-2); }
+.more-options-drawer .field, .picker-search-wrap, .inline-cat-creator .field, .inline-cat-creator input { min-height: 44px; border: 1px solid var(--separator); background-color: var(--bg); }
+.picker-list { background: var(--bg); }
+.more-options-grid, .more-options-drawer .field-group { min-width: 0; }
+.inline-cat-creator { padding: 0; border: 0; background: none; }
+.inline-cat-toggle { min-height: 44px; margin-top: 0; }
+.btn-remove-photo, .btn-inline-chip { min-height: 44px; }
+
+/* Einstellungen */
+.settings-head { margin-bottom: 20px; }
+.settings-block--tight { gap: 10px; }
+.settings-pill-btn, .fav-store-chip, .inline-help-link, .auto-cats-summary, .cat-chip { min-height: 44px; }
+.fav-store-add-row input { min-height: 44px; }
+.segmented button::before { inset: 0 -12px; }
+.cat-color-row { gap: 18px; padding: 9px 4px; }
+.legal-stand { color: var(--label-2) !important; }
+
+/* Produkte */
+.quick-qty-step { width: 44px; height: 44px; }
+.quick-qty-stepper { gap: 0; padding: 0; border-radius: var(--radius-md); }
+.quick-qty-confirm { min-height: 44px; padding: 0 6px; font-size: var(--text-subhead); }
+.pack-pick-item, .pack-pick-item.is-selected { padding: 8px 0; border: 0; border-bottom: 1px solid var(--separator); border-radius: 0; background: none; }
+.pack-builder-list { gap: 0; }
+.pack-pick-item input[type="checkbox"], .receipt-item-card input[type="checkbox"] { accent-color: var(--tag); }
+.pack-pick-name { white-space: normal; }
+@media (max-width: 350px) {
+  .tab, .sheet-subtitle { font-size: 0.75rem; }
+  .tab { letter-spacing: -0.02em; }
+  .pack-builder-bulk-bar { flex-wrap: wrap; gap: 0 8px; }
+}
+.cat-color-dot::before { inset: -11px; }
+.search-field input, .picker-search-wrap input { min-height: 44px; }
+.sheet-nav .btn { min-width: 44px; }
+.more-options-drawer { display: flex; flex-direction: column; gap: 10px; }
+.entry-subcat-field, .btn-remove-photo { margin-top: 0; }
+
+/* Kassenbon prüfen: ein einziges Scrollen, Summe und Speichern bleiben unten stehen */
+.sheet-receipt { padding-bottom: 0; }
+.receipt-items-list { max-height: none; overflow: visible; padding: 0; }
+.receipt-review-footer { padding: 12px 0 calc(16px + var(--safe-bottom)); margin-top: 0; border-top: 2px solid var(--label); }
+.receipt-item-details { padding-left: 32px; }
+.receipt-check-wrap { width: 44px; }
+.receipt-item-details .field, .receipt-meta-grid .field { min-height: 44px; }
+.receipt-item-title { white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
+.receipt-list-toolbar { flex-wrap: nowrap; }
+.receipt-list-actions { flex: 1; justify-content: space-between; }
+.receipt-list-actions .inline-help-link, .receipt-review-top .inline-help-link { padding: 0; }
+
+.toast-action { position: relative; min-height: 32px; }
+.toast-action::before { content: ""; position: absolute; inset: -8px; }
+#btn-modal-copy-diag { min-height: 44px; }
+.haken { top: 26px; bottom: auto; }
+.ohne-budget .budget-track, .ohne-budget .budget-row--sub { display: none; }
+#form-budget { gap: 12px; }
+#form-budget .sheet-desc { margin-bottom: 4px; }
+
+/* Preisverlauf, Grundpreis und eigene Geschäfte */
+.grundpreis { margin-top: 8px; font-size: var(--text-subhead); color: var(--label-2); font-variant-numeric: tabular-nums; }
+.verlauf { margin-top: 20px; }
+.verlauf h3 { margin: 0 0 4px; }
+.verlauf-zeile { display: flex; align-items: center; gap: 12px; min-height: 36px; border-bottom: 1px solid var(--separator); font-size: var(--text-callout); font-variant-numeric: tabular-nums; }
+.verlauf-zeile > :first-child { min-width: 72px; color: var(--label-2); }
+.verlauf-laden { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.verlauf-hinweis { margin: 6px 0 0; font-size: var(--text-footnote); color: var(--label-2); }
+.chip-weg { min-width: 44px; min-height: 44px; margin: -4px 0 -4px -8px; font-size: 1.25rem; color: var(--label-2); }
+
+#btn-export-csv { align-self: flex-start; min-height: 44px; }
+#form-entry .form-actions { position: sticky; bottom: 0; z-index: 3; padding: 12px 0 calc(12px + var(--safe-bottom)); background: var(--bg-cell); }
+@media (max-width: 380px) { .rechnung-summe .lange-summe { font-size: 1.5rem; } }
+.sheet:has(#form-entry) { padding-bottom: 0; }
+.grundpreis { margin-top: 0; }
+#btn-quick-manual, #btn-header-scan { min-height: 44px; }
+@media (max-width: 360px) { .sheet-nav-title { font-size: 0.9375rem; } }

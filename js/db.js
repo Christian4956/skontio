@@ -16,7 +16,7 @@ import {
   mergeCustomCategories,
   mergeCustomSubcategories,
   resolveCategoryHierarchy
-} from './categories.js?v=45';
+} from './categories.js?v=47';
 
 const KEYS = {
   ENTRIES: 'sparscan_entries_v1',
@@ -89,7 +89,7 @@ function writeJSON(key, value) {
     localStorage.setItem(key, JSON.stringify(value));
   } catch (err) {
     if (err?.name === 'QuotaExceededError' || err?.code === 22) {
-      throw new Error('Gerätespeicher voll – bitte erstelle ein Backup oder entferne alte Produktfotos.');
+      throw new Error('Gerätespeicher voll – sichere deine Daten und entferne alte Produktfotos.');
     }
     throw err;
   }
@@ -222,6 +222,11 @@ export function addCustomStore(rawName) {
 export function deleteCustomStore(id) {
   const list = getCustomStores().filter((s) => s.id !== id);
   writeJSON(KEYS.CUSTOM_STORES, list);
+}
+
+export function restoreCustomStore(store) {
+  if (getStoreById(store.id)) return;
+  writeJSON(KEYS.CUSTOM_STORES, [store, ...getCustomStores()]);
 }
 
 // --- Saved Product Catalog (Barcode -> Foto, Kategorie, Unterkategorie, ★ Favorit-Geschäft & Preise pro Geschäft) ---
@@ -385,7 +390,7 @@ export function saveEntry(entry, { setAsFavorite = false } = {}) {
     id: entry.id || generateId(),
     categoryId,
     subcategoryId,
-    createdAt: entry.createdAt || Date.now(),
+    createdAt: entry.createdAt || entries[idx]?.createdAt || Date.now(),
     updatedAt: Date.now()
   };
 
@@ -868,7 +873,7 @@ export function importBackupJSON(rawText) {
     const incoming = data.settings;
     const safePatch = {};
 
-    if (typeof incoming.monthlyBudget === 'number' && Number.isFinite(incoming.monthlyBudget) && incoming.monthlyBudget > 0) {
+    if (typeof incoming.monthlyBudget === 'number' && Number.isFinite(incoming.monthlyBudget) && incoming.monthlyBudget >= 0) {
       safePatch.monthlyBudget = Math.round(incoming.monthlyBudget * 100) / 100;
     }
     if (VALID_APPEARANCES.has(incoming.appearance)) {

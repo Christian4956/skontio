@@ -1024,29 +1024,6 @@ export async function closeModalToOrigin(modalEl, settingLevel = 'strong') {
 }
 
 /**
- * Richtungsabhängige Ansichts- oder Datums-Transition (links / rechts).
- */
-export function directionalSlide(el, direction = 1, settingLevel = 'strong') {
-  const level = resolveMotionLevel(settingLevel);
-  if (level === 'off' || !el) return;
-
-  const isStrong = level === 'strong';
-  const offset = (isStrong ? 20 : 12) * (direction >= 0 ? 1 : -1);
-
-  el.animate(
-    [
-      { opacity: 0, transform: `translate3d(${offset}px, 0, 0)` },
-      { opacity: 1, transform: 'translate3d(0, 0, 0)' }
-    ],
-    {
-      duration: isStrong ? 520 : 340,
-      easing: 'cubic-bezier(0.25, 0.9, 0.3, 1)',
-      fill: 'backwards'
-    }
-  );
-}
-
-/**
  * Sanfter, ruhiger Text-Wechsel für die Datumsanzeige (Tag / Woche / Monat & < / >).
  * Alter Text gleitet weich aus, neuer Text gleitet ruhig ein – ohne dass Pfeile springen.
  */
@@ -1292,67 +1269,5 @@ export function animateStretchBubble(
       }
     )
   );
-}
-
-/**
- * Animiert das jeweilige Navigations-Icon ruhig & flüssig beim Aktivieren
- * (Balken wachsen, Preisschild neigt sich weich, Zahnrad dreht sich glatt).
- */
-export function animateNavIcon(navBtn, tabKey, settingLevel = 'normal') {
-  const level = resolveMotionLevel(settingLevel);
-  if (level === 'off' || !navBtn) return;
-  const svg = navBtn.querySelector('svg');
-  if (!svg) return;
-
-  if (tabKey === 'dashboard') {
-    const bars = svg.querySelectorAll('rect');
-    bars.forEach((bar, i) => {
-      bar.style.transformBox = 'fill-box';
-      bar.style.transformOrigin = 'center bottom';
-      bar.animate(
-        [
-          { transform: 'scaleY(0.5)' },
-          { transform: 'scaleY(1.05)', offset: 0.62 },
-          { transform: 'scaleY(1)' }
-        ],
-        {
-          duration: 600,
-          delay: i * 85,
-          easing: 'cubic-bezier(0.25, 0.9, 0.3, 1)'
-        }
-      );
-    });
-    return;
-  }
-
-  if (tabKey === 'products') {
-    svg.animate(
-      [
-        { transform: 'rotate(0deg) scale(1)' },
-        { transform: 'rotate(-8deg) scale(1.06)', offset: 0.4 },
-        { transform: 'rotate(3deg) scale(1.02)', offset: 0.72 },
-        { transform: 'rotate(0deg) scale(1)' }
-      ],
-      {
-        duration: 640,
-        easing: 'cubic-bezier(0.25, 0.9, 0.3, 1)'
-      }
-    );
-    return;
-  }
-
-  if (tabKey === 'settings') {
-    svg.animate(
-      [
-        { transform: 'rotate(0deg) scale(1)' },
-        { transform: 'rotate(92deg) scale(1.04)', offset: 0.72 },
-        { transform: 'rotate(90deg) scale(1)' }
-      ],
-      {
-        duration: 640,
-        easing: 'cubic-bezier(0.25, 0.9, 0.3, 1)'
-      }
-    );
-  }
 }
 

@@ -1,5 +1,5 @@
-import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=45';
-import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=45';
+import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=47';
+import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=47';
 import {
   CATEGORIES,
   CUSTOM_CATEGORY_COLORS,
@@ -14,7 +14,7 @@ import {
   resolveCategoryHierarchy,
   restoreCustomCategory,
   restoreCustomSubcategory
-} from './categories.js?v=45';
+} from './categories.js?v=47';
 import {
   calcFromFinalPrice,
   calcFromPercent,
@@ -24,7 +24,7 @@ import {
   parseDecimal,
   roundMoney,
   roundPercent
-} from './calculator.js?v=45';
+} from './calculator.js?v=47';
 import {
   addCustomStore,
   clearAllEntries,
@@ -45,29 +45,32 @@ import {
   importStorePackJSON,
   learnReceiptAlias,
   restoreEntry,
+  getShoppingList,
+  saveShoppingList,
+  deleteCustomStore,
+  restoreCustomStore,
   restoreProduct,
   saveEntry,
   saveSettings,
   toggleFavoriteStore,
   upsertProduct
-} from './db.js?v=45';
-import { renderIcon } from './icons.js?v=45';
-import { initShopping, tickOffPurchased } from './shopping.js?v=45';
+} from './db.js?v=47';
+import { renderIcon } from './icons.js?v=47';
+import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=47';
+import { initShopping, tickOffPurchased } from './shopping.js?v=47';
 import {
-  animateNavIcon,
   animateStretchBubble,
   closeModalToOrigin,
-  directionalSlide,
   enableSheetSwipeDismiss,
   openModalWithOrigin,
   pulsePop,
   resolveMotionLevel,
   swapDateLabel
-} from './motion.js?v=45';
-import { lookupBarcode } from './openfoodfacts.js?v=45';
-import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=45';
-import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=45';
-import { isReadableReceipt } from './recognize.js?v=45';
+} from './motion.js?v=47';
+import { lookupBarcode } from './openfoodfacts.js?v=47';
+import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=47';
+import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=47';
+import { isReadableReceipt } from './recognize.js?v=47';
 import {
   computeReceiptReviewSummary,
   computeSummary,
@@ -85,7 +88,7 @@ import {
   renderReceiptReviewList,
   renderStorePickerList,
   toISODate
-} from './ui.js?v=45';
+} from './ui.js?v=47';
 
 // --- App State ---
 const state = {
@@ -311,6 +314,13 @@ const els = {
   // Budget Modal
   modalBudget: document.getElementById('modal-budget'),
   formBudget: document.getElementById('form-budget'),
+  statCompare: document.getElementById('stat-compare'),
+  priceHistory: document.getElementById('price-history'),
+  unitPriceHint: document.getElementById('unit-price-hint'),
+  nameSuggestions: document.getElementById('name-suggestions'),
+  btnExportCsv: document.getElementById('btn-export-csv'),
+  backupNote: document.getElementById('backup-note'),
+  btnBudgetOff: document.getElementById('btn-budget-off'),
   inputBudgetAmount: document.getElementById('input-budget-amount'),
 
   // Receipt Scanner Modal
@@ -323,7 +333,6 @@ const els = {
   receiptStore: document.getElementById('receipt-store'),
   receiptDate: document.getElementById('receipt-date'),
   receiptTotalNotice: document.getElementById('receipt-total-notice'),
-  receiptItemsCount: document.getElementById('receipt-items-count'),
   btnReceiptToggleAll: document.getElementById('btn-receipt-toggle-all'),
   btnReceiptAddItem: document.getElementById('btn-receipt-add-item'),
   receiptItemsList: document.getElementById('receipt-items-list'),
@@ -465,6 +474,7 @@ function showToast(message, { actionLabel = '', onAction = null, duration = 2600
 
 // --- Origin-Morph Modal Helpers ---
 function openModal(modalEl, triggerEl = null) {
+  els.toast.classList.add('hidden');
   openModalWithOrigin(modalEl, triggerEl, getMotionSetting());
 }
 
@@ -509,6 +519,7 @@ function renderDashboard({ animate = false, labelTransition = null } = {}) {
   const isCurrent = isSamePeriod(state.anchorDate, new Date(), state.period);
   els.dateTodayBtn.classList.toggle('hidden', isCurrent);
 
+  els.statSpent.classList.toggle('lange-summe', summary.spent >= 1000);
   animateEuroValue(els.statSpent, state.displayedSpent, summary.spent);
   animateEuroValue(els.statSaved, state.displayedSaved, summary.saved);
   state.displayedSpent = summary.spent;
@@ -517,6 +528,10 @@ function renderDashboard({ animate = false, labelTransition = null } = {}) {
   els.statItemsCount.textContent = summary.totalPieces === 1
     ? '1 Artikel'
     : `${summary.totalPieces} Artikel`;
+
+  const comparison = state.period === 'month' ? compareWithLastMonth(allEntries, state.anchorDate) : '';
+  els.statCompare.textContent = comparison;
+  els.statCompare.classList.toggle('hidden', !comparison);
 
   if (summary.saved > 0) {
     els.statRegularNote.classList.remove('hidden');
@@ -527,8 +542,10 @@ function renderDashboard({ animate = false, labelTransition = null } = {}) {
 
   const monthEntries = filterEntriesByPeriod(allEntries, state.anchorDate, 'month');
   const monthSummary = computeSummary(monthEntries);
-  const budget = Math.max(1, Number(settings.monthlyBudget) || 350);
-  const ratio = (monthSummary.spent / budget) * 100;
+  const budget = Number(settings.monthlyBudget) || 0;
+  els.btnEditBudget.classList.toggle('ohne-budget', !budget);
+  els.btnEditBudget.querySelector('.budget-edit').textContent = budget ? 'Ändern' : 'Festlegen';
+  const ratio = budget ? (monthSummary.spent / budget) * 100 : 0;
   const clampedWidth = Math.min(100, Math.max(0, ratio));
   const remaining = roundMoney(budget - monthSummary.spent);
   const monthName = new Intl.DateTimeFormat('de-DE', { month: 'long' }).format(state.anchorDate);
@@ -566,17 +583,9 @@ function renderDashboard({ animate = false, labelTransition = null } = {}) {
 
 }
 
+/** Sagt nur dann „Automatisch gewählt“, wenn Skontio die Kategorie wirklich selbst gesetzt hat. */
 function updateCategoryOriginBadge(catId) {
-  if (!els.autoCatBadge) return;
-  const cat = getCategory(catId);
-  els.autoCatBadge.classList.remove('hidden');
-  if (cat.custom) {
-    els.autoCatBadge.textContent = 'Eigene';
-    els.autoCatBadge.classList.add('auto-badge--custom');
-  } else {
-    els.autoCatBadge.textContent = 'Automatisch';
-    els.autoCatBadge.classList.remove('auto-badge--custom');
-  }
+  els.autoCatBadge?.classList.toggle('hidden', state.userPickedCategory || catId === 'sonstiges');
 }
 
 function renderColorPickerDots(container, selectedColor) {
@@ -729,15 +738,38 @@ function renderSettingsFavoriteStores() {
       >
         ${renderIcon(s.isFavorite ? 'starFilled' : 'star', { size: 13 })}
         <span>${escapeHtml(s.name)}</span>
-      </button>
+      </button>${s.custom ? `<button type="button" class="chip-weg" data-delete-store="${escapeHtml(s.id)}" aria-label="${escapeHtml(s.name)} löschen">×</button>` : ''}
     `)
     .join('');
+}
+
+function renderBackupNote() {
+  const last = getSettings().lastBackupAt;
+  els.backupNote.textContent = last
+    ? `Zuletzt gesichert am ${new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long' }).format(new Date(last))}.`
+    : 'Noch nie gesichert.';
+}
+
+/** Erinnert höchstens alle zwei Wochen, wenn etwas zu verlieren wäre. */
+function remindBackup(exportBackup) {
+  const DAY = 86400000;
+  const { lastBackupAt = 0, backupRemindedAt = 0 } = getSettings();
+  const now = Date.now();
+  if (now - lastBackupAt < 30 * DAY || now - backupRemindedAt < 14 * DAY) return;
+  const entries = getEntries();
+  if (entries.length < 15 || !entries.some((e) => now - (e.createdAt || now) > 14 * DAY)) return;
+  setTimeout(() => {
+    if (document.querySelector('.modal-overlay:not(.hidden)')) return;
+    saveSettings({ backupRemindedAt: now });
+    showToast('Deine Daten sind nur auf diesem Gerät', { actionLabel: 'Sichern', onAction: exportBackup, duration: 9000 });
+  }, 4000);
 }
 
 function renderSettingsTab() {
   const settings = getSettings();
   applyPreferences(settings);
   renderSettingsFavoriteStores();
+  renderBackupNote();
   refreshCategoryControls();
 }
 
@@ -820,15 +852,11 @@ function setThumb(imageUrl, categoryId, subcategoryId = '') {
 
 function updateMoreSummaryPill() {
   const { main, sub } = resolveCategoryHierarchy(els.entryCategory.value, els.entrySubcategory?.value || '');
-  const visual = sub || main;
-  const iconHtml = renderIcon(visual.icon, { size: 15 });
-  if (els.entryMode.value === 'product') {
-    const shortCat = visual.label.split(',')[0].split('&')[0].trim();
-    els.moreSummaryText.innerHTML = `${iconHtml}<span>${escapeHtml(shortCat)}</span>`;
-  } else {
-    const dateLabel = formatShortEntryDate(els.entryDate.value || toISODate(new Date()));
-    els.moreSummaryText.innerHTML = `${iconHtml}<span>${escapeHtml(dateLabel)}</span>`;
+  const parts = [(sub || main).label];
+  if (els.entryMode.value !== 'product') {
+    parts.push(formatShortEntryDate(els.entryDate.value || toISODate(new Date())).replace(/^(Heute|Gestern)$/, (word) => word.toLowerCase()));
   }
+  els.moreSummaryText.textContent = parts.join(', ');
 }
 
 function renderLiveCalculatorBanner(calc, { pulse = false } = {}) {
@@ -892,7 +920,41 @@ function recalculate({ source, pulse = false }) {
   }
 }
 
+/**
+ * Vom Bon kommen Zeilen wie „3 Stück für 1,00 €“. Aus dem gerundeten Stückpreis lässt sich das nicht
+ * zurückrechnen, darum bleiben die Summen stehen, solange niemand Preis oder Menge ändert.
+ */
+function pickTotals({ totalNormalPrice, totalFinalPrice, totalSavings, discountPercent, unitNormalPrice, unitFinalPrice, quantity }) {
+  return { totalNormalPrice, totalFinalPrice, totalSavings, discountPercent, unitNormalPrice, unitFinalPrice, quantity };
+}
+
+function priceFields() {
+  return [els.entryNormalPrice, els.entryDiscountPct, els.entryFinalPrice, els.entryQty].map((el) => el.value).join('|');
+}
+
 // --- Open Sheet (Purchase Entry OR Direct Product Edit) with Origin-Morph ---
+const storeNameOf = (id) => (id ? getStoreById(id)?.name || '' : '');
+
+/** Grundpreis und frühere Preise zum Artikel im offenen Fenster. */
+function updatePriceInfo() {
+  const name = els.entryName.value;
+  const final = els.entryMode.value === 'product' ? null : parseDecimal(els.entryFinalPrice.value);
+  const perUnit = unitPrice(name, final > 0 ? final : parseDecimal(els.entryNormalPrice.value));
+  els.unitPriceHint.textContent = perUnit;
+  els.unitPriceHint.classList.toggle('hidden', !perUnit);
+  const html = priceHistoryHtml(
+    pastPurchases(getEntries(), { barcode: els.entryBarcode.value, name, exceptId: els.entryId.value }),
+    storeNameOf
+  );
+  if (els.priceHistory.innerHTML !== html) els.priceHistory.innerHTML = html;
+  els.priceHistory.classList.toggle('hidden', !html);
+}
+
+function fillNameSuggestions(enabled) {
+  const names = enabled ? [...new Set([...getEntries(), ...getProductsList()].map((e) => e.name).filter(Boolean))].slice(0, 200) : [];
+  els.nameSuggestions.innerHTML = names.map((n) => `<option value="${escapeHtml(n)}"></option>`).join('');
+}
+
 function openEntryForm({
   mode = 'purchase',
   id = '',
@@ -920,6 +982,7 @@ function openEntryForm({
   }
 
   const isProductMode = mode === 'product';
+  const original = id ? getEntryById(id) : null;
   const resolvedCat = resolveCategoryHierarchy(categoryId, subcategoryId);
 
   els.entryMode.value = mode;
@@ -990,7 +1053,7 @@ function openEntryForm({
       els.entryDiscountPct.value = formatPercent(discountPercent || 0);
       state.calcLastEdited = 'final';
       const calc = calcFromFinalPrice(unitNormalPrice ?? unitFinalPrice, unitFinalPrice, quantity || 1);
-      renderLiveCalculatorBanner(calc);
+      renderLiveCalculatorBanner(original ? { ...calc, ...pickTotals(original) } : calc);
     } else {
       els.entryDiscountPct.value = '';
       state.calcLastEdited = 'percent';
@@ -998,9 +1061,14 @@ function openEntryForm({
     }
   }
 
-  els.entryDate.value = date || toISODate(state.anchorDate);
+  els.entryDate.value = date || toISODate(new Date());
   updateStoreUI();
   updateMoreSummaryPill();
+
+  updatePriceInfo();
+  fillNameSuggestions(!barcode && !id);
+
+  state.originalPrices = original ? { fields: priceFields(), totals: pickTotals(original) } : null;
 
   els.btnDeleteEntry.classList.toggle('hidden', !(id || isProductMode));
   els.btnSaveEntry.textContent = 'Speichern';
@@ -1012,6 +1080,7 @@ function openEntryForm({
   if (!loading) {
     setTimeout(() => {
       if (els.modalEntry.classList.contains('hidden') || els.modalEntry.dataset.closing === 'true') return;
+      if (document.activeElement?.matches('#form-entry input, #form-entry select')) return;
       if (!name) els.entryName.focus();
       else if (unitNormalPrice === null || unitNormalPrice === undefined) els.entryNormalPrice.focus();
       else if (!isProductMode) els.entryDiscountPct.focus();
@@ -1040,6 +1109,14 @@ async function handleBarcodeFound(barcode, triggerEl = null) {
     return;
   }
 
+  // Wer während der Suche schon tippt, behält seine Eingaben
+  const typed = [els.entryName, els.entryNormalPrice, els.entryDiscountPct, els.entryFinalPrice, els.entryQty]
+    .map((el) => [el, el.value]).filter(([el, value]) => value.trim() && value !== el.defaultValue);
+  const typedDate = els.entryDate.value;
+  const typedStore = els.entryStoreId.value;
+  const lastEdited = state.calcLastEdited;
+  const typing = els.formEntry.contains(document.activeElement) ? document.activeElement : null;
+
   let hint = `Barcode ${barcode}`;
   if (result.source === 'local') hint = `Gespeichertes Produkt, ${barcode}`;
   else if (result.source === 'openfoodfacts') hint = `Erkannt, ${barcode}`;
@@ -1066,6 +1143,15 @@ async function handleBarcodeFound(barcode, triggerEl = null) {
     loading: false,
     alreadyOpen: true
   });
+  els.entryDate.value = typedDate;
+  if (typedStore) selectStoreInSheet(typedStore);
+  if (typed.length) {
+    typed.forEach(([el, value]) => { el.value = value; });
+    state.calcLastEdited = lastEdited;
+    recalculate({ source: 'normal' });
+  }
+  updateMoreSummaryPill();
+  typing?.focus();
 }
 
 function openProductEditForm(barcode, triggerEl = null) {
@@ -1187,12 +1273,6 @@ function updateReceiptReviewSummary() {
   const items = state.receipt.items || [];
   const summary = computeReceiptReviewSummary(items);
 
-  if (els.receiptItemsCount) {
-    els.receiptItemsCount.textContent = items.length === 1
-      ? '1 Artikel'
-      : `${items.length} Artikel`;
-  }
-
   if (els.btnReceiptToggleAll) {
     const all = items.length > 0 && items.every((it) => it.included !== false);
     els.btnReceiptToggleAll.firstElementChild.textContent = all ? 'Alle abwählen' : 'Alle auswählen';
@@ -1220,15 +1300,15 @@ function updateReceiptReviewSummary() {
   if (els.receiptTotalNotice) {
     const notices = [];
     if (state.receipt.receiptTotal != null && summary.selectedCount > 0) {
-      const diff = Math.abs(roundMoney(summary.totalSpent - state.receipt.receiptTotal));
-      if (diff > 0.05) {
-        notices.push(`Auf dem Bon stehen ${formatEuro(state.receipt.receiptTotal)}, ausgewählt sind ${formatEuro(summary.totalSpent)}. Schau kurz, ob ein Artikel fehlt.`);
+      const diff = roundMoney(summary.totalSpent - state.receipt.depositReturn - state.receipt.receiptTotal);
+      if (Math.abs(diff) > 0.05) {
+        notices.push(`Auf dem Bon stehen ${formatEuro(state.receipt.receiptTotal)}, ausgewählt sind ${formatEuro(summary.totalSpent)}. ${diff > 0 ? 'Schau kurz, ob ein Preis falsch oder ein Artikel zu viel ist.' : 'Schau kurz, ob ein Artikel fehlt.'}`);
       }
     }
     if (state.receipt.basketDiscounts?.length) {
       const basketSum = roundMoney(state.receipt.basketDiscounts.reduce((acc, d) => acc + (d.amount || 0), 0));
       if (basketSum > 0) {
-        notices.push(`Zusätzlicher Warenkorb-Rabatt erkannt (${formatEuro(basketSum)}).`);
+        notices.push(`${formatEuro(basketSum)} Rabatt auf den ganzen Einkauf ist auf alle Artikel verteilt.`);
       }
     }
     if (notices.length) {
@@ -1289,6 +1369,7 @@ function showReceiptReview(parsed) {
   state.receipt.detectedStoreName = parsed?.storeName || '';
   state.receipt.receiptTotal = parsed?.receiptTotal ?? null;
   state.receipt.basketDiscounts = Array.isArray(parsed?.basketDiscounts) ? parsed.basketDiscounts : [];
+  state.receipt.depositReturn = parsed?.depositReturn || 0;
   state.receipt.confidence = parsed?.confidence ?? null;
 
   // Geschäft-Dropdown befüllen (inkl. neu erkanntem Geschäft als Vorschlag)
@@ -1359,6 +1440,7 @@ async function saveCheckedReceiptItems() {
 
   const date = els.receiptDate?.value || toISODate(new Date());
   const savedEntries = [];
+  const shoppingBefore = getShoppingList();
 
   for (const { item } of checked) {
     const cleanName = String(item.name || '').trim();
@@ -1366,7 +1448,8 @@ async function saveCheckedReceiptItems() {
     const rawFinal = roundMoney(Math.max(0, Number(item.totalFinalPrice ?? item.finalPrice) || 0));
     const rawNormal = roundMoney(Math.max(0, Number(item.totalNormalPrice ?? item.normalPrice) || 0));
 
-    const totalFinalPrice = rawFinal > 0 ? rawFinal : rawNormal;
+    const isFree = Number(item.totalFinalPrice ?? item.finalPrice) === 0;
+    const totalFinalPrice = rawFinal > 0 || isFree ? rawFinal : rawNormal;
     const totalNormalPrice = rawNormal > 0 ? rawNormal : totalFinalPrice;
     const totalSavings = totalNormalPrice > totalFinalPrice
       ? roundMoney(totalNormalPrice - totalFinalPrice)
@@ -1413,10 +1496,7 @@ async function saveCheckedReceiptItems() {
   }
 
   // Zeitraum auf das Bon-Datum setzen, falls außerhalb des aktuellen Zeitraums
-  const receiptDateObj = parseISODate(date);
-  if (!isSamePeriod(receiptDateObj, state.anchorDate, state.period)) {
-    state.anchorDate = receiptDateObj;
-  }
+  showPeriodOf(date);
 
   await closeModal(els.modalReceipt);
 
@@ -1427,13 +1507,14 @@ async function saveCheckedReceiptItems() {
   }
 
   const totalSaved = roundMoney(savedEntries.reduce((acc, e) => acc + (e.totalSavings || 0), 0));
-  const countLabel = savedEntries.length === 1 ? '1 Artikel' : `${savedEntries.length} Artikel`;
+  const countLabel = `${savedEntries.reduce((acc, e) => acc + e.quantity, 0)} Artikel`;
   const savingsSuffix = totalSaved > 0.004 ? `, ${formatEuro(totalSaved)} gespart` : '';
 
   showToast(`${countLabel} gespeichert${savingsSuffix}`, {
     actionLabel: 'Rückgängig',
     onAction: () => {
       savedEntries.forEach((e) => deleteEntry(e.id));
+      saveShoppingList(shoppingBefore);
       renderAll({ animate: false });
       showToast('Bon-Einträge rückgängig gemacht');
     }
@@ -1464,9 +1545,9 @@ async function copyDiagnosticsToClipboard() {
   const text = buildDiagnosticSummary();
   try {
     await navigator.clipboard.writeText(text);
-    showToast('Technik-Infos kopiert – einfach im Formular einfügen');
+    showToast('Fehlerbericht kopiert');
   } catch {
-    window.prompt('Technik-Infos kopieren:', text);
+    window.prompt('Fehlerbericht kopieren:', text);
   }
 }
 
@@ -1556,7 +1637,8 @@ function maybeTriggerPeriodicSupportPopup({ reason = 'launch' } = {}) {
 // --- Budget Modal (Origin-Morph from clicked Budget Button/Row!) ---
 function openBudgetModal(triggerEl = null) {
   const settings = getSettings();
-  els.inputBudgetAmount.value = formatInputMoney(settings.monthlyBudget);
+  els.inputBudgetAmount.value = settings.monthlyBudget ? formatInputMoney(settings.monthlyBudget) : '';
+  els.btnBudgetOff.classList.toggle('hidden', !settings.monthlyBudget);
   openModal(els.modalBudget, triggerEl);
   setTimeout(() => {
     if (els.modalBudget.classList.contains('hidden') || els.modalBudget.dataset.closing === 'true') return;
@@ -1566,6 +1648,12 @@ function openBudgetModal(triggerEl = null) {
 }
 
 // --- Date Navigation ---
+/** Blättert zum Datum, damit ein gespeicherter Eintrag auch zu sehen ist. */
+function showPeriodOf(iso) {
+  const date = parseISODate(iso);
+  if (!isSamePeriod(date, state.anchorDate, state.period)) state.anchorDate = date;
+}
+
 function shiftAnchorDate(delta) {
   const d = new Date(state.anchorDate.getFullYear(), state.anchorDate.getMonth(), state.anchorDate.getDate());
   if (state.period === 'day') d.setDate(d.getDate() + delta);
@@ -1579,7 +1667,6 @@ function shiftAnchorDate(delta) {
     animate: false,
     labelTransition: { axis: 'x', direction: delta }
   });
-  directionalSlide(els.breakdownContainer, delta, getMotionSetting());
 }
 
 async function downloadFile(content, filename, mime) {
@@ -1639,8 +1726,6 @@ function syncStretchIndicators() {
 function setActiveTab(target) {
   if (state.tab === target) return;
   const prevTab = state.tab;
-  const tabOrder = { dashboard: 0, shopping: 1, products: 2, settings: 3 };
-  const dir = (tabOrder[target] ?? 0) >= (tabOrder[prevTab] ?? 0) ? 1 : -1;
   const motion = getMotionSetting();
 
   // Vorherige & neue Nav-Buttons für elastische Stretch-Bubble sichern
@@ -1670,7 +1755,6 @@ function setActiveTab(target) {
     n.classList.toggle('active', active);
     if (active) {
       n.setAttribute('aria-current', 'page');
-      animateNavIcon(n, target, motion);
     } else {
       n.removeAttribute('aria-current');
     }
@@ -1679,6 +1763,7 @@ function setActiveTab(target) {
   Object.entries(els.views).forEach(([key, section]) => {
     section.classList.toggle('active', key === target);
   });
+  document.getElementById('app-main').scrollTop = 0;
 
   if (els.toolbarTitle) {
     els.toolbarTitle.textContent = titleMap[target] || 'Übersicht';
@@ -1686,8 +1771,6 @@ function setActiveTab(target) {
 
   renderAll();
   requestAnimationFrame(() => syncSegmentedIndicators());
-
-  directionalSlide(els.views[target], dir, motion);
 }
 
 function setActivePeriod(period) {
@@ -1726,7 +1809,6 @@ function setBreakdownMode(mode) {
   if (state.breakdownMode === next) return;
   const prev = state.breakdownMode;
   const idxMap = { category: 0, store: 1 };
-  const dir = idxMap[next] >= idxMap[prev] ? 1 : -1;
   const motion = getMotionSetting();
 
   const prevBtn = els.breakdownViewSegmented?.querySelector(`[data-breakdown-mode="${prev}"]`);
@@ -1748,7 +1830,6 @@ function setBreakdownMode(mode) {
   });
 
   renderDashboard({ animate: true });
-  directionalSlide(els.breakdownContainer, dir, motion);
 }
 
 // --- Event Wiring ---
@@ -1876,6 +1957,23 @@ function initEvents() {
 
   // Lieblings-Geschäfte in Einstellungen an- und abwählen + neues Geschäft anlegen
   els.settingsFavStores?.addEventListener('click', (e) => {
+    const del = e.target.closest('[data-delete-store]');
+    if (del) {
+      const store = getStoreById(del.dataset.deleteStore);
+      const wasFavorite = store.isFavorite;
+      if (wasFavorite) toggleFavoriteStore(store.id);
+      deleteCustomStore(store.id);
+      renderAll();
+      showToast(`„${store.name}“ gelöscht`, {
+        actionLabel: 'Rückgängig',
+        onAction: () => {
+          restoreCustomStore({ id: store.id, name: store.name, custom: true });
+          if (wasFavorite) toggleFavoriteStore(store.id);
+          renderAll();
+        }
+      });
+      return;
+    }
     const btn = e.target.closest('[data-toggle-fav-store]');
     if (!btn) return;
     const storeId = btn.dataset.toggleFavStore;
@@ -2565,6 +2663,8 @@ function initEvents() {
   els.entryQty.addEventListener('input', () => recalculate({ source: 'qty' }));
 
   // Bidirectional Calculator
+  [els.entryName, els.entryNormalPrice, els.entryDiscountPct, els.entryFinalPrice]
+    .forEach((field) => field.addEventListener('input', () => queueMicrotask(updatePriceInfo)));
   els.entryNormalPrice.addEventListener('input', () => {
     recalculate({ source: 'normal' });
     els.savedPriceHint.classList.add('hidden');
@@ -2627,9 +2727,11 @@ function initEvents() {
 
     const finalValInput = parseDecimal(els.entryFinalPrice.value);
     const qty = Math.max(1, Math.min(99, parseInt(els.entryQty.value, 10) || 1));
-    const calc = state.calcLastEdited === 'final' && finalValInput !== null
-      ? calcFromFinalPrice(normalVal, finalValInput, qty)
-      : calcFromPercent(normalVal, parseDecimal(els.entryDiscountPct.value) ?? 0, qty);
+    const calc = state.originalPrices?.fields === priceFields()
+      ? state.originalPrices.totals
+      : state.calcLastEdited === 'final' && finalValInput !== null
+        ? calcFromFinalPrice(normalVal, finalValInput, qty)
+        : calcFromPercent(normalVal, parseDecimal(els.entryDiscountPct.value) ?? 0, qty);
 
     const isEdit = Boolean(els.entryId.value);
     const saved = saveEntry({
@@ -2654,6 +2756,7 @@ function initEvents() {
     state.openCategories.add(saved.categoryId);
     state.openCategories.add(saved.storeId ? `store:${saved.storeId}` : 'store:__none__');
     await closeModal(els.modalEntry);
+    showPeriodOf(saved.date);
     renderAll({ animate: true });
 
     if (saved.totalSavings > 0) {
@@ -2661,7 +2764,7 @@ function initEvents() {
         ? 'Änderungen gespeichert'
         : `Gespeichert, ${formatEuro(saved.totalSavings)} gespart`);
     } else {
-      showToast(isEdit ? 'Änderungen gespeichert' : 'Ausgabe gesichert');
+      showToast(isEdit ? 'Änderungen gespeichert' : 'Gespeichert');
     }
 
     if (!isEdit) {
@@ -2721,6 +2824,20 @@ function initEvents() {
     renderAll();
     pulsePop(els.btnEditBudget, getMotionSetting());
     showToast(`Monatsbudget auf ${formatEuro(amount)} gesetzt`);
+  });
+
+  els.btnBudgetOff.addEventListener('click', async () => {
+    const before = getSettings().monthlyBudget;
+    saveSettings({ monthlyBudget: 0 });
+    await closeModal(els.modalBudget);
+    renderAll();
+    showToast('Monatsbudget entfernt', {
+      actionLabel: 'Rückgängig',
+      onAction: () => {
+        saveSettings({ monthlyBudget: before });
+        renderAll();
+      }
+    });
   });
 
   // Products Tab -> Origin-Morph directly from clicked card or button!
@@ -2852,7 +2969,7 @@ function initEvents() {
     const valEl = bar.querySelector('.quick-qty-val');
     const confirmBtn = bar.querySelector('.quick-qty-confirm');
     if (valEl) valEl.textContent = `${qty}×`;
-    if (confirmBtn) confirmBtn.textContent = `Eintragen für ${formatEuro(roundMoney(unitPrice * qty))}`;
+    if (confirmBtn) confirmBtn.textContent = `${formatEuro(roundMoney(unitPrice * qty))} eintragen`;
   }
 
   els.productsList.addEventListener('click', (e) => {
@@ -2878,13 +2995,6 @@ function initEvents() {
     if (qtyStep) {
       const bar = qtyStep.closest('.quick-qty-bar');
       if (bar) updateQuickQtyBar(bar, (Number(bar.dataset.qty) || 1) + Number(qtyStep.dataset.qtyDelta));
-      return;
-    }
-
-    // Inline Menge abbrechen
-    const cancelRebuy = e.target.closest('[data-cancel-rebuy]');
-    if (cancelRebuy) {
-      closeAllQuickQtyBars();
       return;
     }
 
@@ -2949,6 +3059,7 @@ function initEvents() {
     const qty = Math.max(1, Math.min(99, Number(quantity) || 1));
     const unitPrice = roundMoney(preferred.normalPrice);
     const totalPrice = roundMoney(unitPrice * qty);
+    const shoppingBefore = getShoppingList();
     const saved = saveEntry({
       barcode: product.barcode,
       name: product.name,
@@ -2988,6 +3099,7 @@ function initEvents() {
       actionLabel: 'Rückgängig',
       onAction: () => {
         deleteEntry(saved.id);
+        saveShoppingList(shoppingBefore);
         renderDashboard();
         showToast('Rückgängig gemacht');
       }
@@ -3175,14 +3287,29 @@ function initEvents() {
   });
 
   // Backup Export & Smart Import
-  els.btnExportJson.addEventListener('click', async () => {
+  const exportBackup = async () => {
     const res = await downloadFile(exportBackupJSON(), `skontio-backup-${toISODate(new Date())}.json`, 'application/json');
     if (res === 'cancelled') return;
     if (res === 'failed') {
       showToast('Teilen auf diesem Gerät nicht unterstützt.');
       return;
     }
-    showToast(res === 'shared' ? 'Backup bereitgestellt' : 'Backup gespeichert');
+    saveSettings({ lastBackupAt: Date.now() });
+    renderBackupNote();
+    showToast('Daten gesichert');
+  };
+  els.btnExportJson.addEventListener('click', exportBackup);
+  remindBackup(exportBackup);
+
+  els.btnExportCsv.addEventListener('click', async () => {
+    const entries = getEntries();
+    if (!entries.length) {
+      showToast('Noch keine Einkäufe gespeichert');
+      return;
+    }
+    const res = await downloadFile(entriesToCSV(entries, storeNameOf), `skontio-einkaeufe-${toISODate(new Date())}.csv`, 'text/csv');
+    if (res === 'cancelled') return;
+    showToast(res === 'failed' ? 'Teilen auf diesem Gerät nicht unterstützt.' : 'Tabelle erstellt');
   });
 
   els.inputImportJson.addEventListener('change', async (e) => {
@@ -3193,7 +3320,9 @@ function initEvents() {
       const text = await file.text();
       const stats = importBackupJSON(text);
       renderAll({ animate: true });
-      showToast(`Übertragen: ${stats.importedProducts} Produkte, ${stats.importedEntries} Einträge`);
+      showToast(stats.importedProducts || stats.importedEntries
+        ? `Übertragen: ${stats.importedProducts} Produkte, ${stats.importedEntries} Einträge`
+        : 'In der Datei waren keine Einkäufe oder Produkte');
     } catch (err) {
       showToast(err.message || 'Backup konnte nicht gelesen werden.');
     }
@@ -3201,10 +3330,18 @@ function initEvents() {
 
   els.btnClearEntries.addEventListener('click', () => {
     if (window.confirm('Wirklich alle gespeicherten Ausgaben löschen? (Deine Produkte, Fotos und Geschäfte bleiben erhalten.)')) {
+      const removed = getEntries();
       clearAllEntries();
       state.openCategories.clear();
       renderAll();
-      showToast('Alle Ausgaben gelöscht');
+      showToast('Alle Ausgaben gelöscht', {
+        actionLabel: 'Rückgängig',
+        duration: 10000,
+        onAction: () => {
+          removed.forEach(restoreEntry);
+          renderAll();
+        }
+      });
     }
   });
 }
@@ -3220,25 +3357,45 @@ function detectPlatform() {
   return 'web';
 }
 
+/** Android: Zurück schließt erst das offene Fenster, dann geht es zur Übersicht, erst danach aus der App. */
+function goBackInApp() {
+  const topModal = [...document.querySelectorAll('.modal-overlay:not(.hidden)')].pop();
+  if (topModal) closeModal(topModal);
+  else if (state.tab !== 'dashboard') setActiveTab('dashboard');
+  else return false;
+  return true;
+}
+
+function initBackButton() {
+  const nativeApp = window.Capacitor?.Plugins?.App;
+  if (nativeApp?.addListener) {
+    nativeApp.addListener('backButton', () => { if (!goBackInApp()) nativeApp.exitApp(); });
+    return;
+  }
+  // Im Browser fängt ein zusätzlicher Verlaufseintrag die Zurück-Geste ab
+  const guard = () => { if (!history.state?.guard) history.pushState({ guard: true }, ''); };
+  document.addEventListener('click', guard);
+  window.addEventListener('popstate', () => { if (goBackInApp()) guard(); });
+}
+
+/** Die App bleibt auf dem Homebildschirm oft tagelang offen: am neuen Tag auch den neuen Tag zeigen. */
+function initNewDay() {
+  let today = toISODate(new Date());
+  document.addEventListener('visibilitychange', () => {
+    const now = toISODate(new Date());
+    if (document.hidden || now === today) return;
+    if (isSamePeriod(state.anchorDate, parseISODate(today), state.period)) state.anchorDate = new Date();
+    today = now;
+    renderAll();
+  });
+}
+
 function initPlatformAdaptation() {
   const platform = detectPlatform();
   document.documentElement.dataset.platform = platform;
+  if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) document.documentElement.dataset.homescreen = '';
 
-  // Android Hardware-Zurück-Geste schließt zuerst offene Modals, sonst zurück zu Übersicht
-  if (platform === 'android' && window.Capacitor?.Plugins?.App?.addListener) {
-    window.Capacitor.Plugins.App.addListener('backButton', async () => {
-      const openModals = Array.from(document.querySelectorAll('.modal-overlay:not(.hidden)'));
-      const topModal = openModals[openModals.length - 1];
-      if (topModal) {
-        if (topModal === els.modalScanner) await stopScanner();
-        await closeModal(topModal);
-        return;
-      }
-      if (state.tab !== 'dashboard') {
-        setActiveTab('dashboard');
-      }
-    });
-  }
+  if (platform === 'android') initBackButton();
 
   // Toast bleibt bei geöffneter iOS/Android-Tastatur sichtbar
   if (window.visualViewport && els.toast) {
@@ -3261,10 +3418,27 @@ function preventPageZoom() {
   document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) stop(e); }, { passive: false });
 }
 
+// Papier hinter der Seite: sichtbar, wenn man über Anfang oder Ende hinauszieht. Die Linien laufen dort im selben Raster weiter.
+function initEndlessPaper() {
+  const LINE = 28;
+  const main = document.getElementById('app-main');
+  const paper = document.getElementById('papier');
+  main.addEventListener('scroll', () => {
+    const shift = ((main.scrollTop % LINE) + LINE) % LINE;
+    paper.style.transform = `translate3d(0, ${-shift}px, 0)`;
+  }, { passive: true });
+}
+
 function init() {
   preventPageZoom();
+  initEndlessPaper();
   initPlatformAdaptation();
   initErrorCapture();
+  initNewDay();
+  // Voller Speicher darf nicht still scheitern
+  const reportStorage = (err) => { if (err?.message?.startsWith('Gerätespeicher voll')) showToast(err.message, { duration: 6000 }); };
+  window.addEventListener('error', (e) => reportStorage(e.error));
+  window.addEventListener('unhandledrejection', (e) => reportStorage(e.reason));
   applyPreferences();
   refreshCategoryControls();
   initEvents();
@@ -3275,7 +3449,7 @@ function init() {
   maybeTriggerPeriodicSupportPopup({ reason: 'launch' });
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=45').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=47').catch(() => {});
   }
 }
 

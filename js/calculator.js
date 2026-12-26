@@ -16,7 +16,8 @@ export function roundPercent(value) {
  */
 export function parseDecimal(raw) {
   if (raw === null || raw === undefined) return null;
-  const cleaned = String(raw).trim().replace(/\s/g, '').replace(',', '.');
+  let cleaned = String(raw).replace(/[\s€]/g, '');
+  if (cleaned.includes(',')) cleaned = cleaned.replace(/\./g, '').replace(',', '.');
   if (!cleaned) return null;
   const num = Number(cleaned);
   if (!Number.isFinite(num) || num < 0) return null;

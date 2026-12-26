@@ -11,10 +11,10 @@
   <title>Skontio – Einkäufe &amp; Rabatte</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=45" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=45" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=47" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=47" />
   <link rel="preload" href="./vendor/fonts/playpen-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="./styles.css?v=45" />
+  <link rel="stylesheet" href="./styles.css?v=47" />
   <!-- Fallback-Bibliothek für ältere Browser ohne WASM/BarcodeDetector -->
   <script src="./vendor/html5-qrcode.min.js" defer></script>
 </head>
@@ -102,7 +102,7 @@
         </div>
       </header>
 
-      <!-- Scrollable Content Layer -->
+      <div id="papier" class="papier" aria-hidden="true"></div>
       <main class="screen" id="app-main">
         <!-- TAB 1: ÜBERSICHT -->
         <section id="view-dashboard" class="view active" aria-label="Ausgabenübersicht">
@@ -150,6 +150,7 @@
                   <span id="stat-spent" class="marker">0,00 €</span>
                 </div>
                 <div id="stat-items-count" class="rechnung-klein">0 Artikel</div>
+                <div id="stat-compare" class="rechnung-klein hidden"></div>
 
                 <button type="button" id="btn-edit-budget" class="budget" aria-label="Monatsbudget ändern">
                   <span class="budget-row">
@@ -217,7 +218,7 @@
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <circle cx="11" cy="11" r="7.5"/><path d="M21 21l-4.35-4.35"/>
               </svg>
-              <input type="search" id="products-search" placeholder="Produkt suchen" aria-label="Produkt, Geschäft oder Barcode suchen" autocomplete="off" />
+              <input type="search" id="products-search" placeholder="Suchen" aria-label="Produkt, Geschäft oder Barcode suchen" autocomplete="off" />
             </div>
             <button type="button" id="btn-toggle-products-filter" class="btn-filter-toggle" aria-expanded="false" aria-controls="products-filter-panel">
               <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -307,7 +308,7 @@
                       <div class="collapsible-inner settings-accordion-body">
                         <div id="settings-fav-stores" class="fav-stores-chips" aria-label="Lieblings-Geschäfte auswählen"></div>
                         <form id="form-add-fav-store" class="fav-store-add-row">
-                          <input type="text" id="input-fav-store-add" placeholder="Eigenes Geschäft hinzufügen…" maxlength="50" autocomplete="off" />
+                          <input type="text" id="input-fav-store-add" placeholder="Neues Geschäft" aria-label="Neues Geschäft" maxlength="50" autocomplete="off" />
                           <button type="submit" class="btn btn--prominent btn--compact">Hinzufügen</button>
                         </form>
                       </div>
@@ -336,7 +337,7 @@
                         <div id="settings-custom-cats" class="fav-stores-chips"></div>
                         <form id="form-add-custom-cat" class="custom-cat-form">
                           <div class="fav-store-add-row">
-                            <input type="text" id="input-custom-cat-name" placeholder="Neue Hauptkategorie (z. B. Haustier, Sport)…" maxlength="40" autocomplete="off" />
+                            <input type="text" id="input-custom-cat-name" placeholder="z. B. Haustier" aria-label="Neue Hauptkategorie" maxlength="40" autocomplete="off" />
                             <button type="submit" class="btn btn--prominent btn--compact">Anlegen</button>
                           </div>
                           <div id="settings-cat-colors" class="cat-color-row" role="group" aria-label="Farbe für neue Kategorie"></div>
@@ -350,7 +351,7 @@
                           <form id="form-add-custom-subcat" class="custom-subcat-form">
                             <select id="select-subcat-parent" class="pack-store-select" aria-label="Hauptkategorie für neue Unterkategorie wählen"></select>
                             <div class="fav-store-add-row">
-                              <input type="text" id="input-custom-subcat-name" placeholder="Neue Unterkategorie (z. B. Kaffee, Zubehör)…" maxlength="40" autocomplete="off" />
+                              <input type="text" id="input-custom-subcat-name" placeholder="z. B. Kaffee" aria-label="Neue Unterkategorie" maxlength="40" autocomplete="off" />
                               <button type="submit" class="btn btn--prominent btn--compact">Anlegen</button>
                             </div>
                           </form>
@@ -397,7 +398,8 @@
                       <button type="button" id="btn-trigger-import-json" class="btn btn--tinted settings-dual-btn">Wiederherstellen</button>
                       <input type="file" id="input-import-json" accept="application/json,.json" hidden />
                     </div>
-                    <p class="settings-note">Skontio speichert alles nur auf diesem Gerät. Sichere deine Daten, bevor du das Handy wechselst.</p>
+                    <p class="settings-note">Skontio speichert alles nur auf diesem Gerät. Sichere deine Daten ab und zu und bevor du das Handy wechselst. <span id="backup-note"></span></p>
+                    <button type="button" id="btn-export-csv" class="text-btn">Einkäufe als Tabelle für Excel</button>
                   </div>
                 </div>
               </div>
@@ -408,9 +410,9 @@
                   <div class="settings-block settings-block--tight">
                     <div class="settings-dual-actions">
                       <button type="button" id="btn-settings-feedback" class="btn btn--tinted settings-dual-btn">Feedback geben</button>
-                      <button type="button" id="btn-copy-diag" class="btn btn--tinted settings-dual-btn">Fehlerbericht kopieren</button>
+                      <button type="button" id="btn-copy-diag" class="btn btn--tinted settings-dual-btn">Fehlerbericht</button>
                     </div>
-                    <p class="settings-note">Klappt etwas nicht? Kopiere den Fehlerbericht und füge ihn ins Formular ein. Deine Einkäufe stehen nicht drin.</p>
+                    <p class="settings-note">Klappt etwas nicht? Tippe auf Fehlerbericht und füge ihn ins Formular ein. Deine Einkäufe stehen nicht drin.</p>
                   </div>
                 </div>
               </div>
@@ -440,7 +442,7 @@
 
           <footer class="settings-legal-footer" aria-label="Rechtliches">
             <button type="button" id="btn-open-impressum" class="legal-footer-link">Impressum</button>
-                        <button type="button" id="btn-open-privacy" class="legal-footer-link">Datenschutzerklärung</button>
+                        <button type="button" id="btn-open-privacy" class="legal-footer-link">Datenschutz</button>
           </footer>
         </section>
       </main>
@@ -582,7 +584,8 @@
             </label>
 
             <div class="product-identity-fields">
-              <input type="text" id="entry-name" class="field" aria-label="Produkt- oder Artikelname" placeholder="Produkt- oder Artikelname" required autocomplete="off" />
+              <input type="text" id="entry-name" class="field" aria-label="Produkt- oder Artikelname" placeholder="Produkt- oder Artikelname" required autocomplete="off" list="name-suggestions" />
+              <datalist id="name-suggestions"></datalist>
             </div>
           </div>
 
@@ -622,7 +625,7 @@
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <circle cx="11" cy="11" r="7.5"/><path d="M21 21l-4.35-4.35"/>
               </svg>
-              <input type="search" id="input-store-search" placeholder="Geschäft suchen oder neu hinzufügen" autocomplete="off" />
+              <input type="search" id="input-store-search" placeholder="Suchen oder neu eingeben" aria-label="Geschäft suchen oder neu eingeben" autocomplete="off" />
             </div>
             <div id="store-picker-list" class="picker-list" role="listbox" aria-label="Geschäftsliste"></div>
           </div>
@@ -633,21 +636,17 @@
               <div class="field-group">
                 <label class="field-label" for="entry-category">
                   <span>Kategorie</span>
-                  <span id="auto-cat-badge" class="auto-badge">Auto</span>
+                  <span id="auto-cat-badge" class="auto-badge">Automatisch gewählt</span>
                 </label>
                 <select id="entry-category" class="field field-select field-sm"></select>
                 <button type="button" id="btn-toggle-inline-cat" class="inline-cat-toggle" aria-expanded="false" aria-controls="inline-cat-creator">+ Eigene Kategorie</button>
                 <div id="inline-cat-creator" class="inline-cat-creator hidden">
                   <div class="fav-store-add-row">
-                    <input type="text" id="input-inline-cat-name" placeholder="Name der Kategorie…" maxlength="40" autocomplete="off" />
+                    <input type="text" id="input-inline-cat-name" placeholder="Name" aria-label="Name der Kategorie" maxlength="40" autocomplete="off" />
                     <button type="button" id="btn-create-inline-cat" class="btn btn--tinted btn--compact">Anlegen</button>
                   </div>
                   <div id="inline-cat-colors" class="cat-color-row" role="group" aria-label="Farbe wählen"></div>
                 </div>
-              </div>
-              <div id="entry-date-group" class="field-group">
-                <label class="field-label" for="entry-date">Datum</label>
-                <input type="date" id="entry-date" class="field field-sm" />
               </div>
             </div>
 
@@ -660,10 +659,15 @@
               <button type="button" id="btn-toggle-inline-subcat" class="inline-cat-toggle" aria-expanded="false" aria-controls="inline-subcat-creator">+ Unterkategorie</button>
               <div id="inline-subcat-creator" class="inline-cat-creator hidden">
                 <div class="fav-store-add-row">
-                  <input type="text" id="input-inline-subcat-name" placeholder="Name der Unterkategorie…" maxlength="40" autocomplete="off" />
+                  <input type="text" id="input-inline-subcat-name" placeholder="Name" aria-label="Name der Unterkategorie" maxlength="40" autocomplete="off" />
                   <button type="button" id="btn-create-inline-subcat" class="btn btn--tinted btn--compact">Anlegen</button>
                 </div>
               </div>
+            </div>
+
+            <div id="entry-date-group" class="field-group">
+              <label class="field-label" for="entry-date">Datum</label>
+              <input type="date" id="entry-date" class="field field-sm" />
             </div>
 
             <button type="button" id="btn-remove-photo" class="btn-remove-photo hidden">Produktfoto entfernen</button>
@@ -720,6 +724,9 @@
           </div>
         </div>
 
+        <div id="unit-price-hint" class="grundpreis hidden"></div>
+        <div id="price-history" class="verlauf hidden"></div>
+
         <div class="form-actions">
           <button type="button" id="btn-delete-entry" class="btn btn--destructive hidden">Löschen</button>
           <button type="submit" id="btn-save-entry" class="btn btn--prominent btn--block">Speichern</button>
@@ -738,12 +745,13 @@
         <span class="sheet-nav-spacer" aria-hidden="true"></span>
       </div>
       <form id="form-budget" class="budget-form">
-        <p class="sheet-desc">Lege dein monatliches Einkaufsbudget fest.</p>
+        <p class="sheet-desc">So viel willst du im Monat höchstens ausgeben.</p>
         <div class="currency-input-wrap currency-input-lg">
           <input type="text" id="input-budget-amount" class="currency-input tabular" inputmode="decimal" placeholder="350,00" required />
           <span class="currency-unit">€</span>
         </div>
         <button type="submit" class="btn btn--prominent btn--block">Speichern</button>
+        <button type="button" id="btn-budget-off" class="btn btn--plain btn--block">Ohne Budget</button>
       </form>
     </div>
   </div>
@@ -799,7 +807,7 @@
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z"/>
           </svg>
-          <span>Feedback &amp; Fehler melden</span>
+          <span>Feedback geben</span>
         </button>
       </div>
 
@@ -815,14 +823,14 @@
       <button type="button" class="sheet-grabber" data-sheet-grabber aria-label="Fenster nach unten wischen zum Schließen"></button>
       <div class="sheet-nav">
         <button type="button" class="btn btn--plain btn--compact" data-close-modal="modal-pack-builder">Abbrechen</button>
-        <h2 id="pack-builder-title" class="t-headline sheet-nav-title">Neues Produktpaket</h2>
+        <h2 id="pack-builder-title" class="t-headline sheet-nav-title">Produkte teilen</h2>
         <span class="sheet-nav-spacer" aria-hidden="true"></span>
       </div>
 
       <div class="pack-builder-body">
         <label class="field-group">
           <span class="field-label">Name des Produktpakets</span>
-          <input type="text" id="pack-builder-name" class="field" placeholder="z. B. Mein Einkauf, Drogerie oder Technik-Basics" maxlength="60" autocomplete="off" />
+          <input type="text" id="pack-builder-name" class="field" placeholder="z. B. Drogerie" maxlength="60" autocomplete="off" />
         </label>
 
         <div class="pack-builder-filters">
@@ -882,7 +890,6 @@
         <div id="receipt-total-notice" class="receipt-total-notice hidden" role="status"></div>
 
         <div class="receipt-list-toolbar">
-          <span id="receipt-items-count" class="receipt-items-count">0 Artikel</span>
           <div class="receipt-list-actions">
             <button type="button" id="btn-receipt-toggle-all" class="inline-help-link"><span>Alle auswählen</span></button>
             <button type="button" id="btn-receipt-add-item" class="inline-help-link"><span>Artikel ergänzen</span></button>
@@ -908,7 +915,7 @@
       <button type="button" class="sheet-grabber" data-sheet-grabber aria-label="Fenster nach unten wischen zum Schließen"></button>
       <div class="sheet-nav">
         <button type="button" class="btn btn--plain btn--compact" data-close-modal="modal-impressum">Fertig</button>
-        <h2 id="impressum-title" class="sheet-nav-title">Impressum</h2>
+        <h2 id="impressum-title" class="t-headline sheet-nav-title">Impressum</h2>
         <span class="sheet-nav-spacer" aria-hidden="true"></span>
       </div>
 
@@ -946,7 +953,7 @@
       <button type="button" class="sheet-grabber" data-sheet-grabber aria-label="Fenster nach unten wischen zum Schließen"></button>
       <div class="sheet-nav">
         <button type="button" class="btn btn--plain btn--compact" data-close-modal="modal-privacy">Fertig</button>
-        <h2 id="privacy-title" class="sheet-nav-title">Datenschutzerklärung</h2>
+        <h2 id="privacy-title" class="t-headline sheet-nav-title">Datenschutz</h2>
         <span class="sheet-nav-spacer" aria-hidden="true"></span>
       </div>
 
@@ -989,6 +996,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=45"></script>
+  <script type="module" src="./js/app.js?v=47"></script>
 </body>
 </html>

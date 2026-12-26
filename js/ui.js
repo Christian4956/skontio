@@ -3,16 +3,16 @@ import {
   getCustomCategories,
   getSubcategoriesFor,
   resolveCategoryHierarchy
-} from './categories.js?v=45';
+} from './categories.js?v=47';
 import {
   formatEuro,
   formatInputMoney,
   formatPercent,
   roundMoney,
   roundPercent
-} from './calculator.js?v=45';
-import { getProductPreferredDefaults, getStoreById } from './db.js?v=45';
-import { renderIcon } from './icons.js?v=45';
+} from './calculator.js?v=47';
+import { getProductPreferredDefaults, getStoreById } from './db.js?v=47';
+import { renderIcon } from './icons.js?v=47';
 
 export function escapeHtml(str) {
   return String(str || '')
@@ -521,9 +521,8 @@ export function renderProductsList({
                 <button type="button" class="quick-qty-step" data-qty-delta="1" aria-label="Mehr">+</button>
               </div>
               <button type="button" class="btn btn--prominent quick-qty-confirm" data-confirm-rebuy="${escapeHtml(p.barcode)}">
-                Eintragen für ${formatEuro(preferred.normalPrice)}
+                ${formatEuro(preferred.normalPrice)} eintragen
               </button>
-              <button type="button" class="quick-qty-cancel" data-cancel-rebuy="${escapeHtml(p.barcode)}" aria-label="Abbrechen">×</button>
             </div>
           </div>
           ` : ''}
