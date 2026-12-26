@@ -197,7 +197,7 @@ function focusInitialInModal(modalEl) {
     root.querySelectorAll('.modal-x-btn, [data-close-modal]')
   ).find(isElementFocusableVisible);
 
-  if (closeBtn) {
+  if (closeBtn && modalEl.dataset.ohneTastatur !== 'true') {
     try { closeBtn.focus({ preventScroll: true }); } catch { /* noop */ }
     return;
   }

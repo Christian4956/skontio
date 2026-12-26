@@ -1,15 +1,16 @@
 /** Einkaufszettel: aufschreiben, abhaken, beim Scannen von selbst abhaken. */
 
-import { formatEuro, roundMoney } from './calculator.js?v=72';
-import { SUBCATEGORIES, detectCategory } from './categories.js?v=72';
+import { formatEuro, roundMoney } from './calculator.js?v=73';
+import { SUBCATEGORIES, detectCategory } from './categories.js?v=73';
 import {
   addShoppingList, generateId, getAllStores, getEntries, getProductsList, getShoppingList,
   getShoppingLists, saveShoppingList, saveShoppingLists
-} from './db.js?v=72';
-import { storesForProduct } from './housebrands.js?v=72';
-import { groupStores } from './stores.js?v=72';
-import { createSearch, learnWord, plain } from './suche.js?v=72';
-import { escapeHtml } from './ui.js?v=72';
+} from './db.js?v=73';
+import { storesForProduct } from './housebrands.js?v=73';
+import { groupStores } from './stores.js?v=73';
+import { createSearch, learnWord, plain } from './suche.js?v=73';
+import { escapeHtml } from './ui.js?v=73';
+import { initSwipeDelete, motionOff } from './wischen.js?v=73';
 
 const MAX_SUGGESTIONS = 5;
 const MAX_RESULTS = 20;
@@ -140,8 +141,6 @@ export function initShopping({ showToast, openNote, closeNote }) {
   const newNote = $('postit-neuer-zettel');
   const newInput = $('input-zettel-neu');
   const newStores = $('zettel-neu-geschaefte');
-  let drag = null;
-  let openRow = null;
   let current = localStorage.getItem('skontio_zettel_offen') || '';
 
   const lists = () => getShoppingLists();
@@ -188,8 +187,6 @@ export function initShopping({ showToast, openNote, closeNote }) {
   }
 
   function render() {
-    openRow = null;
-    drag = null;
     renderTabs();
     const { id: listId, name: listName, storeId } = active();
     const list = itemsOn(listId);
@@ -254,7 +251,7 @@ export function initShopping({ showToast, openNote, closeNote }) {
     const rows = () => [...itemsEl.querySelectorAll('[data-tick]')];
     const before = new Map(rows().map((r) => [r.dataset.tick, r.getBoundingClientRect().top]));
     render();
-    if (still()) return;
+    if (motionOff()) return;
     for (const row of rows()) {
       const shift = (before.get(row.dataset.tick) ?? NaN) - row.getBoundingClientRect().top;
       if (shift) row.animate([{ transform: `translateY(${shift}px)` }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
@@ -302,30 +299,12 @@ export function initShopping({ showToast, openNote, closeNote }) {
     }
   });
 
-  // Nach links wischen: ein Stück zeigt „Löschen“, weit oder schnell löscht sofort. Rückgängig geht immer.
-  const OPEN = 112;
-  let justDragged = false;
-  const still = () => document.documentElement.dataset.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const place = (li, x) => {
-    li.style.setProperty('--zug', `${x}px`);
-    li.classList.toggle('ist-offen', x < 0);
-    li.classList.toggle('ist-weit', x <= -li.offsetWidth * 0.45);
-  };
-  const shut = (except = null) => {
-    if (openRow && openRow !== except) { place(openRow, 0); openRow = null; }
-  };
-
-  async function removeItem(li, id) {
+  initSwipeDelete(itemsEl, (id) => {
     const before = getShoppingList();
     const at = before.findIndex((it) => it.id === id);
     if (at < 0) return;
     const item = before[at];
-    openRow = null;
-    if (!still()) {
-      const row = li.querySelector('.zettel-row');
-      await row.animate([{ transform: getComputedStyle(row).transform }, { transform: 'translateX(-105%)' }], { duration: 160, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {});
-    }
-    saveShoppingList(getShoppingList().filter((it) => it.id !== id));
+    saveShoppingList(before.filter((it) => it.id !== id));
     renderMoved();
     showToast(`„${item.text}“ gelöscht`, {
       actionLabel: 'Rückgängig',
@@ -336,59 +315,9 @@ export function initShopping({ showToast, openNote, closeNote }) {
         renderMoved(id);
       }
     });
-  }
-
-  itemsEl.addEventListener('pointerdown', (e) => {
-    justDragged = false;
-    const li = e.target.closest('.zettel-zug');
-    if (e.button !== 0 || !li || e.target.closest('[data-weg]')) return;
-    drag = { li, id: e.pointerId, startX: e.clientX, startY: e.clientY, from: li === openRow ? -OPEN : 0, x: 0, moved: false, lastX: e.clientX, lastT: e.timeStamp, speed: 0 };
   });
-  itemsEl.addEventListener('pointermove', (e) => {
-    if (!drag || e.pointerId !== drag.id) return;
-    const dx = e.clientX - drag.startX;
-    const dy = e.clientY - drag.startY;
-    if (!drag.moved) {
-      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { drag = null; return; }
-      if (Math.abs(dx) < 10) return;
-      drag.moved = true;
-      drag.startX = e.clientX;
-      shut(drag.li);
-      drag.li.classList.add('wird-gezogen');
-      itemsEl.setPointerCapture(e.pointerId);
-      return;
-    }
-    drag.speed = (e.clientX - drag.lastX) / Math.max(1, e.timeStamp - drag.lastT);
-    drag.lastX = e.clientX;
-    drag.lastT = e.timeStamp;
-    drag.x = Math.min(0, drag.from + dx);
-    place(drag.li, drag.x);
-  });
-  const release = (e) => {
-    if (!drag || e.pointerId !== drag.id) return;
-    const { li, x, moved, speed } = drag;
-    drag = null;
-    if (!moved) return;
-    justDragged = true;
-    setTimeout(() => { justDragged = false; }, 160);
-    li.classList.remove('wird-gezogen');
-    if (e.type === 'pointerup' && (li.classList.contains('ist-weit') || (x < -60 && speed < -0.6))) {
-      removeItem(li, li.querySelector('[data-weg]').dataset.weg);
-      return;
-    }
-    const stay = e.type === 'pointerup' && x < -48 && speed < 0.4;
-    place(li, stay ? -OPEN : 0);
-    openRow = stay ? li : null;
-  };
-  itemsEl.addEventListener('pointerup', release);
-  itemsEl.addEventListener('pointercancel', release);
 
   itemsEl.addEventListener('click', (e) => {
-    if (justDragged) return;
-    const weg = e.target.closest('[data-weg]');
-    if (weg) { removeItem(weg.closest('li'), weg.dataset.weg); return; }
-    // Ein offenes „Löschen“ geht beim Antippen erst einmal zu
-    if (openRow) { shut(); return; }
     const row = e.target.closest('[data-tick]');
     if (!row) return;
     const list = getShoppingList();

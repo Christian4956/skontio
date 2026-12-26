@@ -16,8 +16,8 @@ import {
   mergeCustomCategories,
   mergeCustomSubcategories,
   resolveCategoryHierarchy
-} from './categories.js?v=72';
-import { DEFAULT_STORES } from './stores.js?v=72';
+} from './categories.js?v=73';
+import { DEFAULT_STORES } from './stores.js?v=73';
 
 const KEYS = {
   ENTRIES: 'sparscan_entries_v1',

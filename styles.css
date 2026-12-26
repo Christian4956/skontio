@@ -3854,8 +3854,8 @@ body:has(.postit-overlay:not(.hidden)) .toast { bottom: calc(var(--safe-bottom) 
   --separator: #dedbd3; --bg-cell: #ffffff; --fill: #ffffff; --fill-2: #f3f1ec; --red-text: #9c1c14; --warn-text: #7a3d00; --save-text: #1b1a17;
   margin-left: -24px; margin-right: -24px; padding: 24px;
   background: #ffe48a; color: var(--label);
-  /* Der schwarze Streifen liegt zwischen Gelb, sonst verschwindet er im dunklen Modus */
-  border-bottom: 12px solid #000000; box-shadow: 0 6px 0 #ffe48a; margin-bottom: 6px;
+  /* Dunkelgrau, damit der Streifen hell und dunkel zu sehen ist */
+  border-bottom: 12px solid #4d4a44;
 }
 .page-large-title { font-size: clamp(1.875rem, 9vw, 2.25rem); line-height: 1.15; letter-spacing: -0.02em; }
 .zettel-kopf { align-items: center; }
@@ -3874,12 +3874,12 @@ body:has(.postit-overlay:not(.hidden)) .toast { bottom: calc(var(--safe-bottom) 
 
 /* Zettel: nach links wischen löscht */
 .zettel-zug { position: relative; overflow: hidden; touch-action: pan-y; }
-.zettel-zug .zettel-row { position: relative; z-index: 1; background-color: var(--bg-cell); transform: translateX(var(--zug, 0)); transition: transform 0.24s var(--ease-glide); -webkit-user-select: none; user-select: none; }
-.wird-gezogen .zettel-row { transition: none; }
+.zettel-zug > :last-child { position: relative; z-index: 1; background-color: var(--bg-cell); transform: translateX(var(--zug, 0)); transition: transform 0.24s var(--ease-glide); -webkit-user-select: none; user-select: none; }
+.zettel-zug.wird-gezogen > :last-child { transition: none; }
 .zettel-weg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; padding-right: 20px; background: #f6d5d0; color: #8c1610; font-size: 1.125rem; font-weight: 600; visibility: hidden; }
 .ist-offen .zettel-weg, .zettel-weg:focus-visible { visibility: visible; }
 .ist-weit .zettel-weg { background: #8c1610; color: #ffffff; }
-:root[data-motion="off"] .zettel-zug .zettel-row { transition: none; }
+:root[data-motion="off"] .zettel-zug > :last-child { transition: none; }
 .gemeint { margin-top: 20px; border: 3px solid var(--label); border-radius: 6px; }
 .gemeint .vorschlag { min-height: 64px; }
 .gemeint .vorschlag { grid-template-columns: 1fr; }
@@ -4029,3 +4029,19 @@ input[type="date"] { -webkit-appearance: none; appearance: none; }
 :root:not([data-motion="off"]) .probe-zettel button span { transition: background-size 0.25s 0.15s; }
 .anleitung.geht { opacity: 0; pointer-events: none; transition: opacity 0.22s; }
 input::-webkit-date-and-time-value { text-align: left; }
+
+/* Gekaufte Artikel: dieselbe Wischgeste wie auf dem Zettel, die Zeile reicht bis an den Rand */
+.cat-items-wrap { margin: 0 -20px; }
+.cat-items .entry-row, .cat-items .entry-row:last-child { padding: 8px 20px; }
+.cat-items .zettel-zug:last-child { margin-bottom: 10px; }
+.entry-row:active { opacity: 1; }
+
+/* Stimmt der Preis? */
+.preis-frage { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 12px; }
+.preis-frage-text { flex: 1 0 100%; font-size: 1rem; font-weight: 600; }
+.preis-antwort { flex: 1 1 auto; min-height: 44px; padding: 0 12px; border: 1px solid var(--label-4); border-radius: var(--radius-md); background: var(--bg-cell); color: var(--label); font-size: 1rem; font-weight: 600; }
+.preis-antwort:active { background: var(--fill-2); }
+.quick-qty-inner .preis-frage { flex: 1 0 100%; margin: 0; }
+.sheet:focus { outline: none; }
+.quick-qty-bar.open .quick-qty-inner { height: 148px; flex-wrap: wrap; align-content: space-around; gap: 0 8px; }
+.quick-qty-bar.open .quick-qty-inner.mit-laden { height: 200px; }

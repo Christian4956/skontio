@@ -1,5 +1,5 @@
-import { detectCategory, resolveCategoryHierarchy } from './categories.js?v=72';
-import { getProductPreferredDefaults, getSearchWords, saveSearchWords } from './db.js?v=72';
+import { detectCategory, resolveCategoryHierarchy } from './categories.js?v=73';
+import { getProductPreferredDefaults, getSearchWords, saveSearchWords } from './db.js?v=73';
 
 /**
  * Echte Beispiel-Barcodes zum schnellen Ausprobieren im Scanner.
@@ -71,6 +71,22 @@ export function lookupUrls(barcode) {
   return isBook(barcode) ? [dnbUrl(barcode), openLibraryUrl(barcode)] : [factsUrl(barcode), musicUrl(barcode)];
 }
 
+const pricesUrl = (barcode) => `https://prices.openfoodfacts.org/api/v1/prices?product_code=${encodeURIComponent(barcode)}&currency=EUR&order_by=-date&size=50`;
+const PRICE_MAX_AGE = 550 * 24 * 60 * 60 * 1000;
+
+/** Neuester Normalpreis aus einem deutschen Geschäft, den andere bei Open Prices eingetragen haben. null, wenn es keinen gibt. */
+async function lookupPrice(barcode) {
+  if (isBook(barcode)) return null;
+  const { data } = await request(pricesUrl(barcode), 3500, asJson);
+  for (const p of Array.isArray(data?.items) ? data.items : []) {
+    const price = Number(p.price_is_discounted ? p.price_without_discount : p.price);
+    if (!(price > 0 && price < 1000) || p.price_per || p.location?.osm_address_country_code !== 'DE') continue;
+    if (!(Date.now() - Date.parse(p.date) < PRICE_MAX_AGE)) continue;
+    return { price, store: String(p.location.osm_name || '').trim().slice(0, 40), date: p.date };
+  }
+  return null;
+}
+
 const TYPE_CATEGORY = {
   beauty: ['drogerie', 'drogerie-pflege'],
   petfood: ['tier', 'tier-futter'],
@@ -108,6 +124,14 @@ async function lookupMusic(barcode) {
  * 3. Sonst: Open Food Facts samt Schwester-Datenbanken, dann MusicBrainz (CDs, Schallplatten)
  */
 export async function lookupBarcode(rawBarcode, getLocalProduct) {
+  const barcode = String(rawBarcode || '').replace(/\s+/g, '');
+  const own = getLocalProduct?.(barcode);
+  if (own && getProductPreferredDefaults(own).normalPrice != null) return findProduct(barcode, getLocalProduct);
+  const [result, seen] = await Promise.all([findProduct(barcode, getLocalProduct), lookupPrice(barcode)]);
+  return seen ? { ...result, normalPrice: seen.price, priceSeen: seen } : result;
+}
+
+async function findProduct(rawBarcode, getLocalProduct) {
   const barcode = String(rawBarcode || '').replace(/\s+/g, '');
   const local = getLocalProduct ? getLocalProduct(barcode) : null;
 

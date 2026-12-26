@@ -2,8 +2,8 @@
  * Rabatt auf den ganzen Einkauf, wenn man die Produkte einzeln scannt (App-Rabatt, Gutschein, Coupon).
  * Zusammen gehört, was heute im selben Geschäft in den letzten drei Stunden dazukam.
  */
-import { formatEuro, formatInputMoney, parseDecimal, roundMoney, roundPercent, splitDiscount } from './calculator.js?v=72';
-import { getEntries, getSettings, replaceEntries, saveSettings } from './db.js?v=72';
+import { formatEuro, formatInputMoney, parseDecimal, roundMoney, roundPercent, splitDiscount } from './calculator.js?v=73';
+import { getEntries, getSettings, replaceEntries, saveSettings } from './db.js?v=73';
 
 const TOGETHER_MS = 3 * 60 * 60 * 1000;
 

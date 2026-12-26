@@ -2,9 +2,9 @@
  * Suche, die auch andere Namen kennt: „Tassenkuchen“ findet „Ruf Glücklichmacher Schokolade“.
  * Die anderen Namen kommen aus der Produktdatenbank oder von dir („Meinst du eins davon?“).
  */
-import { detectCategory } from './categories.js?v=72';
-import { getProductsList, getSearchWords, saveSearchWords } from './db.js?v=72';
-import { lookupSearchWords } from './openfoodfacts.js?v=72';
+import { detectCategory } from './categories.js?v=73';
+import { getProductsList, getSearchWords, saveSearchWords } from './db.js?v=73';
+import { lookupSearchWords } from './openfoodfacts.js?v=73';
 
 export const plain = (text) => String(text || '').toLowerCase()
   .replace(/[äöüß]/g, (c) => ({ ä: 'ae', ö: 'oe', ü: 'ue', ß: 'ss' })[c]);

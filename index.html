@@ -11,8 +11,8 @@
   <title>Skontio – Einkäufe &amp; Rabatte</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=72" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=72" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=73" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=73" />
   <!-- iPhone vom Homebildschirm: gleich das Zeichen statt einer weißen Fläche, bis die App geladen ist -->
   <link rel="apple-touch-startup-image" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)" href="./assets/start/hell-640x1136.png" />
   <link rel="apple-touch-startup-image" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)" href="./assets/start/nacht-640x1136.png" />
@@ -52,7 +52,7 @@
       if (paper) document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => { meta.content = paper; });
     } catch { /* unlesbare Einstellungen: es bleibt bei Hell */ }
   </script>
-  <link rel="stylesheet" href="./styles.css?v=72" />
+  <link rel="stylesheet" href="./styles.css?v=73" />
   <!-- Fallback-Bibliothek für ältere Browser ohne WASM/BarcodeDetector -->
   <script src="./vendor/html5-qrcode.min.js" defer></script>
 </head>
@@ -820,6 +820,13 @@
             <span class="currency-unit">€</span>
           </div>
 
+          <div id="price-question" class="preis-frage hidden" role="group" aria-label="Stimmt der Preis?">
+            <span class="preis-frage-text">Stimmt der Preis?</span>
+            <button type="button" class="preis-antwort" data-price-answer="yes">Ja</button>
+            <button type="button" class="preis-antwort" data-price-answer="price">Neuer Preis</button>
+            <button type="button" class="preis-antwort" data-price-answer="discount">Rabatt</button>
+          </div>
+
           <div id="entry-discount-block" class="discount-section">
             <div class="discount-pair">
               <div class="discount-field">
@@ -1089,7 +1096,7 @@
         <h3>4. Produkterkennung über offene Datenbanken</h3>
         <p>Scannst oder tippst du einen Barcode ein, den die App noch nicht kennt, sendet sie nur die Barcode-Nummer an offene Datenbanken, um Name, Kategorie und ggf. ein Bild abzurufen:</p>
         <ul>
-          <li><strong>Open Food Facts</strong> samt Open Beauty Facts, Open Pet Food Facts und Open Products Facts (<code>openfoodfacts.org</code> u. a.) für alle Produkte außer Büchern</li>
+          <li><strong>Open Food Facts</strong> samt Open Beauty Facts, Open Pet Food Facts und Open Products Facts (<code>openfoodfacts.org</code> u. a.) für alle Produkte außer Büchern, dazu <strong>Open Prices</strong> (<code>prices.openfoodfacts.org</code>) für einen Preis-Vorschlag, wenn du noch keinen Preis gespeichert hast</li>
           <li><strong>MusicBrainz</strong> (<code>musicbrainz.org</code>) für Musik, wenn dort nichts gefunden wurde</li>
           <li><strong>Deutsche Nationalbibliothek</strong> (<code>dnb.de</code>) und danach <strong>Open Library</strong> (<code>openlibrary.org</code>) für Bücher</li>
         </ul>
@@ -1121,6 +1128,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=72"></script>
+  <script type="module" src="./js/app.js?v=73"></script>
 </body>
 </html>

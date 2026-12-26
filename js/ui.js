@@ -1,20 +1,20 @@
-import { createSearch } from './suche.js?v=72';
+import { createSearch } from './suche.js?v=73';
 import {
   CATEGORIES,
   getCustomCategories,
   getSubcategoriesFor,
   resolveCategoryHierarchy
-} from './categories.js?v=72';
+} from './categories.js?v=73';
 import {
   formatEuro,
   formatInputMoney,
   formatPercent,
   roundMoney,
   roundPercent
-} from './calculator.js?v=72';
-import { getProductPreferredDefaults, getStoreById } from './db.js?v=72';
-import { renderIcon } from './icons.js?v=72';
-import { groupStores } from './stores.js?v=72';
+} from './calculator.js?v=73';
+import { getProductPreferredDefaults, getStoreById } from './db.js?v=73';
+import { renderIcon } from './icons.js?v=73';
+import { groupStores } from './stores.js?v=73';
 
 export function escapeHtml(str) {
   return String(str || '')
@@ -243,6 +243,8 @@ function renderEntryRowHtml(entry, { groupBy = 'category' } = {}) {
   const meta = place ? `${place}, ${when.replace(/^(Heute|Gestern)$/, (word) => word.toLowerCase())}` : when;
 
   return `
+    <div class="zettel-zug">
+    <button type="button" class="zettel-weg" data-weg="${escapeHtml(entry.id)}" aria-label="${escapeHtml(entry.name)} löschen">Löschen</button>
     <button type="button" class="entry-row" data-edit-entry="${escapeHtml(entry.id)}">
       ${entry.quantity > 1 ? `<span class="rand">${escapeHtml(String(entry.quantity).replace('.', ','))}×</span>` : ''}
       <span class="entry-left">
@@ -254,6 +256,7 @@ function renderEntryRowHtml(entry, { groupBy = 'category' } = {}) {
         ${hasDiscount ? `<span class="item-price-normal">statt <s>${formatEuro(entry.totalNormalPrice)}</s></span>` : ''}
       </span>
     </button>
+    </div>
   `;
 }
 
@@ -557,6 +560,11 @@ export function renderProductsList({
               <button type="button" class="btn btn--prominent quick-qty-confirm" data-confirm-rebuy="${escapeHtml(p.barcode)}">
                 ${formatEuro(preferred.normalPrice)} eintragen
               </button>
+              <div class="preis-frage">
+                <span class="preis-frage-text">Stimmt der Preis?</span>
+                <button type="button" class="preis-antwort" data-rebuy-change="price">Neuer Preis</button>
+                <button type="button" class="preis-antwort" data-rebuy-change="discount">Rabatt</button>
+              </div>
             </div>
           </div>
           ` : ''}

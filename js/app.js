@@ -1,7 +1,7 @@
-import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=72';
-import { initNotice } from './notice.js?v=72';
-import { initPullToReload } from './ziehen.js?v=72';
-import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=72';
+import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=73';
+import { initNotice } from './notice.js?v=73';
+import { initPullToReload } from './ziehen.js?v=73';
+import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=73';
 import {
   CATEGORIES,
   CUSTOM_CATEGORY_COLORS,
@@ -16,7 +16,7 @@ import {
   resolveCategoryHierarchy,
   restoreCustomCategory,
   restoreCustomSubcategory
-} from './categories.js?v=72';
+} from './categories.js?v=73';
 import {
   calcFromFinalPrice,
   calcFromPercent,
@@ -26,7 +26,7 @@ import {
   parseDecimal,
   roundMoney,
   roundPercent
-} from './calculator.js?v=72';
+} from './calculator.js?v=73';
 import {
   addCustomStore,
   setProductPrices,
@@ -58,14 +58,15 @@ import {
   saveSettings,
   toggleFavoriteStore,
   upsertProduct
-} from './db.js?v=72';
-import { renderIcon } from './icons.js?v=72';
-import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=72';
-import { initShopping, tickOffPurchased } from './shopping.js?v=72';
-import { chainLabel, storesForProduct } from './housebrands.js?v=72';
-import { groupStores } from './stores.js?v=72';
-import { fetchMissingWords, learnWord } from './suche.js?v=72';
-import { catchUp, placeholderName, waitFor, waitingBarcodes } from './nachholen.js?v=72';
+} from './db.js?v=73';
+import { renderIcon } from './icons.js?v=73';
+import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=73';
+import { initShopping, tickOffPurchased } from './shopping.js?v=73';
+import { chainLabel, storesForProduct } from './housebrands.js?v=73';
+import { groupStores } from './stores.js?v=73';
+import { fetchMissingWords, learnWord } from './suche.js?v=73';
+import { initSwipeDelete } from './wischen.js?v=73';
+import { catchUp, placeholderName, waitFor, waitingBarcodes } from './nachholen.js?v=73';
 import {
   animateStretchBubble,
   closeModalToOrigin,
@@ -74,14 +75,14 @@ import {
   pulsePop,
   resolveMotionLevel,
   swapDateLabel
-} from './motion.js?v=72';
-import { closePostit, openPostit } from './postit.js?v=72';
-import { startTutorial } from './anleitung.js?v=72';
-import { initTripDiscount } from './rabatt.js?v=72';
-import { lookupBarcode } from './openfoodfacts.js?v=72';
-import { parseGermanReceiptText, scanReceiptImage, spreadBasketDiscount } from './receipt.js?v=72';
-import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=72';
-import { isReadableReceipt } from './recognize.js?v=72';
+} from './motion.js?v=73';
+import { closePostit, openPostit } from './postit.js?v=73';
+import { startTutorial } from './anleitung.js?v=73';
+import { initTripDiscount } from './rabatt.js?v=73';
+import { lookupBarcode } from './openfoodfacts.js?v=73';
+import { parseGermanReceiptText, scanReceiptImage, spreadBasketDiscount } from './receipt.js?v=73';
+import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=73';
+import { isReadableReceipt } from './recognize.js?v=73';
 import {
   computeReceiptReviewSummary,
   computeSummary,
@@ -99,7 +100,7 @@ import {
   renderReceiptReviewList,
   renderStorePickerList,
   toISODate
-} from './ui.js?v=72';
+} from './ui.js?v=73';
 
 // --- App State ---
 const state = {
@@ -299,6 +300,7 @@ const els = {
 
   entryNormalPrice: document.getElementById('entry-normal-price'),
   savedPriceHint: document.getElementById('saved-price-hint'),
+  priceQuestion: document.getElementById('price-question'),
   entryDiscountBlock: document.getElementById('entry-discount-block'),
   entryDiscountPct: document.getElementById('entry-discount-pct'),
   entryFinalPrice: document.getElementById('entry-final-price'),
@@ -990,6 +992,7 @@ function selectStoreInSheet(storeId) {
     recalculate({ source: 'normal' });
   }
 
+  updatePriceQuestion();
   updateStoreUI();
   updatePriceInfo();
 }
@@ -1234,7 +1237,8 @@ function openEntryForm({
   autoCategorized = false,
   loading = false,
   triggerEl = null,
-  alreadyOpen = false
+  alreadyOpen = false,
+  focusField = ''
 } = {}) {
   if (!loading && !alreadyOpen) {
     state.barcodeLookupToken += 1;
@@ -1251,7 +1255,7 @@ function openEntryForm({
   els.entryName.placeholder = NAME_PLACEHOLDER;
   els.entryModalTitle.textContent = isProductMode
     ? 'Produkt bearbeiten'
-    : (id ? 'Eintrag bearbeiten' : (barcode ? 'Gescanntes Produkt' : 'Ohne Barcode'));
+    : (id ? 'Eintrag bearbeiten' : (focusField ? 'Noch einmal kaufen' : barcode ? 'Gescanntes Produkt' : 'Ohne Barcode'));
 
   if (sourceHint) {
     els.entrySourceHint.textContent = sourceHint;
@@ -1327,6 +1331,9 @@ function openEntryForm({
     }
   }
 
+  state.askPrice = !isProductMode && !id && !loading && !focusField;
+  updatePriceQuestion();
+
   els.entryDate.value = date || toISODate(new Date());
   updateStoreUI();
   updateMoreSummaryPill();
@@ -1339,11 +1346,12 @@ function openEntryForm({
   els.btnDeleteEntry.classList.toggle('hidden', !(id || isProductMode));
   els.btnSaveEntry.textContent = 'Speichern';
 
-  // Beim Produkt will man erst die Preise sehen, nicht die Tastatur
-  els.modalEntry.dataset.ohneTastatur = String(isProductMode);
+  // Beim Produkt und nach dem Scannen will man erst den Preis sehen, nicht die Tastatur
+  els.modalEntry.dataset.ohneTastatur = String(isProductMode || Boolean(barcode && !id));
   if (!alreadyOpen) {
     openModal(els.modalEntry, triggerEl);
   }
+  if (focusField) focusPrice(focusField);
 
   if (!loading) {
     setTimeout(() => {
@@ -1352,9 +1360,22 @@ function openEntryForm({
       if (!name) els.entryName.focus();
       else if (isProductMode) return;
       else if (unitNormalPrice === null || unitNormalPrice === undefined) els.entryNormalPrice.focus();
-      else els.entryDiscountPct.focus();
+      else if (focusField) focusPrice(focusField);
+      else if (id) els.entryDiscountPct.focus();
     }, 180);
   }
+}
+
+/** „Stimmt der Preis?“ steht nur da, solange ein Preis vorgeschlagen und noch nicht beantwortet ist. */
+function updatePriceQuestion() {
+  els.priceQuestion.classList.toggle('hidden', !(state.askPrice && els.entryNormalPrice.value));
+}
+
+/** „Neuer Preis“ ändert den Normalpreis, „Rabatt“ gilt nur für diesen Einkauf. */
+function focusPrice(field) {
+  const input = field === 'discount' ? els.entryDiscountPct : els.entryNormalPrice;
+  input.focus({ preventScroll: true });
+  input.select();
 }
 
 const NAME_PLACEHOLDER = 'Produkt- oder Artikelname';
@@ -1498,7 +1519,7 @@ async function handleBarcodeFound(barcode, triggerEl = null) {
   const typing = els.formEntry.contains(document.activeElement) ? document.activeElement : null;
 
   let hint = `Barcode ${barcode}`;
-  if (result.source === 'local') hint = `Gespeichertes Produkt, ${barcode}`;
+  if (result.source === 'local') hint = 'Schon gespeichert';
   else if (result.source === 'online') hint = `Erkannt, ${barcode}`;
   else if (result.source === 'offline') hint = 'Kein Internet';
   else if (result.source === 'unknown') hint = `Neuer Barcode, ${barcode}`;
@@ -1507,6 +1528,10 @@ async function handleBarcodeFound(barcode, triggerEl = null) {
   if (result.source === 'local' && result.normalPrice != null) {
     const favStore = result.favoriteStoreId ? getStoreById(result.favoriteStoreId) : null;
     priceHintText = favStore ? `Favorit: ${favStore.name}` : 'Gespeicherter Preis';
+  }
+  if (result.priceSeen) {
+    const month = new Date(result.priceSeen.date).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
+    priceHintText = `${result.priceSeen.store || 'Gesehen'}, ${month}`;
   }
 
   // Hausmarke mit nur einem möglichen Geschäft: gleich eintragen
@@ -1539,7 +1564,9 @@ async function handleBarcodeFound(barcode, triggerEl = null) {
     typed.forEach(([el, value]) => { el.value = value; });
     state.calcLastEdited = lastEdited;
     recalculate({ source: 'normal' });
+    if (typed.some(([el]) => el === els.entryNormalPrice)) state.askPrice = false;
   }
+  updatePriceQuestion();
   updateMoreSummaryPill();
   state.entryOffline = result.source === 'offline';
   els.entryName.placeholder = state.entryOffline ? 'Name kommt von selbst' : NAME_PLACEHOLDER;
@@ -3113,6 +3140,15 @@ function initEvents() {
   els.entryNormalPrice.addEventListener('input', () => {
     recalculate({ source: 'normal' });
     els.savedPriceHint.classList.add('hidden');
+    state.askPrice = false;
+    updatePriceQuestion();
+  });
+  els.priceQuestion.addEventListener('click', (e) => {
+    const answer = e.target.closest('[data-price-answer]')?.dataset.priceAnswer;
+    if (!answer) return;
+    if (answer !== 'yes') focusPrice(answer);
+    state.askPrice = false;
+    updatePriceQuestion();
   });
   els.entryDiscountPct.addEventListener('input', () => recalculate({ source: 'percent' }));
   els.entryFinalPrice.addEventListener('input', () => recalculate({ source: 'final' }));
@@ -3223,6 +3259,20 @@ function initEvents() {
   });
 
   // Delete Entry or Product (mit direktem Rückgängig-Knopf!)
+  function deleteEntryWithUndo(id) {
+    const removed = getEntryById(id);
+    if (!removed) return;
+    deleteEntry(id);
+    renderAll({ animate: false });
+    showToast(`„${removed.name}“ gelöscht`, {
+      actionLabel: 'Rückgängig',
+      onAction: () => {
+        restoreEntry(removed);
+        renderAll({ animate: false });
+        showToast(`„${removed.name}“ wiederhergestellt`);
+      }
+    });
+  }
   function deleteProductWithUndo(barcode) {
     const removed = deleteProduct(barcode);
     if (!removed) return;
@@ -3247,19 +3297,10 @@ function initEvents() {
     }
     const id = els.entryId.value;
     if (!id) return;
-    const removedEntry = getEntryById(id);
-    deleteEntry(id);
     await closeModal(els.modalEntry);
-    renderAll({ animate: false });
-    showToast('Eintrag gelöscht', removedEntry ? {
-      actionLabel: 'Rückgängig',
-      onAction: () => {
-        restoreEntry(removedEntry);
-        renderAll({ animate: false });
-        showToast('Eintrag wiederhergestellt');
-      }
-    } : {});
+    deleteEntryWithUndo(id);
   });
+  initSwipeDelete(els.breakdownContainer, deleteEntryWithUndo);
 
   // Budget Modal
   els.formBudget.addEventListener('submit', async (e) => {
@@ -3458,6 +3499,33 @@ function initEvents() {
     if (qtyStep) {
       const bar = qtyStep.closest('.quick-qty-bar');
       if (bar) updateQuickQtyBar(bar, (Number(bar.dataset.qty) || 1) + Number(qtyStep.dataset.qtyDelta));
+      return;
+    }
+
+    // Preis stimmt nicht: ins Fenster, Menge und Geschäft bleiben
+    const change = e.target.closest('[data-rebuy-change]');
+    if (change) {
+      const bar = change.closest('.quick-qty-bar');
+      const product = getProductByBarcode(bar.dataset.qtyBar);
+      if (!product) return;
+      const usual = getProductPreferredDefaults(product);
+      const storeId = bar.querySelector('[data-qty-store]')?.value || usual.storeId;
+      const plusBtn = change.closest('.product-db-card')?.querySelector('[data-open-qty-rebuy]');
+      closeAllQuickQtyBars();
+      openEntryForm({
+        barcode: product.barcode,
+        name: product.name,
+        brand: product.brand || '',
+        categoryId: product.categoryId,
+        subcategoryId: product.subcategoryId || '',
+        storeId,
+        favoriteStoreId: product.favoriteStoreId || '',
+        imageUrl: product.imageUrl || '',
+        quantity: Number(bar.dataset.qty) || 1,
+        unitNormalPrice: product.pricesByStore?.[storeId] ?? usual.normalPrice,
+        focusField: change.dataset.rebuyChange,
+        triggerEl: plusBtn
+      });
       return;
     }
 
@@ -3968,7 +4036,7 @@ function init() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) catchUpWaiting(); });
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=72').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=73').catch(() => {});
   }
 }
 
