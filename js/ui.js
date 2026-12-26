@@ -1,19 +1,20 @@
+import { createSearch } from './suche.js?v=72';
 import {
   CATEGORIES,
   getCustomCategories,
   getSubcategoriesFor,
   resolveCategoryHierarchy
-} from './categories.js?v=70';
+} from './categories.js?v=72';
 import {
   formatEuro,
   formatInputMoney,
   formatPercent,
   roundMoney,
   roundPercent
-} from './calculator.js?v=70';
-import { getProductPreferredDefaults, getStoreById } from './db.js?v=70';
-import { renderIcon } from './icons.js?v=70';
-import { groupStores } from './stores.js?v=70';
+} from './calculator.js?v=72';
+import { getProductPreferredDefaults, getStoreById } from './db.js?v=72';
+import { renderIcon } from './icons.js?v=72';
+import { groupStores } from './stores.js?v=72';
 
 export function escapeHtml(str) {
   return String(str || '')
@@ -424,7 +425,11 @@ export function renderProductsList({
   groupByCategory = false
 }) {
   const q = (query || '').trim().toLowerCase();
-  const filtered = products.filter((p) => {
+  const search = createSearch(products);
+  const hits = q ? search.find(products, q) : products;
+  const named = new Set(hits);
+  // Treffer im Namen zuerst, danach Kategorie, Geschäft und Barcode
+  const filtered = [...hits, ...products.filter((p) => !named.has(p))].filter((p) => {
     const { main, sub } = resolveCategoryHierarchy(p.categoryId, p.subcategoryId);
     if (categoryFilter === '__custom__' && !main.custom) return false;
     if (categoryFilter === '__auto__' && main.custom) return false;
@@ -442,10 +447,9 @@ export function renderProductsList({
       if (!hasStore) return false;
     }
 
-    if (!q) return true;
+    if (!q || named.has(p)) return true;
     const favStore = p.favoriteStoreId ? getStoreById(p.favoriteStoreId) : null;
     return (
-      (p.name || '').toLowerCase().includes(q) ||
       (p.barcode || '').includes(q) ||
       main.label.toLowerCase().includes(q) ||
       (sub && sub.label.toLowerCase().includes(q)) ||
@@ -455,6 +459,17 @@ export function renderProductsList({
 
   if (!filtered.length) {
     const hasFilter = Boolean(q || categoryFilter || storeFilter);
+    const guessed = q ? search.guess(products, q) : [];
+    if (guessed.length) {
+      const typed = query.trim();
+      container.innerHTML = `
+        <div class="empty-state">
+          <h3 class="empty-title">„${escapeHtml(typed)}“ steht bei keinem Produkt</h3>
+          <p class="empty-text">Meinst du eins davon? Die App merkt es sich.</p>
+          <div class="blatt gemeint">${guessed.map((p) => `<button type="button" class="vorschlag" data-gemeint="${escapeHtml(typed)}" data-gemeint-name="${escapeHtml(p.name)}"><span class="vorschlag-name">${escapeHtml(p.name)}</span></button>`).join('')}</div>
+        </div>`;
+      return;
+    }
     container.innerHTML = `
       <div class="empty-state">
         ${hasFilter ? '' : `<svg class="leer-milch" viewBox="0 0 110 184" aria-hidden="true"><g fill="#fff" stroke="#1b1a17" stroke-width="3" stroke-linejoin="round"><path d="M22 4h66v10H22z"/><path d="M4 46 22 14h66l18 32z" fill="#f6f4ef"/><path d="M4 46h102v140H4z"/><rect x="18" y="98" width="74" height="52" rx="6"/></g><path d="M28 107v34M35 107v34M44 107v34M52 107v34M61 107v34M67 107v34M76 107v34M82 107v34" stroke="#1b1a17" stroke-width="3.4"/><text x="17" y="82" font-size="25" font-weight="700" fill="#1b1a17">Milch</text></svg>`}

@@ -11,8 +11,8 @@
   <title>Skontio – Einkäufe &amp; Rabatte</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=47" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=49" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=72" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=72" />
   <!-- iPhone vom Homebildschirm: gleich das Zeichen statt einer weißen Fläche, bis die App geladen ist -->
   <link rel="apple-touch-startup-image" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)" href="./assets/start/hell-640x1136.png" />
   <link rel="apple-touch-startup-image" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)" href="./assets/start/nacht-640x1136.png" />
@@ -52,16 +52,16 @@
       if (paper) document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => { meta.content = paper; });
     } catch { /* unlesbare Einstellungen: es bleibt bei Hell */ }
   </script>
-  <link rel="stylesheet" href="./styles.css?v=70" />
+  <link rel="stylesheet" href="./styles.css?v=72" />
   <!-- Fallback-Bibliothek für ältere Browser ohne WASM/BarcodeDetector -->
   <script src="./vendor/html5-qrcode.min.js" defer></script>
 </head>
 <body>
   <div id="launch-screen" class="launch-screen" aria-hidden="true">
-    <!-- Der Name als Logo: Das „io“ ist zugleich das Prozentzeichen -->
+    <!-- Der Name als Logo: Aus „i“ und „o“ wird das Prozentzeichen mit Augen -->
     <div class="launch-mark">
       <svg class="wort" viewBox="-4 -80 282.2 90" fill="currentColor" aria-hidden="true"><g stroke="currentColor" stroke-width="4" stroke-linejoin="round"><g transform="translate(0.0 0) rotate(-7 30.0 -28)"><path class="b" style="--i:0" d="M30.5 1.2Q25.6 1.2 20.9 -0.2Q16.2 -1.5 12.4 -3.9Q8.5 -6.3 6.0 -9.3Q3.5 -12.4 3.0 -15.8L21.4 -20.9Q22.3 -18.4 24.5 -16.7Q26.7 -14.9 30.2 -14.7Q33.0 -14.6 35.1 -16.2Q37.3 -17.8 37.3 -20.4Q37.3 -22.1 36.1 -23.7Q34.8 -25.2 32.1 -25.9L21.6 -28.6Q16.2 -30.0 12.4 -32.9Q8.5 -35.8 6.5 -40.0Q4.4 -44.2 4.4 -49.4Q4.4 -59.7 11.2 -65.5Q18.1 -71.2 30.5 -71.2Q37.1 -71.2 42.2 -69.5Q47.2 -67.8 50.9 -64.2Q54.5 -60.5 56.9 -54.6L38.6 -49.3Q38.1 -51.3 36.1 -53.3Q34.0 -55.3 30.5 -55.3Q27.1 -55.3 25.2 -53.8Q23.4 -52.3 23.4 -49.4Q23.4 -47.6 24.9 -46.2Q26.4 -44.9 29.2 -44.2L39.8 -41.5Q47.8 -39.5 52.3 -33.6Q56.8 -27.8 56.8 -20.3Q56.8 -13.4 53.7 -8.6Q50.5 -3.8 44.6 -1.3Q38.7 1.2 30.5 1.2Z"/></g><g transform="translate(60.0 -3) rotate(4 29.3 -28)"><path class="b" style="--i:1" d="M4.5 -0.0L4.5 -70.0L22.5 -70.0L22.5 -35.1L35.6 -50.0L56.6 -50.0L37.5 -27.9L57.6 -0.0L36.9 -0.0L26.2 -14.9L22.5 -10.7L22.5 -0.0Z"/></g><g transform="translate(118.6 3) rotate(-5 29.1 -28)"><path class="b" style="--i:2" d="M29.3 1.2Q21.3 1.2 15.2 -2.1Q9.0 -5.5 5.5 -11.4Q2.0 -17.3 2.0 -25.0Q2.0 -32.7 5.4 -38.6Q8.9 -44.5 15.0 -47.9Q21.2 -51.2 29.1 -51.2Q37.1 -51.2 43.2 -47.9Q49.4 -44.5 52.9 -38.6Q56.3 -32.7 56.3 -25.0Q56.3 -17.3 52.9 -11.4Q49.4 -5.5 43.3 -2.1Q37.2 1.2 29.3 1.2ZM29.3 -15.4Q31.8 -15.4 33.7 -16.6Q35.6 -17.9 36.7 -20.0Q37.8 -22.2 37.8 -25.0Q37.8 -27.8 36.7 -30.0Q35.6 -32.1 33.6 -33.4Q31.7 -34.6 29.1 -34.6Q26.6 -34.6 24.7 -33.4Q22.7 -32.1 21.6 -30.0Q20.5 -27.8 20.5 -25.0Q20.5 -22.2 21.6 -20.1Q22.7 -17.9 24.7 -16.7Q26.7 -15.4 29.3 -15.4Z"/></g><g transform="translate(176.9 -2) rotate(5 28.9 -28)"><path class="b" style="--i:3" d="M4.5 -0.0L4.5 -50.0L21.5 -50.0L22.2 -43.9Q24.6 -47.4 28.1 -49.3Q31.6 -51.2 35.8 -51.2Q41.9 -51.2 45.9 -48.8Q49.9 -46.3 51.9 -41.3Q53.8 -36.3 53.8 -28.6L53.8 -0.0L35.8 -0.0L35.8 -25.6Q35.8 -28.5 35.1 -30.4Q34.5 -32.2 33.2 -33.2Q32.0 -34.2 30.1 -34.3Q26.3 -34.5 24.4 -32.6Q22.5 -30.7 22.5 -26.6L22.5 -0.0Z"/></g><g transform="translate(234.7 1) rotate(-4 21.2 -28)"><path class="b" style="--i:4" d="M26.8 1.2Q17.5 1.2 13.0 -3.2Q8.5 -7.6 8.5 -15.8L8.5 -35.0L1.0 -35.0L1.0 -50.0L8.5 -50.0L8.5 -65.6L26.5 -65.6L26.5 -50.0L36.8 -50.0L36.8 -35.0L26.5 -35.0L26.5 -20.7Q26.5 -17.9 27.3 -16.7Q28.1 -15.5 30.0 -15.5Q30.8 -15.5 32.0 -16.0Q33.2 -16.5 33.9 -17.0L40.0 -4.0Q37.7 -2.0 34.0 -0.4Q30.3 1.2 26.8 1.2Z"/></g></g></svg>
-      <svg class="zeichen" viewBox="0 -80 97 90" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor"><path stroke-width="13" stroke-linecap="round" d="M57 -72 27 2"/><circle cx="20" cy="-54" r="13.7" stroke-width="8.6"/><circle cx="70" cy="-22" r="19.7" stroke-width="10.6"/></g><g class="blick"><circle cx="17" cy="-54" r="5"/><circle cx="65" cy="-23" r="7.6"/></g></svg>
+      <svg class="zeichen" viewBox="0 -80 97 90" fill="currentColor" aria-hidden="true"><g transform="translate(42 -35)"><rect class="strich" x="-6.5" y="-46.4" width="13" height="92.8" rx="6.5" transform="rotate(22.07)"/></g><g fill="none" stroke="currentColor"><circle class="punkt" cx="20" cy="-54" r="13.7" stroke-width="8.6"/><circle class="ring" cx="70" cy="-22" r="19.7" stroke-width="10.6"/></g><g class="blick"><circle class="pupille" cx="17" cy="-54" r="5"/><circle class="pupille" cx="65" cy="-23" r="7.6"/></g></svg>
     </div>
   </div>
 
@@ -1093,7 +1093,7 @@
           <li><strong>MusicBrainz</strong> (<code>musicbrainz.org</code>) für Musik, wenn dort nichts gefunden wurde</li>
           <li><strong>Deutsche Nationalbibliothek</strong> (<code>dnb.de</code>) und danach <strong>Open Library</strong> (<code>openlibrary.org</code>) für Bücher</li>
         </ul>
-        <p>Dabei wird technisch bedingt deine IP-Adresse an den jeweiligen Dienst übermittelt (Art. 6 Abs. 1 lit. f DSGVO – berechtigtes Interesse an der automatischen Produkterkennung). Einige dieser Dienste sitzen außerhalb der EU, z. B. in den USA. Das Produktbild wird einmal geladen und danach auf deinem Gerät gespeichert. Hast du beim Scannen kein Internet, merkt sich die App den Barcode auf deinem Gerät und fragt später nach, sobald wieder Internet da ist. Auf manchen Geräten geschieht das auch bei geschlossener App. Wenn du Artikel ohne Barcode erfasst, wird nichts gesendet.</p>
+        <p>Dabei wird technisch bedingt deine IP-Adresse an den jeweiligen Dienst übermittelt (Art. 6 Abs. 1 lit. f DSGVO – berechtigtes Interesse an der automatischen Produkterkennung). Einige dieser Dienste sitzen außerhalb der EU, z. B. in den USA. Das Produktbild wird einmal geladen und danach auf deinem Gerät gespeichert. Hast du beim Scannen kein Internet, merkt sich die App den Barcode auf deinem Gerät und fragt später nach, sobald wieder Internet da ist. Auf manchen Geräten geschieht das auch bei geschlossener App. Damit die Suche auch andere Namen findet, fragt die App für schon gespeicherte Produkte einmal mit der Barcode-Nummer bei Open Food Facts nach. Wenn du Artikel ohne Barcode erfasst, wird nichts gesendet.</p>
 
         <h3>5. Freiwilliges Feedback &amp; Unterstützung</h3>
         <p><strong>Feedback &amp; Fehler (Google Forms):</strong> Erst wenn du aktiv auf „Feedback geben“ tippst, öffnet sich ein externes Google-Formular. Nur die von dir dort eingegebenen Angaben (sowie optional eingefügte Fehlerberichte ohne Einkaufsdaten) werden über Google an uns übermittelt (Art. 6 Abs. 1 lit. a und f DSGVO).</p>
@@ -1121,6 +1121,6 @@
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js?v=70"></script>
+  <script type="module" src="./js/app.js?v=72"></script>
 </body>
 </html>

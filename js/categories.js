@@ -691,6 +691,12 @@ const OFF_TAG_RULES = [
 
 // Spezifischere Non-Food-Regeln stehen bewusst vor breiteren Lebensmittel-Stämmen (z. B. Motoröl vor Öl, Kaffeemaschine vor Kaffee).
 const KEYWORD_RULES = [
+  // Kein Geschirr, obwohl „Tasse“ drinsteckt
+  {
+    categoryId: 'lebensmittel',
+    subcategoryId: 'brot-backwaren',
+    words: ['tassenkuchen', 'mug cake', 'backmischung']
+  },
   // Haustier zuerst: „Katzenfutter Lachs“ ist kein Fisch
   {
     categoryId: 'tier',

@@ -1,14 +1,15 @@
 /** Einkaufszettel: aufschreiben, abhaken, beim Scannen von selbst abhaken. */
 
-import { formatEuro, roundMoney } from './calculator.js?v=70';
-import { SUBCATEGORIES, detectCategory } from './categories.js?v=70';
+import { formatEuro, roundMoney } from './calculator.js?v=72';
+import { SUBCATEGORIES, detectCategory } from './categories.js?v=72';
 import {
   addShoppingList, generateId, getAllStores, getEntries, getProductsList, getShoppingList,
   getShoppingLists, saveShoppingList, saveShoppingLists
-} from './db.js?v=70';
-import { storesForProduct } from './housebrands.js?v=70';
-import { groupStores } from './stores.js?v=70';
-import { escapeHtml } from './ui.js?v=70';
+} from './db.js?v=72';
+import { storesForProduct } from './housebrands.js?v=72';
+import { groupStores } from './stores.js?v=72';
+import { createSearch, learnWord, plain } from './suche.js?v=72';
+import { escapeHtml } from './ui.js?v=72';
 
 const MAX_SUGGESTIONS = 5;
 const MAX_RESULTS = 20;
@@ -55,6 +56,7 @@ function matchesCompound(itemText, productName) {
 /** Hakt alles ab, was gerade gekauft wurde: zuerst auf dem Zettel des Geschäfts, dann auf „Allgemein“, dann auf den übrigen. */
 export function tickOffPurchased(names, storeId = '') {
   const list = getShoppingList();
+  const search = createSearch();
   const storeOf = new Map(getShoppingLists().map((l) => [l.id, l.storeId]));
   const rank = (it) => {
     if (storeId && storeOf.get(it.listId) === storeId) return 0;
@@ -62,7 +64,8 @@ export function tickOffPurchased(names, storeId = '') {
   };
   const ordered = [...list].sort((a, b) => rank(a) - rank(b));
   let changed = false;
-  for (const name of names) {
+  for (const bought of names) {
+    const name = search.fullName({ name: bought });
     const item = ordered.find((it) => !it.done && matchesItem(it.text, name))
       || ordered.find((it) => !it.done && matchesCompound(it.text, name));
     if (item) {
@@ -78,19 +81,16 @@ function byNewest(a, b) {
 }
 
 /** Letzter Preis, auf dem Zettel eines Geschäfts zuerst der von dort. */
-function lastPrice(text, entries, products, storeId) {
+function lastPrice(text, entries, products, storeId, search) {
   if (storeId) {
-    const there = products.find((p) => p.pricesByStore?.[storeId] > 0 && matchesItem(text, p.name))?.pricesByStore[storeId];
-    const paid = lastPrice(text, entries.filter((e) => e.storeId === storeId), [], '');
+    const there = products.find((p) => p.pricesByStore?.[storeId] > 0 && matchesItem(text, search.fullName(p)))?.pricesByStore[storeId];
+    const paid = lastPrice(text, entries.filter((e) => e.storeId === storeId), [], '', search);
     if (there != null || paid != null) return there ?? paid;
   }
-  const entry = entries.find((e) => matchesItem(text, e.name)) || entries.find((e) => matchesCompound(text, e.name));
+  const entry = entries.find((e) => matchesItem(text, e.name)) || entries.find((e) => matchesCompound(text, search.fullName(e)));
   if (entry) return entry.unitFinalPrice;
-  return products.find((p) => p.normalPrice != null && matchesItem(text, p.name))?.normalPrice ?? null;
+  return products.find((p) => p.normalPrice != null && matchesItem(text, search.fullName(p)))?.normalPrice ?? null;
 }
-
-const plain = (text) => String(text || '').toLowerCase()
-  .replace(/[äöüß]/g, (c) => ({ ä: 'ae', ö: 'oe', ü: 'ue', ß: 'ss' })[c]);
 
 /**
  * Alles schon mal Gekaufte, das Häufigste zuerst. Ein Einkauf (gleicher Tag, gleiches Geschäft)
@@ -104,22 +104,20 @@ export function boughtProducts(entries) {
     if (entry.barcode && !nameOfBarcode.has(entry.barcode)) nameOfBarcode.set(entry.barcode, entry.name);
     const name = (entry.barcode && nameOfBarcode.get(entry.barcode)) || entry.name;
     const key = plain(name).trim();
-    if (!found.has(key)) found.set(key, { name, trips: new Set() });
+    if (!found.has(key)) found.set(key, { name, barcode: entry.barcode || '', categoryId: entry.categoryId, subcategoryId: entry.subcategoryId, trips: new Set() });
     found.get(key).trips.add(`${entry.date}|${entry.storeId || ''}`);
   }
   return [...found.values()]
-    .map(({ name, trips }) => ({ name, count: trips.size }))
+    .map(({ trips, ...item }) => ({ ...item, count: trips.size }))
     .sort((a, b) => b.count - a.count);
 }
 
 /** Ohne Suche die 5 häufigsten, die noch nicht auf dem Zettel stehen. Mit Suche alles Passende. */
-function suggest(typed, list, bought) {
-  const words = plain(typed).split(/\s+/).filter(Boolean);
-  if (!words.length) {
-    return bought.filter(({ name }) => !list.some((it) => matchesItem(it.text, name))).slice(0, MAX_SUGGESTIONS);
+function suggest(typed, list, bought, search) {
+  if (!typed) {
+    return bought.filter((item) => !list.some((it) => matchesItem(it.text, search.fullName(item)))).slice(0, MAX_SUGGESTIONS);
   }
-  return bought
-    .filter(({ name }) => words.every((word) => plain(name).includes(word)))
+  return search.find(bought, typed)
     .slice(0, MAX_RESULTS)
     .map((item) => ({ ...item, listed: list.some((it) => !it.done && plain(it.text) === plain(item.name)) }));
 }
@@ -142,6 +140,8 @@ export function initShopping({ showToast, openNote, closeNote }) {
   const newNote = $('postit-neuer-zettel');
   const newInput = $('input-zettel-neu');
   const newStores = $('zettel-neu-geschaefte');
+  let drag = null;
+  let openRow = null;
   let current = localStorage.getItem('skontio_zettel_offen') || '';
 
   const lists = () => getShoppingLists();
@@ -188,19 +188,23 @@ export function initShopping({ showToast, openNote, closeNote }) {
   }
 
   function render() {
+    openRow = null;
+    drag = null;
     renderTabs();
     const { id: listId, name: listName, storeId } = active();
     const list = itemsOn(listId);
     const entries = getEntries().sort(byNewest);
     const products = getProductsList();
+    const search = createSearch(products);
     let total = 0;
 
     itemsEl.innerHTML = list.map((item) => {
-      const single = lastPrice(item.text, entries, products, storeId);
+      const single = lastPrice(item.text, entries, products, storeId, search);
       const price = single == null ? null : roundMoney(single * pieces(item.text));
       if (price != null && !item.done) total += price;
       return `
-        <li>
+        <li class="zettel-zug">
+          <button type="button" class="zettel-weg" data-weg="${escapeHtml(item.id)}" aria-label="${escapeHtml(item.text)} löschen">Löschen</button>
           <button type="button" class="zettel-row" role="checkbox" aria-checked="${item.done}" data-tick="${escapeHtml(item.id)}">
             <span class="haken" aria-hidden="true"><svg viewBox="0 0 26 26" width="26" height="26" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect class="haken-box" x="1" y="1" width="24" height="24" rx="7"/><path class="haken-strich" pathLength="1" d="M7.5 13.6l3.8 3.8 7.4-8.4"/></svg></span>
             <span class="zettel-text"><span>${escapeHtml(item.text)}</span></span>
@@ -232,12 +236,14 @@ export function initShopping({ showToast, openNote, closeNote }) {
       bought = [...there, ...bought.filter((b) => !names.has(b.name) && sold(b))];
     }
     const typed = searchInput.value.trim() || input.value.trim();
-    const found = suggest(typed, list, bought);
+    const found = suggest(typed, list, bought, search);
+    // Nichts gefunden: Ähnliches zum Antippen anbieten. Was du wählst, merkt sich die App
+    const guessed = typed && !found.length ? search.guess(bought, typed).map((b) => ({ ...b, guess: typed })) : [];
     suggestBox.classList.toggle('hidden', !bought.length);
     noneEl.classList.toggle('hidden', found.length > 0);
-    noneEl.textContent = typed ? `„${typed}“ hast du noch nicht gekauft.` : 'Alles davon steht schon auf dem Zettel.';
-    suggestEl.innerHTML = found.map(({ name, count, listed }) => `
-      <button type="button" class="vorschlag" data-suggest="${escapeHtml(name)}"${listed ? ' disabled' : ''}>
+    noneEl.textContent = typed ? (guessed.length ? `„${typed}“ steht bei keinem Einkauf. Meinst du eins davon?` : `„${typed}“ hast du noch nicht gekauft.`) : 'Alles davon steht schon auf dem Zettel.';
+    suggestEl.innerHTML = [...found, ...guessed].map(({ name, count, listed, guess }) => `
+      <button type="button" class="vorschlag" data-suggest="${escapeHtml(name)}"${guess ? ` data-gemeint="${escapeHtml(guess)}"` : ''}${listed ? ' disabled' : ''}>
         <span class="vorschlag-name">${escapeHtml(name)}</span>
         <span class="vorschlag-zahl">${listed ? 'steht drauf' : `${count}× gekauft`}</span>
       </button>`).join('');
@@ -248,7 +254,7 @@ export function initShopping({ showToast, openNote, closeNote }) {
     const rows = () => [...itemsEl.querySelectorAll('[data-tick]')];
     const before = new Map(rows().map((r) => [r.dataset.tick, r.getBoundingClientRect().top]));
     render();
-    if (document.documentElement.dataset.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (still()) return;
     for (const row of rows()) {
       const shift = (before.get(row.dataset.tick) ?? NaN) - row.getBoundingClientRect().top;
       if (shift) row.animate([{ transform: `translateY(${shift}px)` }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
@@ -287,10 +293,102 @@ export function initShopping({ showToast, openNote, closeNote }) {
   searchInput.addEventListener('input', render);
   suggestEl.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-suggest]');
-    if (btn) add(btn.dataset.suggest);
+    if (!btn) return;
+    const { suggest: name, gemeint } = btn.dataset;
+    const forget = gemeint ? learnWord(name, gemeint) : null;
+    add(name);
+    if (forget) {
+      showToast(`Gemerkt: „${gemeint}“ findet jetzt „${name}“`, { actionLabel: 'Vergessen', onAction: () => { forget(); render(); }, duration: 6000 });
+    }
   });
 
+  // Nach links wischen: ein Stück zeigt „Löschen“, weit oder schnell löscht sofort. Rückgängig geht immer.
+  const OPEN = 112;
+  let justDragged = false;
+  const still = () => document.documentElement.dataset.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const place = (li, x) => {
+    li.style.setProperty('--zug', `${x}px`);
+    li.classList.toggle('ist-offen', x < 0);
+    li.classList.toggle('ist-weit', x <= -li.offsetWidth * 0.45);
+  };
+  const shut = (except = null) => {
+    if (openRow && openRow !== except) { place(openRow, 0); openRow = null; }
+  };
+
+  async function removeItem(li, id) {
+    const before = getShoppingList();
+    const at = before.findIndex((it) => it.id === id);
+    if (at < 0) return;
+    const item = before[at];
+    openRow = null;
+    if (!still()) {
+      const row = li.querySelector('.zettel-row');
+      await row.animate([{ transform: getComputedStyle(row).transform }, { transform: 'translateX(-105%)' }], { duration: 160, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {});
+    }
+    saveShoppingList(getShoppingList().filter((it) => it.id !== id));
+    renderMoved();
+    showToast(`„${item.text}“ gelöscht`, {
+      actionLabel: 'Rückgängig',
+      onAction: () => {
+        const now = getShoppingList();
+        if (!now.some((it) => it.id === id)) now.splice(Math.min(at, now.length), 0, item);
+        saveShoppingList(now);
+        renderMoved(id);
+      }
+    });
+  }
+
+  itemsEl.addEventListener('pointerdown', (e) => {
+    justDragged = false;
+    const li = e.target.closest('.zettel-zug');
+    if (e.button !== 0 || !li || e.target.closest('[data-weg]')) return;
+    drag = { li, id: e.pointerId, startX: e.clientX, startY: e.clientY, from: li === openRow ? -OPEN : 0, x: 0, moved: false, lastX: e.clientX, lastT: e.timeStamp, speed: 0 };
+  });
+  itemsEl.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
+    if (!drag.moved) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { drag = null; return; }
+      if (Math.abs(dx) < 10) return;
+      drag.moved = true;
+      drag.startX = e.clientX;
+      shut(drag.li);
+      drag.li.classList.add('wird-gezogen');
+      itemsEl.setPointerCapture(e.pointerId);
+      return;
+    }
+    drag.speed = (e.clientX - drag.lastX) / Math.max(1, e.timeStamp - drag.lastT);
+    drag.lastX = e.clientX;
+    drag.lastT = e.timeStamp;
+    drag.x = Math.min(0, drag.from + dx);
+    place(drag.li, drag.x);
+  });
+  const release = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { li, x, moved, speed } = drag;
+    drag = null;
+    if (!moved) return;
+    justDragged = true;
+    setTimeout(() => { justDragged = false; }, 160);
+    li.classList.remove('wird-gezogen');
+    if (e.type === 'pointerup' && (li.classList.contains('ist-weit') || (x < -60 && speed < -0.6))) {
+      removeItem(li, li.querySelector('[data-weg]').dataset.weg);
+      return;
+    }
+    const stay = e.type === 'pointerup' && x < -48 && speed < 0.4;
+    place(li, stay ? -OPEN : 0);
+    openRow = stay ? li : null;
+  };
+  itemsEl.addEventListener('pointerup', release);
+  itemsEl.addEventListener('pointercancel', release);
+
   itemsEl.addEventListener('click', (e) => {
+    if (justDragged) return;
+    const weg = e.target.closest('[data-weg]');
+    if (weg) { removeItem(weg.closest('li'), weg.dataset.weg); return; }
+    // Ein offenes „Löschen“ geht beim Antippen erst einmal zu
+    if (openRow) { shut(); return; }
     const row = e.target.closest('[data-tick]');
     if (!row) return;
     const list = getShoppingList();

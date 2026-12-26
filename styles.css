@@ -3854,7 +3854,8 @@ body:has(.postit-overlay:not(.hidden)) .toast { bottom: calc(var(--safe-bottom) 
   --separator: #dedbd3; --bg-cell: #ffffff; --fill: #ffffff; --fill-2: #f3f1ec; --red-text: #9c1c14; --warn-text: #7a3d00; --save-text: #1b1a17;
   margin-left: -24px; margin-right: -24px; padding: 24px;
   background: #ffe48a; color: var(--label);
-  border-bottom: 16px solid #1b1a17;
+  /* Der schwarze Streifen liegt zwischen Gelb, sonst verschwindet er im dunklen Modus */
+  border-bottom: 12px solid #000000; box-shadow: 0 6px 0 #ffe48a; margin-bottom: 6px;
 }
 .page-large-title { font-size: clamp(1.875rem, 9vw, 2.25rem); line-height: 1.15; letter-spacing: -0.02em; }
 .zettel-kopf { align-items: center; }
@@ -3867,9 +3868,22 @@ body:has(.postit-overlay:not(.hidden)) .toast { bottom: calc(var(--safe-bottom) 
 @media (prefers-color-scheme: dark) { :root[data-theme="system"] .prozent { background: var(--tag); color: var(--auf-gelb); } }
 :root[data-theme] .szene .prozent { background: #1b1a17; color: #ffe48a; }
 
-/* Einkaufszettel: Das Blatt steht auf der Tischkante */
-.szene--zettel { padding-bottom: 0; }
-.szene--zettel .blatt { border: 3px solid #1b1a17; border-bottom: 0; border-radius: 6px 6px 0 0; }
+/* Einkaufszettel: ein ganzes Blatt mit Rand rundherum */
+.szene--zettel .blatt { border: 3px solid #1b1a17; border-radius: 6px; }
+.szene--zettel .zettel-neu { padding-right: 17px; }
+
+/* Zettel: nach links wischen löscht */
+.zettel-zug { position: relative; overflow: hidden; touch-action: pan-y; }
+.zettel-zug .zettel-row { position: relative; z-index: 1; background-color: var(--bg-cell); transform: translateX(var(--zug, 0)); transition: transform 0.24s var(--ease-glide); -webkit-user-select: none; user-select: none; }
+.wird-gezogen .zettel-row { transition: none; }
+.zettel-weg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; padding-right: 20px; background: #f6d5d0; color: #8c1610; font-size: 1.125rem; font-weight: 600; visibility: hidden; }
+.ist-offen .zettel-weg, .zettel-weg:focus-visible { visibility: visible; }
+.ist-weit .zettel-weg { background: #8c1610; color: #ffffff; }
+:root[data-motion="off"] .zettel-zug .zettel-row { transition: none; }
+.gemeint { margin-top: 20px; border: 3px solid var(--label); border-radius: 6px; }
+.gemeint .vorschlag { min-height: 64px; }
+.gemeint .vorschlag { grid-template-columns: 1fr; }
+.gemeint .vorschlag::before { display: none; }
 .szene--zettel .zettel-row { min-height: 64px; gap: 16px; font-size: 1.25rem; font-weight: 600; }
 .szene--zettel .zettel-preis { font-weight: 400; }
 .szene--zettel .haken { height: 30px; }
@@ -3911,36 +3925,49 @@ body:has(.postit-overlay:not(.hidden)) .toast { bottom: calc(var(--safe-bottom) 
 .laesst-los .view.active { transition: transform 0.25s var(--ease-glide); }
 :root[data-gezogen] .launch-screen { display: none; }
 
-/* Startbild: Das Prozentzeichen macht Platz, der Name springt Buchstabe für Buchstabe dazu, dann schaut es ihn an */
-.launch-screen { background: #fbd35a; color: #1b1a17; --grund: #fbd35a; }
+/* Startbild: Erst steht da „Skontio“. Dann kippt das i zum Schrägstrich, sein Punkt und das o werden die Augen,
+   und die schauen den Namen an. Das erste Bild ist dasselbe wie in assets/start und den App-Startbildern. */
+.launch-screen { background: #fbd35a; color: #1b1a17; }
 .launch-mark { display: flex; width: min(66vw, 300px); }
 .launch-mark svg { display: block; min-width: 0; overflow: visible; }
 .launch-mark .wort { flex: 282.2; }
 .launch-mark .zeichen { flex: 97; }
 .brand-logo { display: block; height: 34px; width: auto; }
 .launch-mark .b { transform-box: fill-box; transform-origin: 50% 100%; }
+.launch-mark .strich { transform: rotate(22.07deg); }
 .launch-mark .blick { transform-origin: 48px -38px; }
-@keyframes start-mitte { from { transform: translateX(-37.21%); } }
-@keyframes start-buchstabe {
-  from { transform: translateY(26px) scale(0.2, 0.1); opacity: 0; }
-  45% { opacity: 1; }
-  65% { transform: translateY(-9px) scale(0.97, 1.07); }
-  to { transform: none; opacity: 1; }
+.launch-mark .pupille { transform-box: fill-box; transform-origin: center; }
+@keyframes start-hops { 40% { transform: translateY(-9px) scale(0.97, 1.05); } 75% { transform: scale(1.04, 0.95); } }
+@keyframes start-strich {
+  from { transform: translate(-27px, 10px) rotate(5deg); x: -11px; y: -27px; width: 22px; height: 54px; rx: 2px; }
+  60% { transform: rotate(30deg); }
+  80% { transform: rotate(19deg); }
 }
+@keyframes start-punkt {
+  from { transform: translate(-3px, -14px); r: 5.4px; stroke-width: 10.8px; }
+  45% { transform: translate(-2px, -22px); }
+  80% { transform: translate(0, 2px); }
+}
+@keyframes start-ring {
+  from { transform: translate(-7px, -3px); r: 19px; stroke-width: 20px; }
+  60% { transform: translate(4px, 1px); }
+}
+@keyframes start-pupille { from { transform: scale(0); } 70% { transform: scale(1.25); } }
 @keyframes start-blick {
-  0%, 22% { transform: translate(4px, 0.5px); }
-  30%, 66% { transform: none; }
-  70% { transform: translate(4px, 0.5px); }
-  76% { transform: translate(4px, 0.5px) scaleY(0.1); }
-  82%, 90% { transform: translate(4px, 0.5px); }
-  100% { transform: none; }
+  0%, 18% { transform: translate(4px, 0.5px); }
+  30%, 58% { transform: none; }
+  64% { transform: scaleY(0.1); }
+  70%, 100% { transform: none; }
 }
-:root:not([data-motion="off"]) .launch-mark { animation: start-mitte 0.5s 0.25s var(--ease-glide) backwards; }
-:root:not([data-motion="off"]) .launch-mark .b { animation: start-buchstabe 0.42s calc(0.62s - var(--i) * 0.075s) cubic-bezier(0.3, 0.7, 0.3, 1) backwards; }
-:root:not([data-motion="off"]) .launch-mark .blick { animation: start-blick 2s 0.1s ease-in-out backwards; }
+:root:not([data-motion="off"]) .launch-mark .b { animation: start-hops 0.36s calc(0.62s + var(--i) * 0.07s) ease-in-out backwards; }
+:root:not([data-motion="off"]) .launch-mark .strich { animation: start-strich 0.55s 1s var(--ease-glide) backwards; }
+:root:not([data-motion="off"]) .launch-mark .punkt { animation: start-punkt 0.55s 1.04s var(--ease-glide) backwards; }
+:root:not([data-motion="off"]) .launch-mark .ring { animation: start-ring 0.5s 1.08s var(--ease-glide) backwards; }
+:root:not([data-motion="off"]) .launch-mark .pupille { animation: start-pupille 0.24s 1.5s ease-out backwards; }
+:root:not([data-motion="off"]) .launch-mark .blick { animation: start-blick 1.3s 1.6s ease-in-out backwards; }
 @media (prefers-color-scheme: dark) { :root[data-theme="system"] .launch-screen { background: #161512; color: #fbd35a; } }
 :root[data-theme="dark"] .launch-screen { background: #161512; color: #fbd35a; }
-@media (prefers-reduced-motion: reduce) { .launch-mark, .launch-mark .b, .launch-mark .blick { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .launch-mark * { animation: none !important; } }
 
 /* Fenster lassen sich nur nach oben und unten bewegen, nie seitlich */
 .sheet { overflow-x: hidden; touch-action: pan-y; }

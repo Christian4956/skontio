@@ -1,5 +1,5 @@
-import { detectCategory, resolveCategoryHierarchy } from './categories.js?v=70';
-import { getProductPreferredDefaults } from './db.js?v=70';
+import { detectCategory, resolveCategoryHierarchy } from './categories.js?v=72';
+import { getProductPreferredDefaults, getSearchWords, saveSearchWords } from './db.js?v=72';
 
 /**
  * Echte Beispiel-Barcodes zum schnellen Ausprobieren im Scanner.
@@ -43,10 +43,28 @@ const asXml = async (res) => new DOMParser().parseFromString(await res.text(), '
 const isBook = (barcode) => /^97[89]\d{10}$/.test(barcode);
 
 // product_type=all: eine Anfrage durchsucht Lebensmittel, Drogerie, Tierfutter und alle übrigen Produkte
-const factsUrl = (barcode) => `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(barcode)}.json?product_type=all&fields=product_name,product_name_de,brands,categories_tags,categories,image_front_small_url,quantity,product_type`;
+const factsUrl = (barcode) => `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(barcode)}.json?product_type=all&lc=de&fields=product_name,product_name_de,product_name_en,generic_name,generic_name_de,brands,categories_tags,categories_tags_de,categories,image_front_small_url,quantity,product_type`;
 const dnbUrl = (isbn) => `https://services.dnb.de/sru/dnb?version=1.1&operation=searchRetrieve&query=isbn%3D${isbn}&recordSchema=oai_dc&maximumRecords=1`;
 const openLibraryUrl = (isbn) => `https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`;
 const musicUrl = (barcode) => `https://musicbrainz.org/ws/2/release/?query=barcode:${encodeURIComponent(barcode)}&fmt=json&limit=1`;
+
+/** Hebt die anderen Namen für die Suche auf, z. B. „Tassenkuchen Schokolade“ zu „Glücklich Macher Schokolade“. */
+function keepSearchWords(barcode, p = {}) {
+  const clean = (list) => [...new Set(list.map((t) => String(t || '').trim().slice(0, 120)).filter(Boolean))];
+  const cats = (p.categories_tags_de || []).map((t) => t.replace(/^[a-z]{2}:/, '')).slice(-3);
+  saveSearchWords({
+    ...getSearchWords(),
+    [barcode]: { names: clean([p.product_name_de, p.product_name, p.product_name_en, p.generic_name_de, p.generic_name]), cats: clean(cats) }
+  });
+}
+
+/** Holt nur die anderen Namen. false heißt: gerade kein Internet, später weitermachen. */
+export async function lookupSearchWords(barcode) {
+  const { data, unreachable } = await request(factsUrl(barcode), 6000, asJson);
+  if (unreachable) return false;
+  keepSearchWords(barcode, data?.product);
+  return true;
+}
 
 /** Adressen, die sw.js im Hintergrund schon einmal abholen kann. */
 export function lookupUrls(barcode) {
@@ -124,6 +142,7 @@ export async function lookupBarcode(rawBarcode, getLocalProduct) {
 
   if (offData && offData.status === 1 && offData.product) {
     const p = offData.product;
+    keepSearchWords(barcode, p);
     const baseName = (p.product_name_de || p.product_name || '').trim();
     const brand = (p.brands || '').split(',')[0].trim();
     const qty = (p.quantity || '').trim();

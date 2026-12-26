@@ -16,8 +16,8 @@ import {
   mergeCustomCategories,
   mergeCustomSubcategories,
   resolveCategoryHierarchy
-} from './categories.js?v=70';
-import { DEFAULT_STORES } from './stores.js?v=70';
+} from './categories.js?v=72';
+import { DEFAULT_STORES } from './stores.js?v=72';
 
 const KEYS = {
   ENTRIES: 'sparscan_entries_v1',
@@ -26,7 +26,8 @@ const KEYS = {
   CUSTOM_STORES: 'sparscan_custom_stores_v1',
   RECEIPT_ALIASES: 'skontio_receipt_aliases_v1',
   SHOPPING: 'skontio_shopping_v1',
-  SHOPPING_LISTS: 'skontio_shopping_lists_v1'
+  SHOPPING_LISTS: 'skontio_shopping_lists_v1',
+  SEARCH_WORDS: 'skontio_suchworte_v1'
 };
 
 const MAX_RECEIPT_ALIASES = 500;
@@ -470,6 +471,15 @@ export function deleteEntry(id) {
 
 // --- Einkaufszettel ---
 
+/** Andere Namen eines Produkts: unter dem Barcode die aus der Datenbank, unter „name:…“ die selbst gemerkten. */
+export function getSearchWords() {
+  return readJSON(KEYS.SEARCH_WORDS, {});
+}
+
+export function saveSearchWords(map) {
+  writeJSON(KEYS.SEARCH_WORDS, map);
+}
+
 export function getShoppingList() {
   return readJSON(KEYS.SHOPPING, []).filter((it) => it && typeof it.id === 'string' && typeof it.text === 'string');
 }
@@ -875,6 +885,7 @@ export function exportBackupJSON() {
     receiptAliases: getReceiptAliases(),
     shoppingList: getShoppingList(),
     shoppingLists: getShoppingLists().filter((l) => l.id),
+    searchWords: getSearchWords(),
     products: getProductsMap(),
     entries: getEntries()
   }, null, 2);
@@ -1143,6 +1154,18 @@ export function importBackupJSON(rawText) {
       list.push({ id: generateId(), text, done: item.done === true, listId });
     }
     saveShoppingList(list);
+  }
+
+  // 8. Andere Namen für die Suche ergänzen
+  if (isPlainObject(data.searchWords)) {
+    const texts = (list) => (Array.isArray(list) ? list.filter((w) => typeof w === 'string').map((w) => w.slice(0, 120)).slice(0, 12) : []);
+    const words = getSearchWords();
+    for (const [key, value] of Object.entries(data.searchWords)) {
+      if (!isPlainObject(value) || key.length > 200) continue;
+      if (key.startsWith('name:')) words[key] = { own: [...new Set([...texts(words[key]?.own), ...texts(value.own)])].slice(-12) };
+      else if (/^\d{8,14}$/.test(key) && !words[key]) words[key] = { names: texts(value.names), cats: texts(value.cats) };
+    }
+    saveSearchWords(words);
   }
 
   return { importedEntries, importedProducts, importedStores, importedAliases };
