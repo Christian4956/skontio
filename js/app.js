@@ -1,5 +1,5 @@
-import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=44';
-import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=44';
+import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=45';
+import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=45';
 import {
   CATEGORIES,
   CUSTOM_CATEGORY_COLORS,
@@ -14,7 +14,7 @@ import {
   resolveCategoryHierarchy,
   restoreCustomCategory,
   restoreCustomSubcategory
-} from './categories.js?v=44';
+} from './categories.js?v=45';
 import {
   calcFromFinalPrice,
   calcFromPercent,
@@ -24,7 +24,7 @@ import {
   parseDecimal,
   roundMoney,
   roundPercent
-} from './calculator.js?v=44';
+} from './calculator.js?v=45';
 import {
   addCustomStore,
   clearAllEntries,
@@ -50,9 +50,9 @@ import {
   saveSettings,
   toggleFavoriteStore,
   upsertProduct
-} from './db.js?v=44';
-import { renderIcon } from './icons.js?v=44';
-import { initShopping, tickOffPurchased } from './shopping.js?v=44';
+} from './db.js?v=45';
+import { renderIcon } from './icons.js?v=45';
+import { initShopping, tickOffPurchased } from './shopping.js?v=45';
 import {
   animateNavIcon,
   animateStretchBubble,
@@ -63,11 +63,11 @@ import {
   pulsePop,
   resolveMotionLevel,
   swapDateLabel
-} from './motion.js?v=44';
-import { lookupBarcode } from './openfoodfacts.js?v=44';
-import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=44';
-import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=44';
-import { isReadableReceipt } from './recognize.js?v=44';
+} from './motion.js?v=45';
+import { lookupBarcode } from './openfoodfacts.js?v=45';
+import { parseGermanReceiptText, scanReceiptImage } from './receipt.js?v=45';
+import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=45';
+import { isReadableReceipt } from './recognize.js?v=45';
 import {
   computeReceiptReviewSummary,
   computeSummary,
@@ -85,7 +85,7 @@ import {
   renderReceiptReviewList,
   renderStorePickerList,
   toISODate
-} from './ui.js?v=44';
+} from './ui.js?v=45';
 
 // --- App State ---
 const state = {
@@ -3275,7 +3275,7 @@ function init() {
   maybeTriggerPeriodicSupportPopup({ reason: 'launch' });
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=44').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=45').catch(() => {});
   }
 }
 

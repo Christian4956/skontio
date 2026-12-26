@@ -46,7 +46,6 @@
   --coffee-on-fill: #1b2a52;
 
   --rand: #f2a5a5;
-  --band: #ffd500;
   --zeile: 28px;
   --rand-breite: 44px;
 
@@ -98,7 +97,6 @@
   --fill: #3d4964;
   --fill-2: #2c364d;
   --rand: #84475a;
-  --band: #39456a;
   --save-text: #ff9090;
   --red-text: #ff9090;
   --warn: #ffb938;
@@ -122,7 +120,6 @@
     --fill: #3d4964;
     --fill-2: #2c364d;
     --rand: #84475a;
-  --band: #39456a;
   --save-text: #ff9090;
     --red-text: #ff9090;
     --warn: #ffb938;
@@ -2880,7 +2877,7 @@ button {
 .launch-screen { position: fixed; inset: 0; z-index: 120; display: flex; align-items: center; justify-content: center; background: #ffd500; transition: opacity 0.2s ease; }
 .launch-screen.is-leaving { opacity: 0; pointer-events: none; }
 .launch-mark img { display: block; }
-.status-cover { position: fixed; top: 0; left: 0; right: 0; z-index: 19; height: max(var(--safe-top), 12px); background: var(--band); pointer-events: none; }
+.status-cover { position: fixed; top: 0; left: 0; right: 0; z-index: 19; height: max(var(--safe-top), 12px); background: var(--bg); pointer-events: none; }
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -2949,15 +2946,14 @@ button {
 }
 
 /* Gelb als Akzent: Auswahl, Budget und Plus wie mit dem Textmarker */
-.segmented-indicator::after, .tabbar-indicator::after { z-index: -1; height: 11px; border-radius: 9px 4px 8px 3px / 5px 8px 4px 7px; background: var(--tag); }
-.segmented-indicator::after { left: -5px; right: -5px; bottom: 3px; }
-.tabbar-indicator::after { left: 10%; right: 10%; bottom: 2px; }
+.segmented-indicator::after, .tabbar-indicator::after { z-index: -1; height: 24px; border-radius: 9px 4px 8px 3px / 6px 10px 5px 9px; background: var(--tag); }
+.segmented-indicator::after { left: -6px; right: -6px; bottom: 2px; }
+.tabbar-indicator::after { left: 4%; right: 4%; bottom: 0; height: 21px; }
 .budget-fill, .budget-fill.warn { background: var(--tag); border: 1.5px solid var(--label); }
 .budget-fill[style*="width: 0.0%"] { border: 0; }
 .btn-instant-rebuy { background: var(--tag); color: #1b2a52; }
-/* Im Dunkeln schreibt das iPhone die Uhrzeit weiß, deshalb dort nur eine gelbe Kante */
-:root[data-theme="dark"] .status-cover { border-bottom: 3px solid var(--tag); }
-@media (prefers-color-scheme: dark) { :root[data-theme="system"] .status-cover { border-bottom: 3px solid var(--tag); } }
+/* Oben deckt Papier die Uhrzeit-Zeile ab (gegen den iPhone-Schleier), darunter eine gelbe Kante */
+.status-cover { box-sizing: content-box; background: var(--bg); border-bottom: 4px solid var(--tag); height: var(--safe-top); }
 :root[data-theme="dark"] :is(.segmented-indicator, .tabbar-indicator)::after { opacity: 0.45; }
 @media (prefers-color-scheme: dark) { :root[data-theme="system"] :is(.segmented-indicator, .tabbar-indicator)::after { opacity: 0.45; } }
 .product-db-name { line-height: 1.4; padding-bottom: 2px; }
