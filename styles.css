@@ -1,7 +1,7 @@
 /*
- * Skontio als Haushaltsbuch mit Kreidetafel: grünes Kassenbuch-Papier, roter Rand, oben eine Tafel mit der Summe.
- * Im dunklen Modus wird die ganze Seite zur Tafel. Alles steht auf einem Raster von 28px.
- * Der Rand links trägt Datum, Menge, Häkchen und Pfeil. Gelb ist der einzige Akzent, Rot steht für Rabatt und Löschen.
+ * Skontio als Notizblock: liniertes Papier, roter Rand, blaue Tinte, gelber Textmarker.
+ * Übersicht und Einkaufszettel stehen auf einem Raster von 28px, damit jeder Text auf einer Linie sitzt.
+ * Der Rand links trägt Menge, Häkchen und Pfeil. Rot steht nur für Rabatt und Löschen.
  */
 @font-face {
   font-family: "Playpen Sans";
@@ -13,23 +13,23 @@
 :root {
   color-scheme: light;
 
-  --bg: #eaf2e0;
-  --bg-2: #dbe8d0;
-  --bg-grouped: #eaf2e0;
-  --bg-cell: #f3f8ec;
-  --bg-elevated: #f3f8ec;
-  --label: #1c3327;
-  --label-2: #48604f;
-  --label-3: #6d8573;
-  --label-4: #a9bda9;
-  --placeholder: #566d5c;
-  --separator: #c2d6b8;
-  --fill: #cfdfc4;
-  --fill-2: #dfead5;
+  --bg: #ffffff;
+  --bg-2: #eef3f8;
+  --bg-grouped: #ffffff;
+  --bg-cell: #ffffff;
+  --bg-elevated: #ffffff;
+  --label: #1b2a52;
+  --label-2: #55617f;
+  --label-3: #7a86a2;
+  --label-4: #bcc7d8;
+  --placeholder: #5f6b88;
+  --separator: #cbdcea;
+  --fill: #d9e4ee;
+  --fill-2: #eef3f8;
 
   /* Markenfarbe aus dem Logo, Schrift darauf immer schwarz */
   --tag: #fbd35a;
-  --auf-gelb: #1c3327;
+  --auf-gelb: #1b2a52;
   --accent: var(--label);
   --accent-fill: var(--tag);
   --accent-fill-hover: var(--tag);
@@ -37,16 +37,16 @@
   --accent-text: var(--label);
   --accent-tint: var(--fill-2);
 
-  --save-text: #a3201f;
+  --save-text: #c2122b;
   --red-fill: #c4001a;
-  --red-text: #a3201f;
+  --red-text: #c2122b;
   --warn: #9a5b00;
-  --warn-text: #6f4100;
+  --warn-text: #7a4700;
   --warn-tint: #fff0cf;
   --coffee-fill: var(--tag);
   --coffee-on-fill: var(--auf-gelb);
 
-  --rand: #d9968c;
+  --rand: #f2a5a5;
   --zeile: 28px;
   --rand-breite: 44px;
 
@@ -84,52 +84,52 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --tag: #f2cf6b;
-  --auf-gelb: #1d3029;
-  --bg: #20352c;
-  --bg-2: #2e473c;
-  --bg-grouped: #20352c;
-  --bg-cell: #294036;
-  --bg-elevated: #294036;
-  --label: #f4f3ea;
-  --label-2: #bccabf;
-  --label-3: #8da194;
-  --label-4: #56695e;
-  --placeholder: #a9baad;
-  --separator: #38514599;
-  --fill: #456055;
-  --fill-2: #324b40;
-  --rand: #8d5f55;
-  --save-text: #ffaca2;
-  --red-text: #ffaca2;
+  --tag: #e9bd4f;
+  --auf-gelb: #24221f;
+  --bg: #24221f;
+  --bg-2: #34312c;
+  --bg-grouped: #24221f;
+  --bg-cell: #2a2824;
+  --bg-elevated: #2a2824;
+  --label: #f3efe6;
+  --label-2: #bdb6a8;
+  --label-3: #968f82;
+  --label-4: #5f594f;
+  --placeholder: #aaa395;
+  --separator: #3b3833;
+  --fill: #48443c;
+  --fill-2: #34312c;
+  --rand: #8a4f47;
+  --save-text: #ff9d8f;
+  --red-text: #ff9d8f;
   --warn: #ffb938;
   --warn-text: #ffcb6b;
-  --warn-tint: #4a4426;
+  --warn-tint: #3d321b;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"] {
     color-scheme: dark;
-  --tag: #f2cf6b;
-  --auf-gelb: #1d3029;
-    --bg: #20352c;
-    --bg-2: #2e473c;
-    --bg-grouped: #20352c;
-    --bg-cell: #294036;
-    --bg-elevated: #294036;
-    --label: #f4f3ea;
-    --label-2: #bccabf;
-    --label-3: #8da194;
-    --label-4: #56695e;
-    --placeholder: #a9baad;
-    --separator: #38514599;
-    --fill: #456055;
-    --fill-2: #324b40;
-    --rand: #8d5f55;
-  --save-text: #ffaca2;
-    --red-text: #ffaca2;
+  --tag: #e9bd4f;
+  --auf-gelb: #24221f;
+    --bg: #24221f;
+    --bg-2: #34312c;
+    --bg-grouped: #24221f;
+    --bg-cell: #2a2824;
+    --bg-elevated: #2a2824;
+    --label: #f3efe6;
+    --label-2: #bdb6a8;
+    --label-3: #968f82;
+    --label-4: #5f594f;
+    --placeholder: #aaa395;
+    --separator: #3b3833;
+    --fill: #48443c;
+    --fill-2: #34312c;
+    --rand: #8a4f47;
+  --save-text: #ff9d8f;
+    --red-text: #ff9d8f;
     --warn: #ffb938;
     --warn-text: #ffcb6b;
-    --warn-tint: #4a4426;
+    --warn-tint: #3d321b;
   }
 }
 
@@ -3243,65 +3243,14 @@ button {
 .hinweis .text-btn { min-height: 56px; padding: 14px 0; line-height: 28px; font-weight: 600; color: inherit; }
 .legal-doc a { color: var(--label); text-underline-offset: 4px; }
 
-/* =========================================================
-   TAFEL: Summe und Budget in Kreide, im Holzrahmen
-   ========================================================= */
-.tafel {
-  --bg: #2b4a3f;
-  --label: #f6f5ec;
-  --label-2: #cbd8cf;
-  --label-3: #9db1a5;
-  --tag: #ffdf80;
-  --save-text: #ffdf80;
-  background: var(--bg);
-  color: var(--label);
-  border: 7px solid #a8733f;
-  border-radius: 10px;
-  box-shadow: inset 0 0 0 1.5px #1b3129, inset 0 3px 10px #0003;
-}
-.rechnung.tafel { width: calc(100% + var(--rand-breite) - 4px); margin: 28px 0 0 calc(4px - var(--rand-breite)); padding: 7px 16px; }
-.tafel .marker { color: var(--label); padding: 0; }
-.tafel .marker::before { display: none; }
-.rechnung.tafel .rechnung-summe { display: block; height: 84px; }
-.rechnung.tafel .rechnung-summe > * { display: block; transform: none; }
-.rechnung.tafel .rechnung-summe .marker { font-size: clamp(2.5rem, 13vw, 3.25rem); line-height: 56px; letter-spacing: -0.02em; }
-.rechnung.tafel .rechnung-summe .lange-summe { font-size: clamp(2rem, 10.5vw, 2.625rem); }
-.tafel .rechnung-klein, .tafel .gespart { font-size: var(--text-callout); }
-.tafel .budget { margin-top: 14px; padding: 13px 0 0; border-top: 1.5px solid var(--label-3); }
-
-/* Liste wie im Kassenbuch: Datum | Artikel | Preis */
-.liste { position: relative; padding-right: 0; }
-.liste::before { content: ""; position: absolute; top: 0; bottom: 56px; right: 82px; width: 1px; background: var(--rand); }
-.liste .entry-name, .liste .item-price-final { font-size: 1.125rem; }
-.liste .entry-right { width: 74px; }
-.liste .rand { font-size: var(--text-callout); font-weight: 600; color: var(--label); }
-.liste-summe { display: flex; align-items: flex-end; justify-content: space-between; height: 56px; line-height: 28px; font-size: 1.125rem; font-weight: 600; }
-.liste-summe b { font-size: 1.375rem; font-weight: 700; border-bottom: 5px double var(--label); font-variant-numeric: tabular-nums; }
-.dashboard-breakdown .section-header { margin-bottom: 14px; }
-.dashboard-breakdown .segmented { flex: 1; justify-content: space-between; gap: 8px; }
-
-/* Untere Leiste: ein großer Knopf, darunter die Bereiche */
+/* Untere Leiste: ein großer Scan-Knopf, darunter die Bereiche */
 .floating-dock { flex-direction: column; align-items: stretch; gap: 4px; padding: 10px 14px calc(max(var(--safe-bottom) - 10px, 6px)); }
 .dock-scan-btn { order: -1; flex-direction: row; gap: 12px; width: 100%; min-height: 60px; border-radius: 14px; border-color: var(--auf-gelb); }
 .dock-scan-btn svg { width: 30px; height: 30px; }
 .dock-scan-label { font-size: 1.375rem; }
 .tab { font-size: 0.875rem; }
-.view.active { padding-bottom: calc(178px + var(--safe-bottom)); }
 .los-gehts { bottom: calc(142px + var(--safe-bottom)); }
-@media (max-width: 899px) { .toast { bottom: calc(150px + var(--safe-bottom)); } }
-
-/* Artikel: Was bezahlt wird, steht groß auf der Tafel */
-.live-result-banner.tafel { flex-direction: column; align-items: flex-start; gap: 0; min-height: 0; margin: 28px 0 0; padding: 7px 16px; }
-.live-result-banner.tafel .live-final-amount { display: block; font-size: 3rem; line-height: 56px; letter-spacing: -0.02em; }
-.live-result-banner.tafel .live-result-savings { padding: 0; text-align: left; font-size: var(--text-callout); }
-#btn-save-entry { min-height: 60px; font-size: 1.25rem; }
-#btn-save-entry, .btn--prominent { border-color: var(--auf-gelb); border-radius: 14px; }
-.zettel-row { font-size: 1.25rem; }
-
-@media (min-width: 900px) {
-  .view.active { padding-bottom: 32px; }
-  .rechnung.tafel { width: 100%; margin-left: 0; }
+@media (max-width: 899px) {
+  .view.active { padding-bottom: calc(178px + var(--safe-bottom)); }
+  .toast { bottom: calc(150px + var(--safe-bottom)); }
 }
-.dashboard-breakdown { margin-top: 0; }
-.liste .entry-right { width: 84px; white-space: nowrap; }
-.liste::before { right: 91px; }
