@@ -1,12 +1,11 @@
 /**
  * Post-its: kleine gelbe Zettel für alles, was man einstellt.
- * Unten stehen beide Ecken hoch. Der Zettel lässt sich an der ganzen Unterkante abziehen, oben klebt er fest.
+ * Unten rechts steht eine Ecke hoch. Der Zettel lässt sich an der ganzen Unterkante abziehen, oben klebt er fest.
  * Beim Loslassen fliegt er so weg, wie er gerade abgezogen ist. Auch das X darunter schließt ihn.
  */
-import { closeModalToOrigin, openModalWithOrigin, resolveMotionLevel } from './motion.js?v=77';
+import { closeModalToOrigin, openModalWithOrigin, resolveMotionLevel } from './motion.js?v=78';
 
 const CORNER = 34; // so weit steht die rechte Ecke in Ruhe hoch
-const CORNER_LEFT = 24;
 const notes = new WeakMap();
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -47,8 +46,8 @@ function setup(modal) {
   svg.setAttribute('class', 'postit-umschlag');
   svg.setAttribute('aria-hidden', 'true');
   const shade = `umschlag-${modal.id}`;
-  // Drei Umschläge: der, an dem man zieht, und die beiden Ecken in Ruhe
-  svg.innerHTML = [0, 1, 2].map((n) => `<linearGradient id="${shade}-${n}" gradientUnits="userSpaceOnUse"><stop offset="0" class="umschlag-knick"/><stop offset="0.35" class="umschlag-hell"/><stop offset="1" class="umschlag-ecke"/></linearGradient><polygon fill="url(#${shade}-${n})"/>`).join('');
+  // Zwei Umschläge: der, an dem man zieht, und die rechte Ecke in Ruhe
+  svg.innerHTML = [0, 1].map((n) => `<linearGradient id="${shade}-${n}" gradientUnits="userSpaceOnUse"><stop offset="0" class="umschlag-knick"/><stop offset="0.35" class="umschlag-hell"/><stop offset="1" class="umschlag-ecke"/></linearGradient><polygon fill="url(#${shade}-${n})"/>`).join('');
   const edge = document.createElement('div');
   edge.className = 'postit-rand';
   edge.setAttribute('aria-hidden', 'true');
@@ -72,8 +71,8 @@ function setup(modal) {
   return note;
 }
 
-/** In Ruhe: rechts und links steht eine Ecke hoch, in der Mitte liegt der Zettel flach. */
-const restAt = (grip) => (grip === 1 ? [CORNER, CORNER] : grip === 0 ? [-CORNER_LEFT, CORNER_LEFT] : [0, 0]);
+/** In Ruhe steht nur die rechte Ecke hoch, sonst liegt der Zettel flach. */
+const restAt = (grip) => (grip === 1 ? [CORNER, CORNER] : [0, 0]);
 
 function draw(note, [left, up]) {
   const w = note.sheet.offsetWidth;
@@ -92,12 +91,11 @@ function draw(note, [left, up]) {
       y = (y * max) / d;
     }
   }
-  // Die anderen Ecken legen sich hin, sobald man zieht
+  // Die rechte Ecke legt sich hin, sobald man woanders zieht
   const rest = restAt(grip);
   const calm = Math.max(0, Math.min(1, 1 - (Math.hypot(left, up) - Math.hypot(...rest)) / 70));
   const folds = [[from, [x, y]]];
   if (grip !== 1) folds.push([[w, h], [w - CORNER * calm, h - CORNER * calm]]);
-  if (grip !== 0) folds.push([[0, h], [CORNER_LEFT * calm, h - CORNER_LEFT * calm]]);
   let sheet = [[0, 0], [w, 0], [w, h], [0, h]];
   note.shapes.forEach((shape, n) => {
     const [a, b] = folds[n] || [];
@@ -185,7 +183,7 @@ function wirePeel(note) {
     grab = null;
     const [vx, vy] = track.speed(e);
     const lifted = Math.hypot(...note.pull);
-    const tapped = !moved && (note.grip === 0 || note.grip === 1);
+    const tapped = !moved && note.grip === 1;
     if (e.type === 'pointerup' && (tapped || (moved && vy < 0.3 && (lifted > 110 || (lifted > 50 && vy < -0.5))))) {
       note.throwAway = moved ? { v: [vx, vy] } : null;
       note.close();

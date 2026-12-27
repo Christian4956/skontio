@@ -1,5 +1,6 @@
-import { detectCategory, resolveCategoryHierarchy } from './categories.js?v=77';
-import { getProductPreferredDefaults, getSearchWords, saveSearchWords } from './db.js?v=77';
+import { detectCategory, resolveCategoryHierarchy } from './categories.js?v=78';
+import { getProductPreferredDefaults, getSearchWords, saveSearchWords } from './db.js?v=78';
+import { lookupPrice, seenPrice } from './preise.js?v=78';
 
 /**
  * Echte Beispiel-Barcodes zum schnellen Ausprobieren im Scanner.
@@ -71,22 +72,6 @@ export function lookupUrls(barcode) {
   return isBook(barcode) ? [dnbUrl(barcode), openLibraryUrl(barcode)] : [factsUrl(barcode), musicUrl(barcode)];
 }
 
-const pricesUrl = (barcode) => `https://prices.openfoodfacts.org/api/v1/prices?product_code=${encodeURIComponent(barcode)}&currency=EUR&order_by=-date&size=50`;
-const PRICE_MAX_AGE = 550 * 24 * 60 * 60 * 1000;
-
-/** Neuester Normalpreis aus einem deutschen Geschäft, den andere bei Open Prices eingetragen haben. null, wenn es keinen gibt. */
-async function lookupPrice(barcode) {
-  if (isBook(barcode)) return null;
-  const { data } = await request(pricesUrl(barcode), 3500, asJson);
-  for (const p of Array.isArray(data?.items) ? data.items : []) {
-    const price = Number(p.price_is_discounted ? p.price_without_discount : p.price);
-    if (!(price > 0 && price < 1000) || p.price_per || p.location?.osm_address_country_code !== 'DE') continue;
-    if (!(Date.now() - Date.parse(p.date) < PRICE_MAX_AGE)) continue;
-    return { price, store: String(p.location.osm_name || '').trim().slice(0, 40), date: p.date };
-  }
-  return null;
-}
-
 const TYPE_CATEGORY = {
   beauty: ['drogerie', 'drogerie-pflege'],
   petfood: ['tier', 'tier-futter'],
@@ -126,9 +111,12 @@ async function lookupMusic(barcode) {
 export async function lookupBarcode(rawBarcode, getLocalProduct) {
   const barcode = String(rawBarcode || '').replace(/\s+/g, '');
   const own = getLocalProduct?.(barcode);
-  if (own && getProductPreferredDefaults(own).normalPrice != null) return findProduct(barcode, getLocalProduct);
+  // Der eigene Preis gilt, dann reicht das Angebot, das schon da ist
+  if (own && getProductPreferredDefaults(own).normalPrice != null) {
+    return { ...await findProduct(barcode, getLocalProduct), deal: seenPrice(barcode)?.deal || null };
+  }
   const [result, seen] = await Promise.all([findProduct(barcode, getLocalProduct), lookupPrice(barcode)]);
-  return seen ? { ...result, normalPrice: seen.price, priceSeen: seen } : result;
+  return { ...result, deal: seen?.deal || null, ...(seen?.price ? { normalPrice: seen.price, priceSeen: seen } : {}) };
 }
 
 async function findProduct(rawBarcode, getLocalProduct) {

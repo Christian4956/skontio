@@ -15,12 +15,12 @@
  *    Speicherfreigabe (`worker.terminate()` & Canvas-Cleanup im `finally`-Block).
  */
 
-import { findPaper } from './papier.js?v=77';
-import { detectCategory } from './categories.js?v=77';
-import { getAllStores, getEntries, findReceiptAlias, getProductByBarcode } from './db.js?v=77';
-import { splitDiscount } from './calculator.js?v=77';
-import { checkedText } from './ziffern.js?v=77';
-import { DEFAULT_STORES } from './stores.js?v=77';
+import { findPaper } from './papier.js?v=78';
+import { detectCategory } from './categories.js?v=78';
+import { getAllStores, getEntries, findReceiptAlias, getProductByBarcode } from './db.js?v=78';
+import { splitDiscount } from './calculator.js?v=78';
+import { checkedText } from './ziffern.js?v=78';
+import { DEFAULT_STORES } from './stores.js?v=78';
 
 // Alle OCR-Dateien liegen in vendor/ (siehe scripts/build-vendor.mjs) – kein Internet nötig
 const TESSERACT_DIR = new URL('../vendor/tesseract', import.meta.url).href;

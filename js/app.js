@@ -1,8 +1,8 @@
-import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=77';
-import { initNotice } from './notice.js?v=77';
-import { initMonthReview } from './monat.js?v=77';
-import { initPullToReload } from './ziehen.js?v=77';
-import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=77';
+import { APP_CONFIG, isPlaceholderUrl } from './config.js?v=78';
+import { initNotice } from './notice.js?v=78';
+import { initMonthReview } from './monat.js?v=78';
+import { initPullToReload } from './ziehen.js?v=78';
+import { buildDiagnosticSummary, initErrorCapture } from './diagnostics.js?v=78';
 import {
   CATEGORIES,
   CUSTOM_CATEGORY_COLORS,
@@ -17,7 +17,7 @@ import {
   resolveCategoryHierarchy,
   restoreCustomCategory,
   restoreCustomSubcategory
-} from './categories.js?v=77';
+} from './categories.js?v=78';
 import {
   calcFromFinalPrice,
   calcFromPercent,
@@ -27,7 +27,7 @@ import {
   parseDecimal,
   roundMoney,
   roundPercent
-} from './calculator.js?v=77';
+} from './calculator.js?v=78';
 import {
   addCustomStore,
   setProductPrices,
@@ -59,15 +59,15 @@ import {
   saveSettings,
   toggleFavoriteStore,
   upsertProduct
-} from './db.js?v=77';
-import { renderIcon } from './icons.js?v=77';
-import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=77';
-import { initShopping, tickOffPurchased } from './shopping.js?v=77';
-import { chainLabel, storesForProduct } from './housebrands.js?v=77';
-import { groupStores } from './stores.js?v=77';
-import { fetchMissingWords, learnWord } from './suche.js?v=77';
-import { initSwipeDelete } from './wischen.js?v=77';
-import { catchUp, placeholderName, waitFor, waitingBarcodes } from './nachholen.js?v=77';
+} from './db.js?v=78';
+import { renderIcon } from './icons.js?v=78';
+import { compareWithLastMonth, entriesToCSV, pastPurchases, priceHistoryHtml, unitPrice } from './extras.js?v=78';
+import { initShopping, tickOffPurchased } from './shopping.js?v=78';
+import { chainLabel, storesForProduct } from './housebrands.js?v=78';
+import { groupStores } from './stores.js?v=78';
+import { fetchMissingWords, learnWord } from './suche.js?v=78';
+import { initSwipeDelete } from './wischen.js?v=78';
+import { catchUp, placeholderName, waitFor, waitingBarcodes } from './nachholen.js?v=78';
 import {
   animateStretchBubble,
   closeModalToOrigin,
@@ -76,14 +76,16 @@ import {
   pulsePop,
   resolveMotionLevel,
   swapDateLabel
-} from './motion.js?v=77';
-import { closePostit, openPostit } from './postit.js?v=77';
-import { startTutorial } from './anleitung.js?v=77';
-import { initTripDiscount } from './rabatt.js?v=77';
-import { lookupBarcode } from './openfoodfacts.js?v=77';
-import { parseGermanReceiptText, scanReceiptImage, spreadBasketDiscount } from './receipt.js?v=77';
-import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=77';
-import { isReadableReceipt } from './recognize.js?v=77';
+} from './motion.js?v=78';
+import { closePostit, openPostit } from './postit.js?v=78';
+import { startTutorial } from './anleitung.js?v=78';
+import { initTripDiscount } from './rabatt.js?v=78';
+import { lookupBarcode } from './openfoodfacts.js?v=78';
+import { refreshPrices } from './preise.js?v=78';
+import { renderOfferLinks } from './angebote.js?v=78';
+import { parseGermanReceiptText, scanReceiptImage, spreadBasketDiscount } from './receipt.js?v=78';
+import { captureFrame, findBarcodeInCanvas, photoToCanvas, startScanner, stopScanner, toggleTorch } from './scanner.js?v=78';
+import { isReadableReceipt } from './recognize.js?v=78';
 import {
   computeReceiptReviewSummary,
   computeSummary,
@@ -101,7 +103,7 @@ import {
   renderReceiptReviewList,
   renderStorePickerList,
   toISODate
-} from './ui.js?v=77';
+} from './ui.js?v=78';
 
 // --- App State ---
 const state = {
@@ -1247,6 +1249,7 @@ function openEntryForm({
   date = null,
   sourceHint = '',
   priceHintText = '',
+  deal = null,
   autoCategorized = false,
   loading = false,
   triggerEl = null,
@@ -1345,7 +1348,9 @@ function openEntryForm({
   }
 
   state.askPrice = !isProductMode && !id && !loading && !focusField;
+  state.deal = isProductMode || id ? null : deal;
   updatePriceQuestion();
+  updateDeal();
 
   els.entryDate.value = date || toISODate(new Date());
   updateStoreUI();
@@ -1382,6 +1387,31 @@ function openEntryForm({
 /** „Stimmt der Preis?“ steht nur da, solange ein Preis vorgeschlagen und noch nicht beantwortet ist. */
 function updatePriceQuestion() {
   els.priceQuestion.classList.toggle('hidden', !(state.askPrice && els.entryNormalPrice.value));
+}
+
+/** Angebot, das andere gerade im Laden gesehen haben. Es gilt erst, wenn man es übernimmt. */
+function updateDeal() {
+  const { deal } = state;
+  const before = deal?.before || parseDecimal(els.entryNormalPrice.value);
+  const box = document.getElementById('entry-angebot');
+  const good = Boolean(deal) && before > deal.price;
+  box.classList.toggle('hidden', !good);
+  if (!good) return;
+  document.getElementById('entry-angebot-preis').innerHTML = `<b>${formatEuro(deal.price)}</b> statt ${formatEuro(before)}`;
+  document.getElementById('entry-angebot-wo').textContent = `${deal.store ? `Bei ${deal.store} ` : ''}gesehen am ${Number(deal.date.slice(8, 10))}.${Number(deal.date.slice(5, 7))}. Gilt vielleicht nicht in deinem Laden.`;
+}
+
+function takeDeal() {
+  const { deal } = state;
+  const store = getAllStores().find((s) => deal.store.toLowerCase().startsWith(s.name.toLowerCase()));
+  if (store && !els.entryStoreId.value) selectStoreInSheet(store.id);
+  if (deal.before) els.entryNormalPrice.value = formatInputMoney(deal.before);
+  els.entryFinalPrice.value = formatInputMoney(deal.price);
+  recalculate({ source: 'final', pulse: true });
+  state.askPrice = false;
+  state.deal = null;
+  updatePriceQuestion();
+  updateDeal();
 }
 
 /** „Neuer Preis“ ändert den Normalpreis, „Rabatt“ gilt nur für diesen Einkauf. */
@@ -1424,6 +1454,12 @@ async function catchUpWaiting() {
   } else {
     showToast(found.length === 1 ? `„${found[0]}“ ergänzt` : `${found.length} Artikel ergänzt`, { duration: 4200 });
   }
+}
+
+/** Preise und Angebote für die gespeicherten Produkte. Die Liste wird nicht unter dem Finger neu gezeichnet. */
+async function updateSeenPrices() {
+  if (!await refreshPrices(getProductsList().map((p) => p.barcode))) return;
+  if (!els.productsList.querySelector('.quick-qty-bar.open') && !els.productsList.querySelector('.is-dragging')) renderProductsTab();
 }
 
 // Von Hand eintragen: ein Post-it mit dem Nötigsten. Rabatt, Menge und Datum stehen im großen Fenster.
@@ -1567,6 +1603,7 @@ async function handleBarcodeFound(barcode, triggerEl = null) {
     unitNormalPrice: result.normalPrice,
     sourceHint: hint,
     priceHintText,
+    deal: result.deal,
     autoCategorized: result.autoCategorized,
     loading: false,
     alreadyOpen: true
@@ -2380,7 +2417,10 @@ function initEvents() {
   els.btnEditBudget.addEventListener('click', (e) => openBudgetModal(e.currentTarget));
   document.getElementById('btn-settings-budget').addEventListener('click', (e) => openBudgetModal(e.currentTarget));
   document.querySelectorAll('[data-open-postit]').forEach((btn) => {
-    btn.addEventListener('click', () => openModal(document.getElementById(btn.dataset.openPostit), btn));
+    btn.addEventListener('click', () => {
+      if (btn.dataset.openPostit === 'postit-angebote') renderOfferLinks(document.getElementById('angebote-liste'));
+      openModal(document.getElementById(btn.dataset.openPostit), btn);
+    });
   });
 
   // Settings Controls (Appearance, Accent, Motion, Launch Screen)
@@ -3156,6 +3196,7 @@ function initEvents() {
     state.askPrice = false;
     updatePriceQuestion();
   });
+  document.getElementById('btn-angebot-nehmen').addEventListener('click', takeDeal);
   els.priceQuestion.addEventListener('click', (e) => {
     const answer = e.target.closest('[data-price-answer]')?.dataset.priceAnswer;
     if (!answer) return;
@@ -4047,11 +4088,12 @@ function init() {
   initPullToReload({ getTab: () => state.tab, setTab: setActiveTab });
   catchUpWaiting();
   setTimeout(fetchMissingWords, 6000);
+  setTimeout(updateSeenPrices, 1500);
   window.addEventListener('online', catchUpWaiting);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) catchUpWaiting(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { catchUpWaiting(); updateSeenPrices(); } });
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=77').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=78').catch(() => {});
   }
 }
 

@@ -4101,3 +4101,21 @@ input::-webkit-date-and-time-value { text-align: left; }
 .monat .hinweis-knopf { width: 100%; margin-top: 20px; background: #1b1a17; color: #ffffff; }
 .app-version { margin: 8px 0 0; text-align: center; font-size: 1rem; color: var(--label-2); }
 .monat .prozent { width: 28px; height: 28px; flex: none; }
+
+/* Angebote: alter Preis durchgestrichen wie auf dem Preisschild in der Anleitung */
+.product-db-price.ist-angebot { display: grid; justify-items: end; line-height: 22px; }
+.ist-angebot s { font-size: 1rem; font-weight: 400; color: var(--label-2); }
+.ist-angebot b { padding: 1px 8px; margin-right: -4px; border-radius: 8px; background: #ffe48a; color: #1b1a17; font-weight: 600; }
+.angebot { display: grid; gap: 12px; margin-top: 16px; padding: 14px 16px; border-radius: 14px; background: #ffe48a; color: #1b1a17; font-size: 1.125rem; line-height: 26px; }
+.angebot p { margin: 0; }
+.angebot b { font-size: 1.375rem; font-weight: 700; }
+.angebot-wo { display: block; font-size: 1rem; line-height: 22px; }
+.angebot .preis-antwort { min-height: 48px; background: #1b1a17; color: #ffffff; }
+.angebote-knopf { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 54px; margin: 0 0 20px; padding: 8px 16px; border: 0; border-radius: 14px; background: #ffe48a; color: #1b1a17; font: inherit; font-size: 1.125rem; font-weight: 600; cursor: pointer; }
+.angebote-knopf:active { opacity: 0.7; }
+.angebote-text { margin: 0 0 8px; font-size: 1rem; line-height: 24px; color: var(--label-2); }
+.angebote-zeile { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 54px; border-bottom: 1px solid var(--separator); color: var(--label); font-size: 1.125rem; font-weight: 600; text-decoration: none; }
+.angebote-zeile:last-child { border: 0; }
+.angebote-zeile:active { opacity: 0.6; }
+.product-db-name { overflow-wrap: anywhere; hyphens: auto; hyphenate-limit-chars: 12 5 5; -webkit-hyphenate-limit-before: 5; -webkit-hyphenate-limit-after: 5; }
+@media (max-width: 379px) { .product-db-thumb:not(:has(img)) { display: none; } }

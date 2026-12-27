@@ -1,7 +1,7 @@
-import { APP_CONFIG } from './config.js?v=77';
-import { getSettings, saveSettings } from './db.js?v=77';
-import { resolveMotionLevel } from './motion.js?v=77';
-import { isDue, noticeHtml, readNotice } from './hinweis-karte.js?v=77';
+import { APP_CONFIG } from './config.js?v=78';
+import { getSettings, saveSettings } from './db.js?v=78';
+import { resolveMotionLevel } from './motion.js?v=78';
+import { isDue, noticeHtml, readNotice } from './hinweis-karte.js?v=78';
 
 const CHECK_AGAIN = 60 * 1000;
 const today = () => new Intl.DateTimeFormat('sv-SE').format(new Date());

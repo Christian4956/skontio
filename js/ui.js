@@ -1,20 +1,21 @@
-import { createSearch } from './suche.js?v=77';
+import { createSearch } from './suche.js?v=78';
 import {
   CATEGORIES,
   getCustomCategories,
   getSubcategoriesFor,
   resolveCategoryHierarchy
-} from './categories.js?v=77';
+} from './categories.js?v=78';
 import {
   formatEuro,
   formatInputMoney,
   formatPercent,
   roundMoney,
   roundPercent
-} from './calculator.js?v=77';
-import { getProductPreferredDefaults, getStoreById } from './db.js?v=77';
-import { renderIcon } from './icons.js?v=77';
-import { groupStores } from './stores.js?v=77';
+} from './calculator.js?v=78';
+import { getEntries, getProductPreferredDefaults, getStoreById } from './db.js?v=78';
+import { allSeenPrices, seenPrice } from './preise.js?v=78';
+import { renderIcon } from './icons.js?v=78';
+import { groupStores } from './stores.js?v=78';
 
 export function escapeHtml(str) {
   return String(str || '')
@@ -419,6 +420,20 @@ export function renderStorePickerList({ container, stores, selectedId, favoriteS
   container.innerHTML = rows.join('');
 }
 
+/** Rabatte, die man selbst in den letzten sieben Tagen bezahlt hat: Barcode → { price, before, store, date }. */
+function ownDeals() {
+  const since = toISODate(new Date(Date.now() - 6 * 24 * 60 * 60 * 1000));
+  const deals = {};
+  for (const e of getEntries()) {
+    if (!e.barcode || e.date < since || !(e.unitFinalPrice > 0 && e.unitFinalPrice < e.unitNormalPrice)) continue;
+    if (deals[e.barcode] && deals[e.barcode].date >= e.date) continue;
+    deals[e.barcode] = { own: true, price: e.unitFinalPrice, before: e.unitNormalPrice, store: getStoreById(e.storeId)?.name || '', date: e.date };
+  }
+  return deals;
+}
+
+const dayAndMonth = (iso) => `${Number(iso.slice(8, 10))}.${Number(iso.slice(5, 7))}.`;
+
 export function renderProductsList({
   container,
   products,
@@ -485,6 +500,9 @@ export function renderProductsList({
     return;
   }
 
+  const seenPrices = allSeenPrices();
+  const paid = ownDeals();
+
   const renderCard = (p) => {
     const { main, sub } = resolveCategoryHierarchy(p.categoryId, p.subcategoryId);
     const preferred = getProductPreferredDefaults(p);
@@ -495,9 +513,20 @@ export function renderProductsList({
       ? `<div class="product-db-thumb"><img src="${escapeHtml(p.imageUrl)}" alt="" /></div>`
       : `<div class="product-db-thumb">${renderIcon((sub || main).icon, { size: 22 })}</div>`;
 
-    const metaHtml = `<span>${escapeHtml(favStore ? favStore.name : catDisplay)}</span>`;
-
     const hasPrice = preferred.normalPrice != null && preferred.normalPrice > 0;
+    const seen = seenPrice(p.barcode, seenPrices);
+    const normal = hasPrice ? preferred.normalPrice : seen?.price || null;
+    const deal = [paid[p.barcode], seen?.deal].find((d) => d && (d.before || normal) > d.price) || null;
+    const at = (store) => (store ? ` bei ${store}` : '');
+    const metaText = deal
+      ? `${deal.own ? 'Mit Rabatt' : 'Angebot'}${at(deal.store)}, ${dayAndMonth(deal.date)}`
+      : !hasPrice && normal ? `Gesehen${at(seen.store)}, ${dayAndMonth(seen.date)}${seen.date.slice(0, 4)}`
+      : favStore ? favStore.name : catDisplay;
+    const metaHtml = `<span>${escapeHtml(metaText)}</span>`;
+    const priceHtml = deal
+      ? `<span class="product-db-price ist-angebot"><s><span class="visually-hidden">Statt </span>${formatEuro(deal.before || normal)}</s><span class="visually-hidden"> jetzt </span><b>${formatEuro(deal.price)}</b></span>`
+      : normal ? `<span class="product-db-price">${formatEuro(normal)}</span>`
+      : '<span class="product-db-price product-db-price--fehlt">Preis fehlt</span>';
     const pricedStores = Object.entries(p.pricesByStore || {})
       .map(([id, price]) => ({ store: getStoreById(id), price }))
       .filter(({ store, price }) => store && price > 0)
@@ -527,9 +556,7 @@ export function renderProductsList({
               </div>
             </button>
             <div class="product-db-right">
-              ${hasPrice
-                ? `<span class="product-db-price">${formatEuro(preferred.normalPrice)}</span>`
-                : '<span class="product-db-price product-db-price--fehlt">Preis fehlt</span>'}
+              ${priceHtml}
               <button
                 type="button"
                 class="btn-instant-rebuy"
